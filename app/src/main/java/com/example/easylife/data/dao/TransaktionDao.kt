@@ -1,6 +1,7 @@
 package com.example.easylife.data.dao
 
 import androidx.paging.PagingSource
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
@@ -12,6 +13,11 @@ import com.example.easylife.data.entity.TransaktionEntity
 import com.example.easylife.data.entity.TransaktionWithAuftrag
 import com.example.easylife.data.entity.TransaktionWithZweck
 
+data class SaldoResult(
+    val mainSaldo: Double?,
+    val letterSaldo: Double?
+)
+
 @Dao
 interface TransaktionDao {
 
@@ -21,6 +27,34 @@ interface TransaktionDao {
     @Transaction
     @Query("SELECT * FROM Transaktion WHERE Content_Visibility = 1 ORDER BY Datum DESC")
     fun pagingSourceAllActiveWithZweck(): PagingSource<Int, TransaktionWithZweck>
+
+    @Transaction
+    @Query("""
+        SELECT * FROM Transaktion 
+        WHERE (Content_Visibility = 1 OR Content_Visibility IS NULL)
+          AND (:accountFilter = 0 OR 
+              (:accountFilter = 1 AND (Saldo_Visibility = 1 OR Saldo_Visibility IS NULL)) OR 
+              (:accountFilter = 2 AND Saldo_Visibility = 0))
+          AND (:searchQuery IS NULL OR :searchQuery = '' OR 
+               Zweck LIKE '%' || :searchQuery || '%' OR 
+               Notiz LIKE '%' || :searchQuery || '%' OR 
+               Betrag LIKE '%' || :searchQuery || '%' OR 
+               Datumanzeige LIKE '%' || :searchQuery || '%' OR 
+               CAST(Id AS TEXT) LIKE '%' || :searchQuery || '%' OR 
+               Auftrags_id LIKE '%' || :searchQuery || '%')
+        ORDER BY Datum DESC
+    """)
+    fun pagingSourceFiltered(searchQuery: String?, accountFilter: Int): PagingSource<Int, TransaktionWithZweck>
+
+    @Query("""
+        SELECT 
+            SUM(CASE WHEN (Saldo_Visibility = 1 OR Saldo_Visibility IS NULL) THEN CAST(REPLACE(REPLACE(Betrag, '.', ''), ',', '.') AS REAL) ELSE 0 END) as mainSaldo,
+            SUM(CASE WHEN Saldo_Visibility = 0 THEN CAST(REPLACE(REPLACE(Betrag, '.', ''), ',', '.') AS REAL) ELSE 0 END) as letterSaldo
+        FROM Transaktion
+        WHERE (Content_Visibility = 1 OR Content_Visibility IS NULL)
+          AND (Datum IS NULL OR Datum <= :cutoffTicks)
+    """)
+    suspend fun getSaldoValues(cutoffTicks: Long): SaldoResult
 
     @Query("SELECT * FROM Transaktion ORDER BY Datum DESC")
     fun pagingSourceAll(): PagingSource<Int, TransaktionEntity>
