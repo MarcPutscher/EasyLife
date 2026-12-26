@@ -1,0 +1,217 @@
+package com.example.easylife.data.util
+
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+object DateTimeUtils {
+
+    // .NET DateTime Ticks (1 tick = 100 ns) offset to Unix Epoch (1970-01-01)
+    const val TICKS_AT_EPOCH = 621_355_968_000_000_000L
+    const val TICKS_PER_MILLISECOND = 10_000L
+
+    private val datumanzeigeFormatter = SimpleDateFormat("EEEE, d.M.yyyy", Locale.GERMAN)
+    private val displayFormatter = SimpleDateFormat("dd.MM.yyyy", Locale.GERMAN)
+
+    fun getTodayEndTicks(): Long {
+        val calendar = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59)
+            set(Calendar.MILLISECOND, 999)
+        }
+        val epochMs = calendar.timeInMillis
+        return epochMsToTicks(epochMs)
+    }
+
+    fun ticksToEpochMs(ticks: Long): Long {
+        return (ticks - TICKS_AT_EPOCH) / TICKS_PER_MILLISECOND
+    }
+
+    fun epochMsToTicks(epochMs: Long): Long {
+        return TICKS_AT_EPOCH + (epochMs * TICKS_PER_MILLISECOND)
+    }
+
+    fun dateToTicks(date: Date): Long {
+        val calendar = Calendar.getInstance().apply {
+            time = date
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return epochMsToTicks(calendar.timeInMillis)
+    }
+
+    fun ticksToDate(ticks: Long): Date {
+        return Date(ticksToEpochMs(ticks))
+    }
+
+    fun formatDatumanzeige(date: Date): String {
+        return datumanzeigeFormatter.format(date)
+    }
+
+    fun ticksToFormattedString(ticks: Long?): String {
+        if (ticks == null || ticks <= 0) return ""
+        val epochMs = ticksToEpochMs(ticks)
+        return displayFormatter.format(Date(epochMs))
+    }
+
+    fun generateRecurringDates(
+        startDate: Date,
+        intervalType: String,
+        speziell: String?,
+        count: Int
+    ): List<Date> {
+        val dates = mutableListOf<Date>()
+        val startCal = Calendar.getInstance().apply {
+            time = startDate
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        val totalCount = if (count <= 0) 1 else count
+
+        when (intervalType.lowercase(Locale.GERMAN)) {
+            "jeden tag", "täglich" -> {
+                for (i in 0 until totalCount) {
+                    val cal = startCal.clone() as Calendar
+                    cal.add(Calendar.DAY_OF_YEAR, i)
+                    dates.add(cal.time)
+                }
+            }
+            "jede woche", "wöchentlich" -> {
+                for (i in 0 until totalCount) {
+                    val cal = startCal.clone() as Calendar
+                    cal.add(Calendar.WEEK_OF_YEAR, i)
+                    dates.add(cal.time)
+                }
+            }
+            "jeden monat", "monatlich" -> {
+                for (i in 0 until totalCount) {
+                    val cal = startCal.clone() as Calendar
+                    cal.add(Calendar.MONTH, i)
+                    dates.add(cal.time)
+                }
+            }
+            "jedes jahr", "jährlich" -> {
+                for (i in 0 until totalCount) {
+                    val cal = startCal.clone() as Calendar
+                    cal.add(Calendar.YEAR, i)
+                    dates.add(cal.time)
+                }
+            }
+            "spezielle tage" -> {
+                // Parse "Mo , Mi , Fr"
+                val selectedDays = parseDaysFromSpeziell(speziell)
+                if (selectedDays.isEmpty()) {
+                    dates.add(startCal.time)
+                } else {
+                    val startDow = startCal.get(Calendar.DAY_OF_WEEK) // Sun=1, Mon=2.. Sat=7
+                    val anchorDates = mutableListOf<Calendar>()
+                    for (targetDow in selectedDays) {
+                        var diff = targetDow - startDow
+                        if (diff < 0) diff += 7
+                        val anchor = startCal.clone() as Calendar
+                        anchor.add(Calendar.DAY_OF_YEAR, diff)
+                        anchorDates.add(anchor)
+                    }
+                    anchorDates.sortBy { it.timeInMillis }
+
+                    val cycles = (totalCount + anchorDates.size - 1) / anchorDates.size
+                    for (w in 0 until cycles) {
+                        for (anchor in anchorDates) {
+                            if (dates.size < totalCount) {
+                                val cal = anchor.clone() as Calendar
+                                cal.add(Calendar.WEEK_OF_YEAR, w)
+                                dates.add(cal.time)
+                            }
+                        }
+                    }
+                }
+            }
+            "spezielle monate" -> {
+                // Parse "Jan , Mrz , Jul"
+                val selectedMonths = parseMonthsFromSpeziell(speziell)
+                if (selectedMonths.isEmpty()) {
+                    dates.add(startCal.time)
+                } else {
+                    val startMonth = startCal.get(Calendar.MONTH) // 0..11
+                    val anchorDates = mutableListOf<Calendar>()
+                    for (targetMonth in selectedMonths) {
+                        var diff = targetMonth - startMonth
+                        if (diff < 0) diff += 12
+                        val anchor = startCal.clone() as Calendar
+                        anchor.add(Calendar.MONTH, diff)
+                        anchorDates.add(anchor)
+                    }
+                    anchorDates.sortBy { it.timeInMillis }
+
+                    val cycles = (totalCount + anchorDates.size - 1) / anchorDates.size
+                    for (w in 0 until cycles) {
+                        for (anchor in anchorDates) {
+                            if (dates.size < totalCount) {
+                                val cal = anchor.clone() as Calendar
+                                cal.add(Calendar.YEAR, w)
+                                dates.add(cal.time)
+                            }
+                        }
+                    }
+                }
+            }
+            else -> {
+                for (i in 0 until totalCount) {
+                    val cal = startCal.clone() as Calendar
+                    cal.add(Calendar.MONTH, i)
+                    dates.add(cal.time)
+                }
+            }
+        }
+
+        return dates
+    }
+
+    private fun parseDaysFromSpeziell(speziell: String?): List<Int> {
+        if (speziell.isNullOrBlank()) return emptyList()
+        val tokens = speziell.split(" , ").map { it.trim() }
+        val result = mutableListOf<Int>()
+        tokens.forEach { token ->
+            when (token) {
+                "So" -> result.add(Calendar.SUNDAY)
+                "Mo" -> result.add(Calendar.MONDAY)
+                "Di" -> result.add(Calendar.TUESDAY)
+                "Mi" -> result.add(Calendar.WEDNESDAY)
+                "Do" -> result.add(Calendar.THURSDAY)
+                "Fr" -> result.add(Calendar.FRIDAY)
+                "Sa" -> result.add(Calendar.SATURDAY)
+            }
+        }
+        return result
+    }
+
+    private fun parseMonthsFromSpeziell(speziell: String?): List<Int> {
+        if (speziell.isNullOrBlank()) return emptyList()
+        val tokens = speziell.split(" , ").map { it.trim() }
+        val result = mutableListOf<Int>()
+        tokens.forEach { token ->
+            when (token) {
+                "Jan" -> result.add(Calendar.JANUARY)
+                "Feb" -> result.add(Calendar.FEBRUARY)
+                "Mrz" -> result.add(Calendar.MARCH)
+                "Apr" -> result.add(Calendar.APRIL)
+                "Mai" -> result.add(Calendar.MAY)
+                "Jun" -> result.add(Calendar.JUNE)
+                "Jul" -> result.add(Calendar.JULY)
+                "Aug" -> result.add(Calendar.AUGUST)
+                "Sep" -> result.add(Calendar.SEPTEMBER)
+                "Okt" -> result.add(Calendar.OCTOBER)
+                "Nov" -> result.add(Calendar.NOVEMBER)
+                "Dez" -> result.add(Calendar.DECEMBER)
+            }
+        }
+        return result
+    }
+}

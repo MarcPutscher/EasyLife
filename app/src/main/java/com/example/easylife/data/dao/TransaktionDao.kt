@@ -1,7 +1,6 @@
 package com.example.easylife.data.dao
 
 import androidx.paging.PagingSource
-import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
@@ -60,7 +59,10 @@ interface TransaktionDao {
     fun pagingSourceAll(): PagingSource<Int, TransaktionEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(transaktion: TransaktionEntity)
+    suspend fun insert(transaktion: TransaktionEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(transaktionen: List<TransaktionEntity>): List<Long>
 
     @Update
     suspend fun update(transaktion: TransaktionEntity)
@@ -71,6 +73,46 @@ interface TransaktionDao {
     @Query("DELETE FROM Transaktion WHERE Id = :id")
     suspend fun deleteById(id: Int)
 
+    @Query("UPDATE Transaktion SET Content_Visibility = 0 WHERE Id = :id")
+    suspend fun softDeleteById(id: Int)
+
+    @Query("UPDATE Transaktion SET Content_Visibility = 0 WHERE Auftrags_id LIKE :orderIdPrefix || '.%'")
+    suspend fun softDeleteOrderSeries(orderIdPrefix: String)
+
+    @Query("UPDATE Transaktion SET Content_Visibility = 0 WHERE Auftrags_id LIKE :orderIdPrefix || '.%' AND Datum >= :fromTicks")
+    suspend fun softDeleteOrderSeriesFromDate(orderIdPrefix: String, fromTicks: Long)
+
+    @Query("DELETE FROM Transaktion WHERE Auftrags_id LIKE :orderIdPrefix || '.%'")
+    suspend fun deleteOrderSeries(orderIdPrefix: String)
+
+    @Query("""
+        UPDATE Transaktion 
+        SET Zweck = :newZweckName,
+            Betrag = CASE 
+                WHEN :isIncome = 1 THEN (CASE WHEN INSTR(Betrag, '-') = 1 THEN SUBSTR(Betrag, 2) ELSE Betrag END)
+                ELSE (CASE WHEN INSTR(Betrag, '-') = 1 THEN Betrag ELSE '-' || Betrag END)
+            END
+        WHERE Zweck = :oldZweckName OR Zweck LIKE :oldZweckName || ':%'
+    """)
+    suspend fun updateZweckAndDirectionOnTransactions(oldZweckName: String, newZweckName: String, isIncome: Boolean): Int
+
+    @Query("UPDATE Transaktion SET Content_Visibility = 0 WHERE Zweck = :zweckName OR Zweck LIKE :zweckName || ':%'")
+    suspend fun softDeleteTransaktionenByZweck(zweckName: String): Int
+
+    @Transaction
+    @Query("""
+        SELECT * FROM Transaktion 
+        WHERE (Content_Visibility = 1 OR Content_Visibility IS NULL)
+          AND Id != :txId
+          AND Datum = :datum
+          AND (
+              ABS(CAST(REPLACE(REPLACE(Betrag, '.', ''), ',', '.') AS REAL)) = :absAmount
+          )
+        ORDER BY Id DESC
+        LIMIT 1
+    """)
+    suspend fun findComplementaryTransaction(txId: Int, datum: Long, absAmount: Double): TransaktionWithZweck?
+
     @Query("SELECT * FROM Transaktion WHERE Id = :id")
     suspend fun getById(id: Int): TransaktionEntity?
 
@@ -79,6 +121,12 @@ interface TransaktionDao {
 
     @Query("SELECT COUNT(*) FROM Transaktion WHERE Content_Visibility = 1")
     suspend fun getActiveCount(): Int
+
+    @Query("SELECT COUNT(*) FROM Transaktion WHERE Zweck = :zweckName OR Zweck LIKE :zweckName || ':%'")
+    suspend fun countUsageOfZweck(zweckName: String): Int
+
+    @Query("SELECT * FROM Transaktion WHERE Content_Visibility = 1 AND Auftrags_id LIKE :orderIdPrefix || '.%' ORDER BY Datum ASC")
+    suspend fun getActiveTransaktionenForOrder(orderIdPrefix: String): List<TransaktionEntity>
 
     @Query("SELECT * FROM Transaktion")
     suspend fun getAllTransaktionen(): List<TransaktionEntity>
