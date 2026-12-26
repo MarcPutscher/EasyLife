@@ -92,11 +92,11 @@ interface TransaktionDao {
                 WHEN :isIncome = 1 THEN (CASE WHEN INSTR(Betrag, '-') = 1 THEN SUBSTR(Betrag, 2) ELSE Betrag END)
                 ELSE (CASE WHEN INSTR(Betrag, '-') = 1 THEN Betrag ELSE '-' || Betrag END)
             END
-        WHERE Zweck = :oldZweckName OR Zweck LIKE :oldZweckName || ':%'
+        WHERE :oldZweckName != '' AND (Zweck = :oldZweckName OR Zweck LIKE :oldZweckName || ':%')
     """)
     suspend fun updateZweckAndDirectionOnTransactions(oldZweckName: String, newZweckName: String, isIncome: Boolean): Int
 
-    @Query("UPDATE Transaktion SET Content_Visibility = 0 WHERE Zweck = :zweckName OR Zweck LIKE :zweckName || ':%'")
+    @Query("UPDATE Transaktion SET Content_Visibility = 0 WHERE :zweckName != '' AND (Zweck = :zweckName OR Zweck LIKE :zweckName || ':%')")
     suspend fun softDeleteTransaktionenByZweck(zweckName: String): Int
 
     @Transaction
@@ -112,6 +112,25 @@ interface TransaktionDao {
         LIMIT 1
     """)
     suspend fun findComplementaryTransaction(txId: Int, datum: Long, absAmount: Double): TransaktionWithZweck?
+
+    @Transaction
+    @Query("SELECT * FROM Transaktion WHERE Content_Visibility = 0 ORDER BY Id DESC")
+    suspend fun getDisabledTransaktionenWithZweck(): List<TransaktionWithZweck>
+
+    @Query("UPDATE Transaktion SET Content_Visibility = 1 WHERE Id = :id")
+    suspend fun reviveById(id: Int)
+
+    @Query("UPDATE Transaktion SET Content_Visibility = 1 WHERE Auftrags_id LIKE :orderIdPrefix || '.%'")
+    suspend fun reviveOrderSeries(orderIdPrefix: String)
+
+    @Query("DELETE FROM Transaktion WHERE Content_Visibility = 0 AND Id = :id")
+    suspend fun permanentDeleteById(id: Int)
+
+    @Query("DELETE FROM Transaktion WHERE Content_Visibility = 0 AND Auftrags_id LIKE :orderIdPrefix || '.%'")
+    suspend fun permanentDeleteOrderSeries(orderIdPrefix: String)
+
+    @Query("DELETE FROM Transaktion WHERE Content_Visibility = 0")
+    suspend fun emptyTrashcan()
 
     @Query("SELECT * FROM Transaktion WHERE Id = :id")
     suspend fun getById(id: Int): TransaktionEntity?

@@ -19,6 +19,11 @@ import kotlinx.coroutines.withContext
 import java.util.Date
 import java.util.Locale
 
+data class TrashcanBundledItems(
+    val singleItems: List<TransaktionWithZweck>,
+    val seriesItems: List<TransaktionWithZweck>
+)
+
 class TransaktionRepository(private val database: EasyLifeDatabase) {
 
     private val transaktionDao = database.transaktionDao()
@@ -332,6 +337,60 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
             transaktionDao.softDeleteOrderSeriesFromDate(orderIdPrefix, fromTicks)
         } else {
             transaktionDao.softDeleteOrderSeries(orderIdPrefix)
+        }
+    }
+
+    suspend fun getTrashcanBundledItems(): TrashcanBundledItems = withContext(Dispatchers.IO) {
+        val disabledList = transaktionDao.getDisabledTransaktionenWithZweck()
+
+        val singleItems = mutableListOf<TransaktionWithZweck>()
+        val seriesItemsMap = mutableMapOf<String, TransaktionWithZweck>()
+
+        for (item in disabledList) {
+            val orderId = item.transaktion.auftragsId
+            if (orderId.isNullOrBlank()) {
+                singleItems.add(item)
+            } else {
+                val prefix = orderId.substringBefore('.')
+                if (!seriesItemsMap.containsKey(prefix)) {
+                    seriesItemsMap[prefix] = item
+                }
+            }
+        }
+
+        TrashcanBundledItems(
+            singleItems = singleItems,
+            seriesItems = seriesItemsMap.values.toList()
+        )
+    }
+
+    suspend fun reviveTransaction(id: Int, orderId: String?) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            if (!orderId.isNullOrBlank()) {
+                val prefix = orderId.substringBefore('.')
+                transaktionDao.reviveOrderSeries(prefix)
+            } else {
+                transaktionDao.reviveById(id)
+            }
+        }
+    }
+
+    suspend fun permanentDeleteTransaction(id: Int, orderId: String?) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            if (!orderId.isNullOrBlank()) {
+                val prefix = orderId.substringBefore('.')
+                transaktionDao.permanentDeleteOrderSeries(prefix)
+                auftragDao.cleanOrphanAuftraege()
+            } else {
+                transaktionDao.permanentDeleteById(id)
+            }
+        }
+    }
+
+    suspend fun emptyTrashcan() = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            transaktionDao.emptyTrashcan()
+            auftragDao.cleanOrphanAuftraege()
         }
     }
 

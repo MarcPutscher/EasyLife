@@ -24,4 +24,10 @@ interface AuftragDao {
 
     @Delete
     suspend fun delete(auftrag: AuftragEntity)
+
+    @Query("DELETE FROM Auftrag WHERE Id = :id")
+    suspend fun deleteById(id: Int)
+
+    @Query("DELETE FROM Auftrag WHERE Id NOT IN (SELECT DISTINCT CAST(SUBSTR(Auftrags_id, 1, INSTR(Auftrags_id, '.') - 1) AS INTEGER) FROM Transaktion WHERE Auftrags_id IS NOT NULL AND Auftrags_id LIKE '%.%')")
+    suspend fun cleanOrphanAuftraege()
 }
