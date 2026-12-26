@@ -13,54 +13,86 @@
     <None Remove="Resources\Fonts\fa-brands-400.ttf" />
     <None Remove="Resources\Fonts\fa-regular-400.ttf" />
     <None Remove="Resources\Fonts\fa-solid-900.ttf" />
+    <None Remove="Resources\Fonts\Samantha.ttf" />
   </ItemGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="Resources\Fonts\fa-brands-400.ttf" />
     <EmbeddedResource Include="Resources\Fonts\fa-regular-400.ttf" />
     <EmbeddedResource Include="Resources\Fonts\fa-solid-900.ttf" />
+    <EmbeddedResource Include="Resources\Fonts\Samantha.ttf" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="ColorPicker.Xamarin.Forms" Version="1.3.4.21" />
     <PackageReference Include="FreshMvvm" Version="4.0.1" />
-    <PackageReference Include="itext7" Version="8.0.1" />
-    <PackageReference Include="itext7.bouncy-castle-adapter" Version="8.0.1" />
-    <PackageReference Include="itext7.bouncy-castle-fips-adapter" Version="8.0.1" />
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="IntelliAbb.Xamarin.Controls" Version="1.0.148" />
+    <PackageReference Include="itext7" Version="9.0.0" />
+    <PackageReference Include="itext7.bouncy-castle-adapter" Version="9.0.0" />
+    <PackageReference Include="itext7.bouncy-castle-fips-adapter" Version="9.0.0" />
+    <PackageReference Include="Microcharts.Forms" Version="0.9.5.9" />
     <PackageReference Include="Plugin.LocalNotification" Version="10.1.8" />
     <PackageReference Include="Refractored.MvvmHelpers" Version="1.6.2" />
-    <PackageReference Include="Rg.Plugins.Popup" Version="2.1.0" />
-    <PackageReference Include="sqlite-net-pcl" Version="1.8.116" />
-    <PackageReference Include="System.Collections" Version="4.3.0" />
-    <PackageReference Include="System.Configuration.ConfigurationManager" Version="7.0.0" />
+    <PackageReference Include="sqlite-net-pcl" Version="1.9.172" />
+    <PackageReference Include="System.Configuration.ConfigurationManager" Version="9.0.0" />
+    <PackageReference Include="System.Security.Permissions" Version="9.0.0" />
 	<PackageReference Include="Xamarin.CommunityToolkit" Version="2.0.6" />
-    <PackageReference Include="Xamarin.Forms" Version="5.0.0.2612" />  
-    <PackageReference Include="Xamarin.Essentials" Version="1.8.0" />  
-    <PackageReference Include="Xamarin.Forms.BehaviorsPack" Version="3.0.0" />  
+    <PackageReference Include="Xamarin.Forms" Version="5.0.0.2662" />  
+    <PackageReference Include="Xamarin.Essentials" Version="1.8.1" />  
     <PackageReference Include="Xamarin.Forms.PancakeView" Version="2.3.0.759" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Update="Cells\GroupeTotal_Cell.xaml.cs">
+    <Compile Update="Cells\Financial_Book\GroupeTotal_Cell.xaml.cs">
       <DependentUpon>GroupeTotal_Cell.xaml</DependentUpon>
     </Compile>
-    <Compile Update="Pages\Edit_Item_With_Order_Page.xaml.cs">
+    <Compile Update="CustomeControle\CustomePicker.xaml.cs">
+      <DependentUpon>CustomePicker.xaml</DependentUpon>
+    </Compile>
+    <Compile Update="Pages\Financial_Book\Edit_Item_With_Order_Page.xaml.cs">
       <DependentUpon>Edit_Item_With_Order_Page.xaml</DependentUpon>
     </Compile>
-    <Compile Update="Pages\Edit_Order_Page.xaml.cs">
+    <Compile Update="Pages\Financial_Book\Edit_Order_Page.xaml.cs">
       <DependentUpon>Edit_Order_Page.xaml</DependentUpon>
     </Compile>
-    <Compile Update="Pages\Home_Page.xaml.cs">
+    <Compile Update="Pages\Financial_Book\Home_Page.xaml.cs">
       <DependentUpon>Home_Page.xaml</DependentUpon>
     </Compile>
-    <Compile Update="Pages\Add_Order_Page.xaml.cs">
+    <Compile Update="Pages\Financial_Book\Add_Order_Page.xaml.cs">
       <DependentUpon>Add_Order_Page.xaml</DependentUpon>
     </Compile>
-    <Compile Update="Pages\Styling_Color_Page.xaml.cs">
+    <Compile Update="Pages\Master_To_Do_Page.xaml.cs">
+      <DependentUpon>Master_To_Do_Page.xaml</DependentUpon>
+    </Compile>
+    <Compile Update="Pages\Master_Financial_Book_Page.xaml.cs">
+      <DependentUpon>Master_Financial_Book_Page.xaml</DependentUpon>
+    </Compile>
+    <Compile Update="Pages\Financial_Book\Popup\MetaData_Popup.xaml.cs">
+      <DependentUpon>MetaData_Popup.xaml</DependentUpon>
+    </Compile>
+    <Compile Update="Pages\Financial_Book\Popup\CustomeToolbar_Popup.xaml.cs">
+      <DependentUpon>CustomeToolbar_Popup.xaml</DependentUpon>
+    </Compile>
+    <Compile Update="Pages\Financial_Book\Styling_Color_Page.xaml.cs">
       <DependentUpon>Styling_Color_Page.xaml</DependentUpon>
     </Compile>
-    <Compile Update="Pages\Viewtime_Popup.xaml.cs">
-      <DependentUpon>Viewtime_Popup.xaml</DependentUpon>
+    <Compile Update="Pages\Overtime\Overtime_Trash_Page.xaml.cs">
+      <DependentUpon>Overtime_Trash_Page.xaml</DependentUpon>
+    </Compile>
+    <Compile Update="Pages\Overtime\Overtime_Home_Page.xaml.cs">
+      <DependentUpon>Overtime_Home_Page.xaml</DependentUpon>
+    </Compile>
+    <Compile Update="Pages\To-Do\Popup\Add_To_Do_Popup.xaml.cs">
+      <DependentUpon>Add_To_Do_Popup.xaml</DependentUpon>
+    </Compile>
+    <Compile Update="Pages\To-Do\To_Do_Detail_Page.xaml.cs">
+      <DependentUpon>To_Do_Detail_Page.xaml</DependentUpon>
+    </Compile>
+    <Compile Update="Pages\To-Do\To_Do_Home_Page.xaml.cs">
+      <DependentUpon>To_Do_Home_Page.xaml</DependentUpon>
+    </Compile>
+    <Compile Update="Pages\To-Do\Popup\To_Do_CustomePromt_Popup.xaml.cs">
+      <DependentUpon>To_Do_CustomePromt_Popup.xaml</DependentUpon>
     </Compile>
     <Compile Update="Properties\Resources.Designer.cs">
       <DesignTime>True</DesignTime>
@@ -70,76 +102,154 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Update="Cells\GroupeTotal_Cell.xaml">
+    <EmbeddedResource Update="Cells\Financial_Book\Detail_Income_Cell.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Cells\Income_Cell.xaml">
+    <EmbeddedResource Update="Cells\Financial_Book\Detail_Outcome_Cell.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Cells\Outcome_Cell.xaml">
+    <EmbeddedResource Update="Cells\Financial_Book\GroupeTotal_Cell.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Cells\Stackholder_Cell.xaml">
+    <EmbeddedResource Update="Cells\Financial_Book\Income_Cell.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Cells\Total_Cell.xaml">
+    <EmbeddedResource Update="Cells\Financial_Book\Outcome_Cell.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\Balance_Page.xaml">
+    <EmbeddedResource Update="Cells\Financial_Book\Stackholder_Cell.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\CalculateListe_Popup.xaml">
+    <EmbeddedResource Update="Cells\Financial_Book\Styling\BilanzView.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\Edit_Item_Page.xaml">
+    <EmbeddedResource Update="Cells\Financial_Book\Styling\ErrorView.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\Edit_Item_With_Order_Page.xaml">
+    <EmbeddedResource Update="Cells\Financial_Book\Styling\HinzufügenView.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\Edit_Order_Page.xaml">
+    <EmbeddedResource Update="Cells\Financial_Book\Styling\HomeView.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\Filter_Popup.xaml">
+    <EmbeddedResource Update="Cells\Financial_Book\Styling\PopupView.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\Grouping_Popup.xaml">
+    <EmbeddedResource Update="Cells\Financial_Book\Total_Cell.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\Master_Page.xaml">
+    <EmbeddedResource Update="CustomeControle\CustomePicker.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\Add_Order_Page.xaml">
+    <EmbeddedResource Update="Pages\Master_Overtime_Page.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\Settings_Page.xaml">
+    <EmbeddedResource Update="Pages\To-Do\Popup\Add_Category_Popup.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\Styling_Color_Page.xaml">
+    <EmbeddedResource Update="Pages\To-Do\Popup\Add_To_Do_Popup.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\Timespane_Popup.xaml">
+    <EmbeddedResource Update="Pages\To-Do\Popup\Category_Select_Popup.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\Trashcan_Page.xaml">
+    <EmbeddedResource Update="Pages\Financial_Book\Balance_Page.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\Viewtime_Popup.xaml">
+    <EmbeddedResource Update="Pages\Financial_Book\Compare_Page.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Popup\Budget_Popup.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Popup\CalculateListe_Popup.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Popup\Change_Saldo_Date_Popup.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Edit_Item_Page.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Edit_Item_With_Order_Page.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Edit_Order_Page.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Popup\CustomeAktionSheet_Popup.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Popup\CustomeAlert_Popup.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Popup\CustomeColorSheet_Popup.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Popup\CustomePromt_Popup.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Popup\Filter_Popup.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Master_Financial_Book_Page.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Add_Order_Page.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Popup\New_Viewtime_Popup.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Popup\CustomeToolbar_Popup.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Settings_Page.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Styling_Color_Page.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Popup\Timespane_Popup.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Financial_Book\Trashcan_Page.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\Start_Page.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\To-Do\Edit_Category_Page.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\To-Do\To_Do_Deleted_Page.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\To-Do\To_Do_Detail_Page.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\To-Do\To_Do_Home_Page.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Pages\To-Do\Popup\To_Do_CustomePromt_Popup.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
     <EmbeddedResource Update="Properties\Resources.resx">
       <Generator>PublicResXFileCodeGenerator</Generator>
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\Add_Item_Page.xaml">
+    <EmbeddedResource Update="Pages\Financial_Book\Add_Item_Page.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
-    <EmbeddedResource Update="Pages\Home_Page.xaml">
+    <EmbeddedResource Update="Pages\Financial_Book\Home_Page.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
   </ItemGroup>
 
   <ItemGroup>
+    <Reference Include="Mono.Android">
+      <HintPath>C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\ReferenceAssemblies\Microsoft\Framework\MonoAndroid\v13.0\Mono.Android.dll</HintPath>
+    </Reference>
     <Reference Include="System.Drawing.Common">
       <HintPath>H:\Visual Studios Speicherort\Downloadcache\Common7\IDE\ReferenceAssemblies\Microsoft\Framework\MonoAndroid\v1.0\Facades\System.Drawing.Common.dll</HintPath>
     </Reference>

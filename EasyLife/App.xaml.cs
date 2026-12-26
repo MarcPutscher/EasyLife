@@ -1,8 +1,12 @@
-﻿using EasyLife.PageModels;
+﻿using EasyLife.Models;
+using EasyLife.PageModels;
 using EasyLife.Pages;
+using EasyLife.Pages.To_Do;
 using EasyLife.Services;
 using FreshMvvm;
 using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using Xamarin.Essentials;
 using Xamarin.Forms;
 using Xamarin.Forms.Xaml;
@@ -11,11 +15,12 @@ namespace EasyLife
 {
     public partial class App : Application
     {
+        public static Master_To_Do_Page master_To_Do_Page;
         public App()
         {
             InitializeComponent();
 
-            MainPage = new Master_Page();
+            MainPage = Choose_Methode();
 
             //Definiert die Farben in der App.
 
@@ -71,8 +76,33 @@ namespace EasyLife
             dictionary["Flyout_Iconcolor"] = Preferences.Get("Flyout_Iconcolor", Color.Black.ToHex());
         }
 
+        private Page Choose_Methode()
+        {
+            master_To_Do_Page = new Master_To_Do_Page();
+
+            Page StartPage = new Start_Page();
+            if (Preferences.Get("Start_Option", 0) == 1)
+            {
+                StartPage = new Master_Financial_Book_Page();
+            }
+            if (Preferences.Get("Start_Option", 0) == 2)
+            {
+                StartPage = master_To_Do_Page;
+            }
+            if (Preferences.Get("Start_Option", 0) == 3)
+            {
+                StartPage = new Master_Overtime_Page();
+            }
+            if (Preferences.Get("Start_Option", 0) == 0)
+            {
+                StartPage = new Start_Page();
+            }
+            return StartPage;
+        }
+
         protected override void OnStart()
         {
+
         }
 
         protected override void OnSleep()

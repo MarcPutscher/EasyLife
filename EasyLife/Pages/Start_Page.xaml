@@ -1,0 +1,59 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<ContentPage xmlns="http://xamarin.com/schemas/2014/forms" 
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="EasyLife.Pages.Start_Page"
+             xmlns:fontAwesome="clr-namespace:EasyLife.Helpers" xmlns:xct="http://xamarin.com/schemas/2020/toolkit"
+             BackgroundColor="#1d0e21">
+
+    <ContentPage.Content>
+        <Grid RowDefinitions="Auto,*" >
+            <Frame BackgroundColor="#1d0e21" Grid.Row="0">
+                <Image Source="@drawable/ic_launcher"/>
+            </Frame>
+            <Grid ColumnDefinitions="*,*" RowDefinitions="*,*" HorizontalOptions="Fill" VerticalOptions="End" Grid.Row="1" Margin="0,0,0,50" RowSpacing="20">
+                <StackLayout Orientation="Vertical" HorizontalOptions="Center" VerticalOptions="Center" Grid.Row="0" Grid.ColumnSpan="2">
+                    <Grid HeightRequest="100" WidthRequest="100" HorizontalOptions="Center" VerticalOptions="Center">
+                        <Polygon Fill="DarkBlue" Points="25,0 75,0 100,25 100,75 75,100 25,100 0,75 0,25" HorizontalOptions="Center" VerticalOptions="Center"/>
+                        <Image HorizontalOptions="Center" VerticalOptions="Center"  HeightRequest="50" WidthRequest="50">
+                            <Image.Source>
+                                <FontImageSource FontFamily="FAS" Glyph="{x:Static fontAwesome:FontAwesomeIcons.Coins}" Color="Orange"/>
+                            </Image.Source>
+                        </Image>
+                    </Grid>
+                    <Label Text="Haushaltsbuch" FontAttributes="Italic" FontSize="25" HorizontalOptions="Start" VerticalOptions="Center" TextDecorations="Underline" TextColor="Silver"/>
+                    <StackLayout.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="Financial_Book_Tapped"/>
+                    </StackLayout.GestureRecognizers>
+                </StackLayout>
+                <StackLayout Orientation="Vertical" HorizontalOptions="Center" VerticalOptions="Center" Grid.Row="1" Grid.Column="0">
+                    <Grid HeightRequest="100" WidthRequest="100" HorizontalOptions="Center" VerticalOptions="Center">
+                        <Polygon Fill="DarkBlue" Points="25,0 75,0 100,25 100,75 75,100 25,100 0,75 0,25" HorizontalOptions="Center" VerticalOptions="Center"/>
+                        <Image HorizontalOptions="Center" VerticalOptions="Center"  HeightRequest="50" WidthRequest="50">
+                            <Image.Source>
+                                <FontImageSource FontFamily="FAS" Glyph="{x:Static fontAwesome:FontAwesomeIcons.Clock}" Color="Orange"/>
+                            </Image.Source>
+                        </Image>
+                    </Grid>
+                    <Label Text="Überminuten" FontAttributes="Italic" FontSize="25" HorizontalOptions="Start" VerticalOptions="Center" TextDecorations="Underline" TextColor="Silver"/>
+                    <StackLayout.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="Overtime_Tapped"/>
+                    </StackLayout.GestureRecognizers>
+                </StackLayout>
+                <StackLayout Orientation="Vertical" VerticalOptions="Center" HorizontalOptions="Center" Grid.Row="1" Grid.Column="1">
+                    <Grid HeightRequest="100" WidthRequest="100" HorizontalOptions="Center" VerticalOptions="Center">
+                        <Polygon Fill="DarkBlue" Points="25,0 75,0 100,25 100,75 75,100 25,100 0,75 0,25" HorizontalOptions="Center" VerticalOptions="Center"/>
+                        <Image HorizontalOptions="Center" VerticalOptions="Center"  HeightRequest="50" WidthRequest="50">
+                            <Image.Source>
+                                <FontImageSource FontFamily="FAS" Glyph="{x:Static fontAwesome:FontAwesomeIcons.ListCheck}" Color="Orange"/>
+                            </Image.Source>
+                        </Image>
+                    </Grid>
+                    <Label Text="TO-DO" FontAttributes="Italic" FontSize="25" HorizontalOptions="CenterAndExpand" VerticalOptions="Center" TextDecorations="Underline" TextColor="Silver"/>
+                    <StackLayout.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="To_Do_Tapped"/>
+                    </StackLayout.GestureRecognizers>
+                </StackLayout>
+            </Grid>
+        </Grid>
+    </ContentPage.Content>
+</ContentPage>
