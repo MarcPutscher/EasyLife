@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Repeat
@@ -27,18 +28,23 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -52,6 +58,7 @@ import com.example.easylife.data.entity.TransaktionWithZweck
 import com.example.easylife.ui.viewmodel.AccountFilter
 import com.example.easylife.ui.viewmodel.SaldoUiState
 import com.example.easylife.ui.viewmodel.TransaktionViewModel
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,8 +70,16 @@ fun TransaktionenScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val selectedAccountFilter by viewModel.selectedAccountFilter.collectAsState()
     val saldoUiState by viewModel.saldoUiState.collectAsState()
+    val zweckeList by viewModel.zweckeList.collectAsState()
+
+    val isBottomSheetOpen by viewModel.isBottomSheetOpen.collectAsState()
+    val editingTransaction by viewModel.editingTransaction.collectAsState()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -84,6 +99,17 @@ fun TransaktionenScreen(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 )
             )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { viewModel.openCreateBottomSheet() },
+                containerColor = MaterialTheme.colorScheme.primary
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Neue Buchung erfassen"
+                )
+            }
         }
     ) { innerPadding ->
         Column(
@@ -148,10 +174,76 @@ fun TransaktionenScreen(
                 ) { index ->
                     val item = lazyPagingItems[index]
                     if (item != null) {
-                        TransaktionRow(item = item)
+                        TransaktionRow(
+                            item = item,
+                            onClick = { viewModel.openEditBottomSheet(item) }
+                        )
                     }
                 }
             }
+        }
+
+        // 5. Material 3 BottomSheet for Create / Edit
+        if (isBottomSheetOpen) {
+            EditTransactionBottomSheet(
+                itemToEdit = editingTransaction,
+                zweckeList = zweckeList,
+                onDismiss = { viewModel.closeBottomSheet() },
+                onAddNewZweck = { name, isIncome ->
+                    viewModel.addNewZweck(name, isIncome) { success ->
+                        if (!success) {
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar("Zweck existiert bereits oder ist ungültig.")
+                            }
+                        }
+                    }
+                },
+                onUpdateZweckCascading = { zweckEntity, newName, isIncome ->
+                    viewModel.updateZweckCascading(zweckEntity, newName, isIncome) { success ->
+                        if (!success) {
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar("Zweck Name ungültig oder doppelt.")
+                            }
+                        }
+                    }
+                },
+                onDeleteZweckCascading = { zweckEntity ->
+                    viewModel.deleteZweckCascading(zweckEntity) { deletedCount ->
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("Zweck und $deletedCount Transaktionen gelöscht.")
+                        }
+                    }
+                },
+                getZweckUsageCount = { zweckName ->
+                    viewModel.getZweckUsageCount(zweckName)
+                },
+                findComplementaryTransaction = { txId ->
+                    viewModel.findComplementaryTransaction(txId)
+                },
+                onSaveBothTransactions = { primaryId, oldZweck, primaryZweck, amount, date, notiz, isBriefumschlag, complementaryTxId ->
+                    viewModel.saveBothTransactions(primaryId, oldZweck, primaryZweck, amount, date, notiz, isBriefumschlag, complementaryTxId)
+                },
+                onDeleteBothTransactions = { primaryId, complementaryTxId ->
+                    viewModel.softDeleteBothTransactions(primaryId, complementaryTxId)
+                },
+                onSave = { id, zweck, amount, date, notiz, isRecurring, intervalType, recurringCount, isBriefumschlag, secondZweck ->
+                    viewModel.saveTransaction(
+                        id = id,
+                        zweck = zweck,
+                        amount = amount,
+                        date = date,
+                        notiz = notiz,
+                        isRecurring = isRecurring,
+                        intervalType = intervalType,
+                        recurringCount = recurringCount,
+                        isBriefumschlag = isBriefumschlag,
+                        secondZweck = secondZweck
+                    )
+                },
+                onDelete = { id, orderId, deleteEntireSeries ->
+                    viewModel.softDeleteTransaction(id, orderId, deleteEntireSeries)
+                }
+            )
         }
     }
 }
@@ -250,7 +342,10 @@ fun SaldoHeaderCard(
 }
 
 @Composable
-fun TransaktionRow(item: TransaktionWithZweck) {
+fun TransaktionRow(
+    item: TransaktionWithZweck,
+    onClick: () -> Unit
+) {
     val transaktion = item.transaktion
     val zweck = item.zweckEntity
 
@@ -263,7 +358,9 @@ fun TransaktionRow(item: TransaktionWithZweck) {
     val isBriefumschlag = transaktion.saldoVisibility == false
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
@@ -286,6 +383,7 @@ fun TransaktionRow(item: TransaktionWithZweck) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+
                     if (isLinked) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
