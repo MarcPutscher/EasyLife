@@ -1,0 +1,41 @@
+package com.example.easylife.data.dao
+
+import androidx.paging.PagingSource
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import com.example.easylife.data.entity.TransaktionEntity
+import com.example.easylife.data.entity.TransaktionWithZweck
+
+@Dao
+interface TransaktionDao {
+
+    @Query("SELECT * FROM Transaktion WHERE Content_Visibility = 1 ORDER BY Datum DESC")
+    fun pagingSourceAllActive(): PagingSource<Int, TransaktionEntity>
+
+    @Transaction
+    @Query("SELECT * FROM Transaktion WHERE Content_Visibility = 1 ORDER BY Datum DESC")
+    fun pagingSourceAllActiveWithZweck(): PagingSource<Int, TransaktionWithZweck>
+
+    @Query("SELECT * FROM Transaktion ORDER BY Datum DESC")
+    fun pagingSourceAll(): PagingSource<Int, TransaktionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(transaktion: TransaktionEntity)
+
+    @Update
+    suspend fun update(transaktion: TransaktionEntity)
+
+    @Delete
+    suspend fun delete(transaktion: TransaktionEntity)
+
+    @Query("DELETE FROM Transaktion WHERE Id = :id")
+    suspend fun deleteById(id: Int)
+
+    @Query("SELECT * FROM Transaktion WHERE Id = :id")
+    suspend fun getById(id: Int): TransaktionEntity?
+}
