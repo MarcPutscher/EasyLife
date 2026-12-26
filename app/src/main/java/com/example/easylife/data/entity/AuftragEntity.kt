@@ -11,7 +11,7 @@ data class AuftragEntity(
     val id: Int = 0,
 
     @ColumnInfo(name = "Option")
-    val option: Int = 0,
+    val option: Int? = 0,
 
     @ColumnInfo(name = "Anzahl_an_Wiederholungen")
     val anzahlAnWiederholungen: String? = null,

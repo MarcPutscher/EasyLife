@@ -2,18 +2,9 @@ package com.example.easylife.data.entity
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
-import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(
-    tableName = "Transaktion",
-    indices = [
-        Index("Datum"),
-        Index("Auftrags_id"),
-        Index("Zweck"),
-        Index("Content_Visibility")
-    ]
-)
+@Entity(tableName = "Transaktion")
 data class TransaktionEntity(
     @PrimaryKey(autoGenerate = true)
     @ColumnInfo(name = "Id")
@@ -26,7 +17,7 @@ data class TransaktionEntity(
     val betrag: String? = null,
 
     @ColumnInfo(name = "Datum")
-    val datum: Long = 0L, // .NET DateTime Ticks
+    val datum: Long? = 0L,
 
     @ColumnInfo(name = "Datumanzeige")
     val datumanzeige: String? = null,
@@ -38,7 +29,7 @@ data class TransaktionEntity(
     val auftragsId: String? = null,
 
     @ColumnInfo(name = "Auftrags_Option")
-    val auftragsOption: Int = 1,
+    val auftragsOption: Int? = 1,
 
     @ColumnInfo(name = "Anzahl_an_Wiederholungen")
     val anzahlAnWiederholungen: String? = null,
@@ -50,19 +41,19 @@ data class TransaktionEntity(
     val speziell: String? = null,
 
     @ColumnInfo(name = "Order_Visibility")
-    val orderVisibility: Boolean = false,
+    val orderVisibility: Boolean? = false,
 
     @ColumnInfo(name = "Content_Visibility")
-    val contentVisibility: Boolean = true,
+    val contentVisibility: Boolean? = true,
 
     @ColumnInfo(name = "Balance_Visibility")
-    val balanceVisibility: Boolean = true,
+    val balanceVisibility: Boolean? = true,
 
     @ColumnInfo(name = "Balance_Visibility_String")
     val balanceVisibilityString: String? = "Ja",
 
     @ColumnInfo(name = "Saldo_Visibility")
-    val saldoVisibility: Boolean = true,
+    val saldoVisibility: Boolean? = true,
 
     @ColumnInfo(name = "Saldo_Visibility_String")
     val saldoVisibilityString: String? = "Ja",

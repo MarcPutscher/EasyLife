@@ -14,10 +14,10 @@ data class BudgetEntity(
     val name: String? = null,
 
     @ColumnInfo(name = "Goal")
-    val goal: Double = 0.0,
+    val goal: Double? = 0.0,
 
     @ColumnInfo(name = "Current")
-    val current: Double = 0.0,
+    val current: Double? = 0.0,
 
     @ColumnInfo(name = "Name_Of_Enabled_Reasons")
     val nameOfEnabledReasons: String? = null

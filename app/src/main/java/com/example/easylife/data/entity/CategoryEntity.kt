@@ -17,8 +17,8 @@ data class CategoryEntity(
     val color: String? = null,
 
     @ColumnInfo(name = "Count")
-    val count: Int = 0,
+    val count: Int? = 0,
 
     @ColumnInfo(name = "Is_Select")
-    val isSelect: Boolean = false
+    val isSelect: Boolean? = false
 )

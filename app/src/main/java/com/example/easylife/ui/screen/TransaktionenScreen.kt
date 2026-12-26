@@ -76,8 +76,8 @@ fun TransaktionRow(item: TransaktionWithZweck) {
     val isAusgabe = betragStr.startsWith("-")
     val amountColor = if (isAusgabe) Color(0xFFD32F2F) else Color(0xFF2E7D32)
 
-    val categoryText = zweck?.benutzerdefinierterZweck ?: "Keine Kategorie"
-    val isLinked = !transaktion.auftragsId.isNullOrEmpty() || transaktion.orderVisibility
+    val categoryText = zweck?.benutzerdefinierterZweck ?: transaktion.zweck ?: "Keine Kategorie"
+    val isLinked = !transaktion.auftragsId.isNullOrEmpty() || (transaktion.orderVisibility == true)
 
     Card(
         modifier = Modifier.fillMaxWidth(),

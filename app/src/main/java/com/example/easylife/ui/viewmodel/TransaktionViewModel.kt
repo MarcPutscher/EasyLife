@@ -8,7 +8,9 @@ import androidx.paging.cachedIn
 import com.example.easylife.data.dao.EasyLifeDatabase
 import com.example.easylife.data.entity.TransaktionWithZweck
 import com.example.easylife.data.repository.TransaktionRepository
+import com.example.easylife.data.util.DatabaseDataChecker
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 
 class TransaktionViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -20,5 +22,9 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
         val database = EasyLifeDatabase.getDatabase(application)
         repository = TransaktionRepository(database.transaktionDao())
         transaktionenPager = repository.activeTransaktionenWithZweckPager.cachedIn(viewModelScope)
+
+        viewModelScope.launch {
+            DatabaseDataChecker.runCheck(database)
+        }
     }
 }

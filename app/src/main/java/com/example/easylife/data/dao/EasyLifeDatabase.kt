@@ -29,6 +29,9 @@ import java.io.FileOutputStream
 abstract class EasyLifeDatabase : RoomDatabase() {
 
     abstract fun transaktionDao(): TransaktionDao
+    abstract fun zweckDao(): ZweckDao
+    abstract fun categoryDao(): CategoryDao
+    abstract fun helperBalanceDao(): HelperBalanceDao
 
     companion object {
         @Volatile
@@ -36,6 +39,12 @@ abstract class EasyLifeDatabase : RoomDatabase() {
 
         fun getDatabase(context: Context): EasyLifeDatabase {
             return INSTANCE ?: synchronized(this) {
+                val dbFile = context.getDatabasePath("EasyLife.db")
+                // Falls die DB auf dem Gerät bereits existiert, aber durch eine alte destruktive Migration geleert wurde (<100KB), löschen wir sie, damit createFromAsset neu kopiert.
+                if (dbFile.exists() && dbFile.length() < 100000L) {
+                    dbFile.delete()
+                }
+
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     EasyLifeDatabase::class.java,

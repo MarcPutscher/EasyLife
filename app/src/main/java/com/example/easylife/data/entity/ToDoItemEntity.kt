@@ -2,18 +2,9 @@ package com.example.easylife.data.entity
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
-import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(
-    tableName = "To_Do_Item",
-    indices = [
-        Index("CategoryID"),
-        Index("Reminder"),
-        Index("Self_Destruct_Date"),
-        Index("Is_Removed")
-    ]
-)
+@Entity(tableName = "To_Do_Item")
 data class ToDoItemEntity(
     @PrimaryKey(autoGenerate = true)
     @ColumnInfo(name = "Id")
@@ -23,10 +14,10 @@ data class ToDoItemEntity(
     val toDo: String? = null,
 
     @ColumnInfo(name = "Reminder")
-    val reminder: Long = 0L,
+    val reminder: Long? = 0L,
 
     @ColumnInfo(name = "Self_Destruct_Date")
-    val selfDestructDate: Long = 0L,
+    val selfDestructDate: Long? = 0L,
 
     @ColumnInfo(name = "Datumanzeige")
     val datumanzeige: String? = null,
@@ -41,25 +32,25 @@ data class ToDoItemEntity(
     val viewDate: String? = null,
 
     @ColumnInfo(name = "Is_Important")
-    val isImportant: Boolean = false,
+    val isImportant: Boolean? = false,
 
     @ColumnInfo(name = "Is_Removed")
-    val isRemoved: Boolean = false,
+    val isRemoved: Boolean? = false,
 
     @ColumnInfo(name = "Is_Done")
-    val isDone: Boolean = false,
+    val isDone: Boolean? = false,
 
     @ColumnInfo(name = "Is_Select")
-    val isSelect: Boolean = false,
+    val isSelect: Boolean? = false,
 
     @ColumnInfo(name = "Time_Select")
-    val timeSelect: Boolean = false,
+    val timeSelect: Boolean? = false,
 
     @ColumnInfo(name = "Note")
     val note: String? = null,
 
     @ColumnInfo(name = "CategoryID")
-    val categoryId: Int = 0,
+    val categoryId: Int? = 0,
 
     @ColumnInfo(name = "Item_BackgroundColor")
     val itemBackgroundColor: String? = "#e3f2ff"

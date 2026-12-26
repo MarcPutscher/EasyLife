@@ -9,6 +9,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import com.example.easylife.data.entity.TransaktionEntity
+import com.example.easylife.data.entity.TransaktionWithAuftrag
 import com.example.easylife.data.entity.TransaktionWithZweck
 
 @Dao
@@ -38,4 +39,23 @@ interface TransaktionDao {
 
     @Query("SELECT * FROM Transaktion WHERE Id = :id")
     suspend fun getById(id: Int): TransaktionEntity?
+
+    @Query("SELECT COUNT(*) FROM Transaktion")
+    suspend fun getTotalCount(): Int
+
+    @Query("SELECT COUNT(*) FROM Transaktion WHERE Content_Visibility = 1")
+    suspend fun getActiveCount(): Int
+
+    @Query("SELECT * FROM Transaktion")
+    suspend fun getAllTransaktionen(): List<TransaktionEntity>
+
+    @Query("SELECT * FROM Transaktion ORDER BY Datum ASC LIMIT 1")
+    suspend fun getOldestTransaktion(): TransaktionEntity?
+
+    @Query("SELECT * FROM Transaktion ORDER BY Datum DESC LIMIT 1")
+    suspend fun getNewestTransaktion(): TransaktionEntity?
+
+    @Transaction
+    @Query("SELECT * FROM Transaktion WHERE Auftrags_id IS NOT NULL AND Auftrags_id != ''")
+    suspend fun getTransaktionenWithAuftrag(): List<TransaktionWithAuftrag>
 }
