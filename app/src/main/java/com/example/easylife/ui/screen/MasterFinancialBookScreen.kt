@@ -169,7 +169,11 @@ fun MasterFinancialBookScreen() {
 
             // 7. Balance Screen
             composable("balance") {
-                BalanceScreen()
+                BalanceScreen(
+                    onOpenProfileManager = {
+                        navController.navigate("manage_categories_profiles?tab=1")
+                    }
+                )
             }
 
             // 8. Compare Screen

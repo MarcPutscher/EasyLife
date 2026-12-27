@@ -301,4 +301,37 @@ object DateTimeUtils {
         }
         return result
     }
+
+    /**
+     * Berechnet (startTicks, endTicks) inklusiv für einen Monat (monthZeroBased = 0..11)
+     * oder das gesamte Jahr (monthZeroBased = null).
+     */
+    fun periodBoundsTicks(year: Int, monthZeroBased: Int?): Pair<Long, Long> {
+        val startCal = Calendar.getInstance().apply {
+            clear()
+            set(Calendar.YEAR, year)
+            set(Calendar.MONTH, monthZeroBased ?: Calendar.JANUARY)
+            set(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val endCal = Calendar.getInstance().apply {
+            clear()
+            set(Calendar.YEAR, year)
+            set(Calendar.MONTH, monthZeroBased ?: Calendar.DECEMBER)
+            set(Calendar.DAY_OF_MONTH, getActualMaximum(Calendar.DAY_OF_MONTH))
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59)
+            set(Calendar.MILLISECOND, 999)
+        }
+        return Pair(epochMsToTicks(startCal.timeInMillis), epochMsToTicks(endCal.timeInMillis))
+    }
+
+    val GERMAN_MONTH_NAMES = listOf(
+        "Januar", "Februar", "März", "April", "Mai", "Juni",
+        "Juli", "August", "September", "Oktober", "November", "Dezember"
+    )
 }

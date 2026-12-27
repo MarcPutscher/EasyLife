@@ -17,6 +17,17 @@ data class SaldoResult(
     val letterSaldo: Double?
 )
 
+data class ZweckAggregateRow(
+    val zweck: String,
+    val count: Int,
+    val totalAmount: Double
+)
+
+data class DateRangeResult(
+    val minTicks: Long?,
+    val maxTicks: Long?
+)
+
 @Dao
 interface TransaktionDao {
 
@@ -159,4 +170,49 @@ interface TransaktionDao {
     @Transaction
     @Query("SELECT * FROM Transaktion WHERE Auftrags_id IS NOT NULL AND Auftrags_id != ''")
     suspend fun getTransaktionenWithAuftrag(): List<TransaktionWithAuftrag>
+
+    @Query("""
+        SELECT 
+            Zweck AS zweck,
+            COUNT(*) AS count,
+            COALESCE(SUM(
+                CASE 
+                    WHEN INSTR(Betrag, ',') > 0 THEN CAST(REPLACE(REPLACE(Betrag, '.', ''), ',', '.') AS REAL)
+                    ELSE CAST(Betrag AS REAL)
+                END
+            ), 0.0) AS totalAmount
+        FROM Transaktion
+        WHERE (Content_Visibility = 1 OR Content_Visibility IS NULL)
+          AND (Balance_Visibility = 1 OR Balance_Visibility IS NULL)
+          AND Datum >= :startTicks
+          AND Datum <= :endTicks
+          AND Zweck IS NOT NULL
+        GROUP BY Zweck
+        ORDER BY Zweck ASC
+    """)
+    suspend fun getBalanceAggregatesInRange(startTicks: Long, endTicks: Long): List<ZweckAggregateRow>
+
+    @Query("""
+        SELECT * FROM Transaktion
+        WHERE (Content_Visibility = 1 OR Content_Visibility IS NULL)
+          AND (Balance_Visibility = 1 OR Balance_Visibility IS NULL)
+          AND Datum >= :startTicks
+          AND Datum <= :endTicks
+          AND Zweck = :zweck
+        ORDER BY Datum DESC
+    """)
+    suspend fun getBalanceTransactionsForZweckInRange(
+        zweck: String,
+        startTicks: Long,
+        endTicks: Long
+    ): List<TransaktionEntity>
+
+    @Query("""
+        SELECT MIN(Datum) AS minTicks, MAX(Datum) AS maxTicks
+        FROM Transaktion
+        WHERE (Content_Visibility = 1 OR Content_Visibility IS NULL)
+          AND (Balance_Visibility = 1 OR Balance_Visibility IS NULL)
+          AND Datum IS NOT NULL AND Datum > 0
+    """)
+    suspend fun getBalanceDateRange(): DateRangeResult
 }
