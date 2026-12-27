@@ -13,15 +13,26 @@ import com.example.easylife.data.entity.TransaktionEntity
 import com.example.easylife.data.entity.TransaktionWithZweck
 import com.example.easylife.data.entity.ZweckEntity
 import com.example.easylife.data.util.DateTimeUtils
+import com.example.easylife.data.util.SeriesDirtyFieldUpdater
+import com.example.easylife.data.util.SeriesEditDirtyFlags
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 data class TrashcanBundledItems(
     val singleItems: List<TransaktionWithZweck>,
     val seriesItems: List<TransaktionWithZweck>
+)
+
+data class OrderFiveTuple(
+    val orderIdPrefix: String,
+    val option: Int?,
+    val countStr: String?,
+    val intervalType: String?,
+    val speziell: String?
 )
 
 class TransaktionRepository(private val database: EasyLifeDatabase) {
@@ -58,6 +69,10 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
 
     suspend fun getAllZwecke(): List<ZweckEntity> = withContext(Dispatchers.IO) {
         zweckDao.getActiveZwecke()
+    }
+
+    suspend fun getActiveTransaktionenForOrder(orderIdPrefix: String): List<TransaktionEntity> = withContext(Dispatchers.IO) {
+        transaktionDao.getActiveTransaktionenForOrder(orderIdPrefix)
     }
 
     suspend fun addZweck(name: String, isIncome: Boolean): Boolean = withContext(Dispatchers.IO) {
@@ -271,6 +286,8 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
         intervalType: String,
         speziell: String? = null,
         count: Int = 12,
+        endDate: Date? = null,
+        customDates: List<Date>? = null,
         saldoVisibility: Boolean = true,
         balanceVisibility: Boolean = true
     ): Long = withContext(Dispatchers.IO) {
@@ -282,19 +299,25 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
             val signedAmount = if (isIncome) Math.abs(amount) else -Math.abs(amount)
             val betragStr = String.format(Locale.GERMANY, "%.2f", signedAmount)
 
+            // Generate recurring dates based on options
+            val datesList = when {
+                !customDates.isNullOrEmpty() -> customDates
+                endDate != null -> DateTimeUtils.generateRecurringDatesUntilEndDate(startDate, endDate, intervalType, speziell)
+                else -> DateTimeUtils.generateRecurringDates(startDate, intervalType, speziell, count)
+            }
+
+            val finalCount = datesList.size
+
             // 1. Insert Auftrag
             val auftrag = AuftragEntity(
-                option = 2,
-                anzahlAnWiederholungen = count.toString(),
+                option = if (endDate != null) 3 else 2,
+                anzahlAnWiederholungen = if (endDate != null) DateTimeUtils.formatDatumanzeige(endDate) else finalCount.toString(),
                 artAnWiederholungen = intervalType,
                 speziell = speziell
             )
             val orderId = auftragDao.insert(auftrag)
 
-            // 2. Generate recurring dates
-            val datesList = DateTimeUtils.generateRecurringDates(startDate, intervalType, speziell, count)
-
-            // 3. Generate recurring transactions in bulk
+            // 2. Generate recurring transactions in bulk
             val transaktionenList = mutableListOf<TransaktionEntity>()
             for ((index, itemDate) in datesList.withIndex()) {
                 val ticks = DateTimeUtils.dateToTicks(itemDate)
@@ -309,8 +332,8 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
                         datumanzeige = datumanzeige,
                         notiz = notiz,
                         auftragsId = "$orderId.${index + 1}",
-                        auftragsOption = 2,
-                        anzahlAnWiederholungen = count.toString(),
+                        auftragsOption = if (endDate != null) 3 else 2,
+                        anzahlAnWiederholungen = if (endDate != null) DateTimeUtils.formatDatumanzeige(endDate) else finalCount.toString(),
                         artAnWiederholungen = intervalType,
                         speziell = speziell,
                         orderVisibility = true,
@@ -328,6 +351,357 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
         }
     }
 
+    suspend fun editRecurringOrderEditId2(
+        orderIdPrefix: String,
+        newZweck: String,
+        newAmount: Double,
+        newStartDate: Date,
+        newNotiz: String?,
+        newIntervalType: String,
+        newSpeziell: String?,
+        targetCount: Int,
+        isBriefumschlag: Boolean,
+        zweckChanged: Boolean = true,
+        amountChanged: Boolean = true,
+        notizChanged: Boolean = true,
+        briefumschlagChanged: Boolean = true,
+        reviveSwitch: Boolean = false,
+        dateChanged: Boolean = true,
+        scheduleChanged: Boolean = true,
+        balanceVisibility: Boolean = true,
+        balanceVisibilityChanged: Boolean = false
+    ) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val cleanZweck = newZweck.substringBefore(':').trim()
+            val zweckEntity = zweckDao.findZweckByName(cleanZweck)
+            val isIncome = zweckEntity?.benutzerdefinierterZweck?.endsWith(":Einnahmen", ignoreCase = true) == true
+
+            val activeSeries = transaktionDao.getActiveTransaktionenForOrder(orderIdPrefix)
+            if (activeSeries.isEmpty()) return@withTransaction
+
+            val firstTx = activeSeries.first()
+            val dirtyFlags = SeriesEditDirtyFlags(
+                zweckChanged = zweckChanged,
+                amountChanged = amountChanged,
+                notizChanged = notizChanged,
+                briefumschlagChanged = briefumschlagChanged,
+                balanceVisibilityChanged = balanceVisibilityChanged,
+                dateChanged = dateChanged,
+                scheduleChanged = scheduleChanged
+            )
+
+            val hasScheduleChanged = SeriesDirtyFieldUpdater.hasScheduleChanged(
+                firstTx = firstTx,
+                currentSeriesSize = activeSeries.size,
+                newStartDateTicks = DateTimeUtils.dateToTicks(newStartDate),
+                newIntervalType = newIntervalType,
+                newSpeziell = newSpeziell,
+                targetCount = targetCount,
+                reviveSwitch = reviveSwitch,
+                dateChanged = dateChanged,
+                scheduleChanged = scheduleChanged
+            )
+
+            val oldZweck = firstTx.zweck
+
+            if (!hasScheduleChanged) {
+                for (tx in activeSeries) {
+                    val updated = SeriesDirtyFieldUpdater.applyToExistingTransaction(
+                        tx = tx,
+                        cleanZweck = cleanZweck,
+                        isIncome = isIncome,
+                        newAmount = newAmount,
+                        newNotiz = newNotiz,
+                        isBriefumschlag = isBriefumschlag,
+                        balanceVisibility = balanceVisibility,
+                        dirtyFlags = dirtyFlags
+                    )
+                    transaktionDao.update(updated)
+                }
+
+                if (zweckChanged && oldZweck != null && oldZweck != cleanZweck) {
+                    zweckDao.decrementPrevalence(oldZweck)
+                    zweckDao.incrementPrevalence(cleanZweck)
+                }
+            } else {
+                val signedAmount = if (isIncome) Math.abs(newAmount) else -Math.abs(newAmount)
+                val betragStr = SeriesDirtyFieldUpdater.formatGermanAmount(signedAmount)
+                val effectiveStartDate = if (dateChanged) newStartDate else DateTimeUtils.ticksToDate(firstTx.datum ?: 0L)
+                val datesList = DateTimeUtils.generateRecurringDates(effectiveStartDate, newIntervalType, newSpeziell, targetCount)
+
+                val orderIdInt = orderIdPrefix.toIntOrNull()
+                if (orderIdInt != null) {
+                    val existingAuftrag = auftragDao.getById(orderIdInt)
+                    if (existingAuftrag != null) {
+                        auftragDao.update(
+                            existingAuftrag.copy(
+                                option = 2,
+                                anzahlAnWiederholungen = targetCount.toString(),
+                                artAnWiederholungen = newIntervalType,
+                                speziell = newSpeziell
+                            )
+                        )
+                    }
+                }
+
+                val minCount = Math.min(activeSeries.size, datesList.size)
+                for (i in 0 until minCount) {
+                    val item = activeSeries[i]
+                    val date = datesList[i]
+                    val dirtyUpdated = SeriesDirtyFieldUpdater.applyToExistingTransaction(
+                        tx = item,
+                        cleanZweck = cleanZweck,
+                        isIncome = isIncome,
+                        newAmount = newAmount,
+                        newNotiz = newNotiz,
+                        isBriefumschlag = isBriefumschlag,
+                        balanceVisibility = balanceVisibility,
+                        dirtyFlags = dirtyFlags
+                    )
+                    val updated = dirtyUpdated.copy(
+                        datum = DateTimeUtils.dateToTicks(date),
+                        datumanzeige = DateTimeUtils.formatDatumanzeige(date),
+                        artAnWiederholungen = newIntervalType,
+                        speziell = newSpeziell,
+                        anzahlAnWiederholungen = targetCount.toString()
+                    )
+                    transaktionDao.update(updated)
+                }
+
+                if (datesList.size > activeSeries.size) {
+                    val newTxList = mutableListOf<TransaktionEntity>()
+                    for (i in activeSeries.size until datesList.size) {
+                        val date = datesList[i]
+                        newTxList.add(
+                            TransaktionEntity(
+                                id = 0,
+                                zweck = cleanZweck,
+                                betrag = betragStr,
+                                datum = DateTimeUtils.dateToTicks(date),
+                                datumanzeige = DateTimeUtils.formatDatumanzeige(date),
+                                notiz = newNotiz,
+                                auftragsId = "$orderIdPrefix.${i + 1}",
+                                auftragsOption = 2,
+                                anzahlAnWiederholungen = targetCount.toString(),
+                                artAnWiederholungen = newIntervalType,
+                                speziell = newSpeziell,
+                                orderVisibility = true,
+                                contentVisibility = true,
+                                saldoVisibility = !isBriefumschlag,
+                                saldoVisibilityString = if (!isBriefumschlag) "Ja" else "Nein",
+                                balanceVisibility = balanceVisibility,
+                                balanceVisibilityString = if (balanceVisibility) "Ja" else "Nein",
+                                pseudotext = null
+                            )
+                        )
+                    }
+                    transaktionDao.insertAll(newTxList)
+                }
+
+                if (activeSeries.size > datesList.size) {
+                    for (i in datesList.size until activeSeries.size) {
+                        transaktionDao.softDeleteById(activeSeries[i].id)
+                    }
+                }
+
+                if (zweckChanged && oldZweck != null && oldZweck != cleanZweck) {
+                    zweckDao.decrementPrevalence(oldZweck)
+                    zweckDao.incrementPrevalence(cleanZweck)
+                } else {
+                    zweckDao.incrementPrevalence(cleanZweck)
+                }
+            }
+        }
+    }
+
+    suspend fun editRecurringOrderEditId3(
+        orderIdPrefix: String,
+        fromTxId: Int,
+        newZweck: String,
+        newAmount: Double,
+        newStartDate: Date,
+        newNotiz: String?,
+        newIntervalType: String,
+        newSpeziell: String?,
+        targetCount: Int,
+        isBriefumschlag: Boolean,
+        zweckChanged: Boolean = true,
+        amountChanged: Boolean = true,
+        notizChanged: Boolean = true,
+        briefumschlagChanged: Boolean = true,
+        dateChanged: Boolean = true,
+        scheduleChanged: Boolean = true,
+        balanceVisibility: Boolean = true,
+        balanceVisibilityChanged: Boolean = false
+    ) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val fromTx = transaktionDao.getById(fromTxId) ?: return@withTransaction
+            val fromTicks = fromTx.datum ?: return@withTransaction
+
+            val cleanZweck = newZweck.substringBefore(':').trim()
+            val zweckEntity = zweckDao.findZweckByName(cleanZweck)
+            val isIncome = zweckEntity?.benutzerdefinierterZweck?.endsWith(":Einnahmen", ignoreCase = true) == true
+
+            val allSeries = transaktionDao.getActiveTransaktionenForOrder(orderIdPrefix)
+            val seriesFromHere = allSeries.filter { (it.datum ?: 0) >= fromTicks }
+            if (seriesFromHere.isEmpty()) return@withTransaction
+
+            val firstTx = seriesFromHere.first()
+            val dirtyFlags = SeriesEditDirtyFlags(
+                zweckChanged = zweckChanged,
+                amountChanged = amountChanged,
+                notizChanged = notizChanged,
+                briefumschlagChanged = briefumschlagChanged,
+                balanceVisibilityChanged = balanceVisibilityChanged,
+                dateChanged = dateChanged,
+                scheduleChanged = scheduleChanged
+            )
+
+            val hasScheduleChanged = SeriesDirtyFieldUpdater.hasScheduleChanged(
+                firstTx = firstTx,
+                currentSeriesSize = seriesFromHere.size,
+                newStartDateTicks = DateTimeUtils.dateToTicks(newStartDate),
+                newIntervalType = newIntervalType,
+                newSpeziell = newSpeziell,
+                targetCount = targetCount,
+                reviveSwitch = false,
+                dateChanged = dateChanged,
+                scheduleChanged = scheduleChanged
+            )
+
+            val oldZweck = firstTx.zweck
+
+            if (!hasScheduleChanged) {
+                for (tx in seriesFromHere) {
+                    val updated = SeriesDirtyFieldUpdater.applyToExistingTransaction(
+                        tx = tx,
+                        cleanZweck = cleanZweck,
+                        isIncome = isIncome,
+                        newAmount = newAmount,
+                        newNotiz = newNotiz,
+                        isBriefumschlag = isBriefumschlag,
+                        balanceVisibility = balanceVisibility,
+                        dirtyFlags = dirtyFlags
+                    )
+                    transaktionDao.update(updated)
+                }
+
+                if (zweckChanged && oldZweck != null && oldZweck != cleanZweck) {
+                    zweckDao.decrementPrevalence(oldZweck)
+                    zweckDao.incrementPrevalence(cleanZweck)
+                }
+            } else {
+                val signedAmount = if (isIncome) Math.abs(newAmount) else -Math.abs(newAmount)
+                val betragStr = SeriesDirtyFieldUpdater.formatGermanAmount(signedAmount)
+                val effectiveStartDate = if (dateChanged) newStartDate else DateTimeUtils.ticksToDate(firstTx.datum ?: 0L)
+                val datesList = DateTimeUtils.generateRecurringDates(effectiveStartDate, newIntervalType, newSpeziell, targetCount)
+
+                val minCount = Math.min(seriesFromHere.size, datesList.size)
+                for (i in 0 until minCount) {
+                    val item = seriesFromHere[i]
+                    val date = datesList[i]
+                    val dirtyUpdated = SeriesDirtyFieldUpdater.applyToExistingTransaction(
+                        tx = item,
+                        cleanZweck = cleanZweck,
+                        isIncome = isIncome,
+                        newAmount = newAmount,
+                        newNotiz = newNotiz,
+                        isBriefumschlag = isBriefumschlag,
+                        balanceVisibility = balanceVisibility,
+                        dirtyFlags = dirtyFlags
+                    )
+                    val updated = dirtyUpdated.copy(
+                        datum = DateTimeUtils.dateToTicks(date),
+                        datumanzeige = DateTimeUtils.formatDatumanzeige(date),
+                        artAnWiederholungen = newIntervalType,
+                        speziell = newSpeziell,
+                        anzahlAnWiederholungen = targetCount.toString()
+                    )
+                    transaktionDao.update(updated)
+                }
+
+                if (datesList.size > seriesFromHere.size) {
+                    val startIndex = allSeries.size
+                    val newTxList = mutableListOf<TransaktionEntity>()
+                    for (i in seriesFromHere.size until datesList.size) {
+                        val date = datesList[i]
+                        newTxList.add(
+                            TransaktionEntity(
+                                id = 0,
+                                zweck = cleanZweck,
+                                betrag = betragStr,
+                                datum = DateTimeUtils.dateToTicks(date),
+                                datumanzeige = DateTimeUtils.formatDatumanzeige(date),
+                                notiz = newNotiz,
+                                auftragsId = "$orderIdPrefix.${startIndex + (i - seriesFromHere.size) + 1}",
+                                auftragsOption = 2,
+                                anzahlAnWiederholungen = targetCount.toString(),
+                                artAnWiederholungen = newIntervalType,
+                                speziell = newSpeziell,
+                                orderVisibility = true,
+                                contentVisibility = true,
+                                saldoVisibility = !isBriefumschlag,
+                                saldoVisibilityString = if (!isBriefumschlag) "Ja" else "Nein",
+                                balanceVisibility = balanceVisibility,
+                                balanceVisibilityString = if (balanceVisibility) "Ja" else "Nein",
+                                pseudotext = null
+                            )
+                        )
+                    }
+                    transaktionDao.insertAll(newTxList)
+                }
+
+                if (seriesFromHere.size > datesList.size) {
+                    for (i in datesList.size until seriesFromHere.size) {
+                        transaktionDao.softDeleteById(seriesFromHere[i].id)
+                    }
+                }
+
+                if (zweckChanged && oldZweck != null && oldZweck != cleanZweck) {
+                    zweckDao.decrementPrevalence(oldZweck)
+                    zweckDao.incrementPrevalence(cleanZweck)
+                } else {
+                    zweckDao.incrementPrevalence(cleanZweck)
+                }
+            }
+        }
+    }
+
+    suspend fun shiftOrderSeriesByDays(orderIdPrefix: String, timespanDays: Int) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val seriesList = transaktionDao.getActiveTransaktionenForOrder(orderIdPrefix)
+            val msShift = timespanDays * 86_400_000L
+
+            for (item in seriesList) {
+                val currentEpochMs = DateTimeUtils.ticksToEpochMs(item.datum ?: 0)
+                val newEpochMs = currentEpochMs + msShift
+                val newTicks = DateTimeUtils.epochMsToTicks(newEpochMs)
+                val newDate = Date(newEpochMs)
+                val newDatumanzeige = DateTimeUtils.formatDatumanzeige(newDate)
+
+                var newAnzahl = item.anzahlAnWiederholungen
+                if (item.auftragsOption == 3 && !item.anzahlAnWiederholungen.isNullOrBlank()) {
+                    try {
+                        val parsedEnd = SimpleDateFormat("EEEE, d.M.yyyy", Locale.GERMAN).parse(item.anzahlAnWiederholungen)
+                        if (parsedEnd != null) {
+                            val newEndMs = parsedEnd.time + msShift
+                            newAnzahl = DateTimeUtils.formatDatumanzeige(Date(newEndMs))
+                        }
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+
+                val updated = item.copy(
+                    datum = newTicks,
+                    datumanzeige = newDatumanzeige,
+                    anzahlAnWiederholungen = newAnzahl
+                )
+                transaktionDao.update(updated)
+            }
+        }
+    }
+
     suspend fun softDeleteTransaction(id: Int) = withContext(Dispatchers.IO) {
         transaktionDao.softDeleteById(id)
     }
@@ -340,20 +714,45 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
         }
     }
 
+    suspend fun cleanCollisionTrashcanItems() = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val activeList = transaktionDao.getAllTransaktionen().filter { it.contentVisibility == true }
+            val activeAuftragsIds = activeList.mapNotNull { it.auftragsId }.toSet()
+
+            val disabledList = transaktionDao.getDisabledTransaktionenWithZweck()
+            for (item in disabledList) {
+                val orderId = item.transaktion.auftragsId
+                if (!orderId.isNullOrEmpty() && activeAuftragsIds.contains(orderId)) {
+                    transaktionDao.permanentDeleteById(item.transaktion.id)
+                }
+            }
+        }
+    }
+
     suspend fun getTrashcanBundledItems(): TrashcanBundledItems = withContext(Dispatchers.IO) {
+        cleanCollisionTrashcanItems()
+
         val disabledList = transaktionDao.getDisabledTransaktionenWithZweck()
 
         val singleItems = mutableListOf<TransaktionWithZweck>()
-        val seriesItemsMap = mutableMapOf<String, TransaktionWithZweck>()
+        val seriesItemsMap = mutableMapOf<OrderFiveTuple, TransaktionWithZweck>()
 
         for (item in disabledList) {
-            val orderId = item.transaktion.auftragsId
+            val tx = item.transaktion
+            val orderId = tx.auftragsId
             if (orderId.isNullOrBlank()) {
                 singleItems.add(item)
             } else {
                 val prefix = orderId.substringBefore('.')
-                if (!seriesItemsMap.containsKey(prefix)) {
-                    seriesItemsMap[prefix] = item
+                val tuple = OrderFiveTuple(
+                    orderIdPrefix = prefix,
+                    option = tx.auftragsOption,
+                    countStr = tx.anzahlAnWiederholungen,
+                    intervalType = tx.artAnWiederholungen,
+                    speziell = tx.speziell
+                )
+                if (!seriesItemsMap.containsKey(tuple)) {
+                    seriesItemsMap[tuple] = item
                 }
             }
         }
@@ -380,10 +779,10 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
             if (!orderId.isNullOrBlank()) {
                 val prefix = orderId.substringBefore('.')
                 transaktionDao.permanentDeleteOrderSeries(prefix)
-                auftragDao.cleanOrphanAuftraege()
             } else {
                 transaktionDao.permanentDeleteById(id)
             }
+            auftragDao.cleanOrphanAuftraege()
         }
     }
 

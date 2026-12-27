@@ -3,7 +3,6 @@ package com.example.easylife.ui.screen
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Home
@@ -27,7 +26,6 @@ import androidx.navigation.navArgument
 
 sealed class BottomNavItem(val route: String, val title: String, val icon: ImageVector) {
     object Home : BottomNavItem("home", "Home", Icons.Default.Home)
-    object Add : BottomNavItem("add_item", "Hinzufügen", Icons.Default.AddCircle)
     object Balance : BottomNavItem("balance", "Bilanz", Icons.Default.AccountBalance)
     object Compare : BottomNavItem("compare", "Vergleichen", Icons.Default.CompareArrows)
     object Trashcan : BottomNavItem("trashcan", "Papierkorb", Icons.Default.Delete)
@@ -42,7 +40,6 @@ fun MasterFinancialBookScreen() {
 
     val bottomNavItems = listOf(
         BottomNavItem.Home,
-        BottomNavItem.Add,
         BottomNavItem.Balance,
         BottomNavItem.Compare,
         BottomNavItem.Trashcan,

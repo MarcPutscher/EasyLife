@@ -76,13 +76,13 @@ interface TransaktionDao {
     @Query("UPDATE Transaktion SET Content_Visibility = 0 WHERE Id = :id")
     suspend fun softDeleteById(id: Int)
 
-    @Query("UPDATE Transaktion SET Content_Visibility = 0 WHERE Auftrags_id LIKE :orderIdPrefix || '.%'")
+    @Query("UPDATE Transaktion SET Content_Visibility = 0 WHERE Auftrags_id LIKE :orderIdPrefix || '.%' OR Auftrags_id = :orderIdPrefix")
     suspend fun softDeleteOrderSeries(orderIdPrefix: String)
 
-    @Query("UPDATE Transaktion SET Content_Visibility = 0 WHERE Auftrags_id LIKE :orderIdPrefix || '.%' AND Datum >= :fromTicks")
+    @Query("UPDATE Transaktion SET Content_Visibility = 0 WHERE (Auftrags_id LIKE :orderIdPrefix || '.%' OR Auftrags_id = :orderIdPrefix) AND Datum >= :fromTicks")
     suspend fun softDeleteOrderSeriesFromDate(orderIdPrefix: String, fromTicks: Long)
 
-    @Query("DELETE FROM Transaktion WHERE Auftrags_id LIKE :orderIdPrefix || '.%'")
+    @Query("DELETE FROM Transaktion WHERE Auftrags_id LIKE :orderIdPrefix || '.%' OR Auftrags_id = :orderIdPrefix")
     suspend fun deleteOrderSeries(orderIdPrefix: String)
 
     @Query("""
@@ -120,13 +120,13 @@ interface TransaktionDao {
     @Query("UPDATE Transaktion SET Content_Visibility = 1 WHERE Id = :id")
     suspend fun reviveById(id: Int)
 
-    @Query("UPDATE Transaktion SET Content_Visibility = 1 WHERE Auftrags_id LIKE :orderIdPrefix || '.%'")
+    @Query("UPDATE Transaktion SET Content_Visibility = 1 WHERE Auftrags_id LIKE :orderIdPrefix || '.%' OR Auftrags_id = :orderIdPrefix")
     suspend fun reviveOrderSeries(orderIdPrefix: String)
 
     @Query("DELETE FROM Transaktion WHERE Content_Visibility = 0 AND Id = :id")
     suspend fun permanentDeleteById(id: Int)
 
-    @Query("DELETE FROM Transaktion WHERE Content_Visibility = 0 AND Auftrags_id LIKE :orderIdPrefix || '.%'")
+    @Query("DELETE FROM Transaktion WHERE Content_Visibility = 0 AND (Auftrags_id LIKE :orderIdPrefix || '.%' OR Auftrags_id = :orderIdPrefix)")
     suspend fun permanentDeleteOrderSeries(orderIdPrefix: String)
 
     @Query("DELETE FROM Transaktion WHERE Content_Visibility = 0")
@@ -144,7 +144,7 @@ interface TransaktionDao {
     @Query("SELECT COUNT(*) FROM Transaktion WHERE Zweck = :zweckName OR Zweck LIKE :zweckName || ':%'")
     suspend fun countUsageOfZweck(zweckName: String): Int
 
-    @Query("SELECT * FROM Transaktion WHERE Content_Visibility = 1 AND Auftrags_id LIKE :orderIdPrefix || '.%' ORDER BY Datum ASC")
+    @Query("SELECT * FROM Transaktion WHERE Content_Visibility = 1 AND (Auftrags_id LIKE :orderIdPrefix || '.%' OR Auftrags_id = :orderIdPrefix) ORDER BY Datum ASC")
     suspend fun getActiveTransaktionenForOrder(orderIdPrefix: String): List<TransaktionEntity>
 
     @Query("SELECT * FROM Transaktion")

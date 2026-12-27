@@ -18,12 +18,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,32 +36,40 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.example.easylife.data.entity.TransaktionWithZweck
+import com.example.easylife.data.util.DateTimeUtils
 import com.example.easylife.ui.viewmodel.AccountFilter
 import com.example.easylife.ui.viewmodel.SaldoUiState
 import com.example.easylife.ui.viewmodel.TransaktionViewModel
 import kotlinx.coroutines.launch
+import java.util.Date
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,6 +85,12 @@ fun TransaktionenScreen(
 
     val isBottomSheetOpen by viewModel.isBottomSheetOpen.collectAsState()
     val editingTransaction by viewModel.editingTransaction.collectAsState()
+
+    val showSeriesActionSheet by viewModel.showSeriesActionSheet.collectAsState()
+    val isFirstOrOnlyInSeries by viewModel.isFirstOrOnlyInSeries.collectAsState()
+    val showTimespaneDialog by viewModel.showTimespaneDialog.collectAsState()
+    val editMode by viewModel.editMode.collectAsState()
+    val selectedSeriesItem by viewModel.selectedSeriesItem.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -176,18 +193,169 @@ fun TransaktionenScreen(
                     if (item != null) {
                         TransaktionRow(
                             item = item,
-                            onClick = { viewModel.openEditBottomSheet(item) }
+                            onClick = { viewModel.onTransactionClicked(item) }
                         )
                     }
                 }
             }
         }
 
-        // 5. Material 3 BottomSheet for Create / Edit
+        // 5. ActionSheet Dialog for Recurring Order Options
+        if (showSeriesActionSheet) {
+            AlertDialog(
+                onDismissRequest = { viewModel.dismissSeriesActionSheet() },
+                title = { Text("Transaktion bearbeiten") },
+                text = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { viewModel.selectEditMode(1) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Diese Transaktion bearbeiten")
+                        }
+
+                        Button(
+                            onClick = { viewModel.selectEditMode(2) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Alle mit dieser Auftrags-ID bearbeiten")
+                        }
+
+                        if (isFirstOrOnlyInSeries == false) {
+                            Button(
+                                onClick = { viewModel.selectEditMode(3) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Alle mit dieser Auftrags-ID ab dieser Transaktion bearbeiten")
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = { viewModel.selectTimespaneShift() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Alle mit dieser Auftrags-ID um eine bestimmte Zeit versetzen")
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = { viewModel.dismissSeriesActionSheet() }) {
+                        Text("Abbrechen")
+                    }
+                }
+            )
+        }
+
+        // 6. Timespane Dialog with positive AND negative quick choices & live preview
+        if (showTimespaneDialog) {
+            var shiftDays by remember { mutableIntStateOf(7) }
+
+            val itemToShift = selectedSeriesItem
+            val currentAnchorDate = remember(itemToShift) {
+                val ticks = itemToShift?.transaktion?.datum ?: 0L
+                if (ticks > 0) DateTimeUtils.ticksToDate(ticks) else Date()
+            }
+            val targetDate = remember(currentAnchorDate, shiftDays) {
+                Date(currentAnchorDate.time + (shiftDays * 86_400_000L))
+            }
+
+            AlertDialog(
+                onDismissRequest = { viewModel.dismissTimespaneDialog() },
+                title = { Text("Zeitversatz für Dauerauftrag") },
+                text = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text("Wähle den Zeitversatz in Tagen nach vorne (+) oder hinten (-):", style = MaterialTheme.typography.bodyMedium)
+
+                        OutlinedTextField(
+                            value = shiftDays.toString(),
+                            onValueChange = { shiftDays = it.toIntOrNull() ?: 0 },
+                            label = { Text("Anzahl Tage (+/-)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        // Live Preview
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text(
+                                    text = "Verschiebung: ${if (shiftDays >= 0) "+$shiftDays" else "$shiftDays"} Tage",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "Neues Datum: ${DateTimeUtils.formatDatumanzeige(targetDate)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+
+                        // Positive & Negative Quick Choice Buttons
+                        Text("Schnellwahl (Negativ & Positiv):", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                listOf(-30, -14, -7, -1).forEach { days ->
+                                    FilterChip(
+                                        selected = shiftDays == days,
+                                        onClick = { shiftDays = days },
+                                        label = { Text("$days d", style = MaterialTheme.typography.bodySmall) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                listOf(1, 7, 14, 30).forEach { days ->
+                                    FilterChip(
+                                        selected = shiftDays == days,
+                                        onClick = { shiftDays = days },
+                                        label = { Text("+$days d", style = MaterialTheme.typography.bodySmall) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { viewModel.executeTimespaneShift(shiftDays) }
+                    ) {
+                        Text("Serie versetzen")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.dismissTimespaneDialog() }) {
+                        Text("Abbrechen")
+                    }
+                }
+            )
+        }
+
+        // 7. Material 3 BottomSheet for Create / Edit
         if (isBottomSheetOpen) {
             EditTransactionBottomSheet(
                 itemToEdit = editingTransaction,
                 zweckeList = zweckeList,
+                editMode = editMode,
                 onDismiss = { viewModel.closeBottomSheet() },
                 onAddNewZweck = { name, isIncome ->
                     viewModel.addNewZweck(name, isIncome) { success ->
@@ -226,7 +394,7 @@ fun TransaktionenScreen(
                 onDeleteBothTransactions = { primaryId, complementaryTxId ->
                     viewModel.softDeleteBothTransactions(primaryId, complementaryTxId)
                 },
-                onSave = { id, zweck, amount, date, notiz, isRecurring, intervalType, recurringCount, isBriefumschlag, secondZweck ->
+                onSave = { id, zweck, amount, date, notiz, isRecurring, intervalType, speziell, recurringCount, isBriefumschlag, secondZweck, zweckChanged, amountChanged, notizChanged, briefumschlagChanged, dateChanged, scheduleChanged ->
                     viewModel.saveTransaction(
                         id = id,
                         zweck = zweck,
@@ -235,13 +403,23 @@ fun TransaktionenScreen(
                         notiz = notiz,
                         isRecurring = isRecurring,
                         intervalType = intervalType,
+                        speziell = speziell,
                         recurringCount = recurringCount,
                         isBriefumschlag = isBriefumschlag,
-                        secondZweck = secondZweck
+                        secondZweck = secondZweck,
+                        zweckChanged = zweckChanged,
+                        amountChanged = amountChanged,
+                        notizChanged = notizChanged,
+                        briefumschlagChanged = briefumschlagChanged,
+                        dateChanged = dateChanged,
+                        scheduleChanged = scheduleChanged
                     )
                 },
                 onDelete = { id, orderId, deleteEntireSeries ->
                     viewModel.softDeleteTransaction(id, orderId, deleteEntireSeries)
+                },
+                onDeleteSeriesFromDate = { orderPrefix, fromTicks ->
+                    viewModel.softDeleteOrderSeriesFromDate(orderPrefix, fromTicks)
                 }
             )
         }
@@ -278,7 +456,7 @@ fun SaldoHeaderCard(
                     Text(
                         text = "Aktueller Kontostand (Stand)",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = saldoUiState.saldoDateText,

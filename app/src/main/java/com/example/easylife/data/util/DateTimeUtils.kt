@@ -105,12 +105,11 @@ object DateTimeUtils {
                 }
             }
             "spezielle tage" -> {
-                // Parse "Mo , Mi , Fr"
                 val selectedDays = parseDaysFromSpeziell(speziell)
                 if (selectedDays.isEmpty()) {
                     dates.add(startCal.time)
                 } else {
-                    val startDow = startCal.get(Calendar.DAY_OF_WEEK) // Sun=1, Mon=2.. Sat=7
+                    val startDow = startCal.get(Calendar.DAY_OF_WEEK)
                     val anchorDates = mutableListOf<Calendar>()
                     for (targetDow in selectedDays) {
                         var diff = targetDow - startDow
@@ -133,13 +132,25 @@ object DateTimeUtils {
                     }
                 }
             }
+            "spezielle wochen" -> {
+                val stepWeeks = when (speziell) {
+                    "derselbe Tag in jeder zweiten Woche" -> 2
+                    "derselbe Tag in jeder dritten Woche" -> 3
+                    "derselbe Tag in jeder vierten Woche" -> 4
+                    else -> 1
+                }
+                for (i in 0 until totalCount) {
+                    val cal = startCal.clone() as Calendar
+                    cal.add(Calendar.WEEK_OF_YEAR, i * stepWeeks)
+                    dates.add(cal.time)
+                }
+            }
             "spezielle monate" -> {
-                // Parse "Jan , Mrz , Jul"
                 val selectedMonths = parseMonthsFromSpeziell(speziell)
                 if (selectedMonths.isEmpty()) {
                     dates.add(startCal.time)
                 } else {
-                    val startMonth = startCal.get(Calendar.MONTH) // 0..11
+                    val startMonth = startCal.get(Calendar.MONTH)
                     val anchorDates = mutableListOf<Calendar>()
                     for (targetMonth in selectedMonths) {
                         var diff = targetMonth - startMonth
@@ -162,6 +173,20 @@ object DateTimeUtils {
                     }
                 }
             }
+            "spezielle jahre" -> {
+                val stepYears = when (speziell) {
+                    "derselbe Tag in jedem zweitem Jahr" -> 2
+                    "derselbe Tag in jedem drittem Jahr" -> 3
+                    "derselbe Tag in jedem viertem Jahr" -> 4
+                    "derselbe Tag in jedem fünftem Jahr" -> 5
+                    else -> 1
+                }
+                for (i in 0 until totalCount) {
+                    val cal = startCal.clone() as Calendar
+                    cal.add(Calendar.YEAR, i * stepYears)
+                    dates.add(cal.time)
+                }
+            }
             else -> {
                 for (i in 0 until totalCount) {
                     val cal = startCal.clone() as Calendar
@@ -172,6 +197,68 @@ object DateTimeUtils {
         }
 
         return dates
+    }
+
+    fun generateRecurringDatesUntilEndDate(
+        startDate: Date,
+        endDate: Date,
+        intervalType: String,
+        speziell: String?
+    ): List<Date> {
+        val dates = mutableListOf<Date>()
+        val startCal = Calendar.getInstance().apply {
+            time = startDate
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val endCal = Calendar.getInstance().apply {
+            time = endDate
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59)
+            set(Calendar.MILLISECOND, 999)
+        }
+
+        var currentCal = startCal.clone() as Calendar
+
+        val (stepUnit, stepValue) = when (intervalType.lowercase(Locale.GERMAN)) {
+            "jeden tag", "täglich" -> Pair(Calendar.DAY_OF_YEAR, 1)
+            "jede woche", "wöchentlich" -> Pair(Calendar.WEEK_OF_YEAR, 1)
+            "jeden monat", "monatlich" -> Pair(Calendar.MONTH, 1)
+            "jedes jahr", "jährlich" -> Pair(Calendar.YEAR, 1)
+            "spezielle wochen" -> {
+                val weeks = when (speziell) {
+                    "derselbe Tag in jeder zweiten Woche" -> 2
+                    "derselbe Tag in jeder dritten Woche" -> 3
+                    "derselbe Tag in jeder vierten Woche" -> 4
+                    else -> 1
+                }
+                Pair(Calendar.WEEK_OF_YEAR, weeks)
+            }
+            "spezielle jahre" -> {
+                val years = when (speziell) {
+                    "derselbe Tag in jedem zweitem Jahr" -> 2
+                    "derselbe Tag in jedem drittem Jahr" -> 3
+                    "derselbe Tag in jedem viertem Jahr" -> 4
+                    "derselbe Tag in jedem fünftem Jahr" -> 5
+                    else -> 1
+                }
+                Pair(Calendar.YEAR, years)
+            }
+            else -> Pair(Calendar.MONTH, 1)
+        }
+
+        while (currentCal.timeInMillis <= endCal.timeInMillis) {
+            dates.add(currentCal.time)
+            val nextCal = currentCal.clone() as Calendar
+            nextCal.add(stepUnit, stepValue)
+            if (nextCal.timeInMillis <= currentCal.timeInMillis) break
+            currentCal = nextCal
+        }
+
+        return if (dates.isEmpty()) listOf(startDate) else dates
     }
 
     private fun parseDaysFromSpeziell(speziell: String?): List<Int> {
@@ -200,7 +287,7 @@ object DateTimeUtils {
             when (token) {
                 "Jan" -> result.add(Calendar.JANUARY)
                 "Feb" -> result.add(Calendar.FEBRUARY)
-                "Mrz" -> result.add(Calendar.MARCH)
+                "Mär", "Mrz", "Mar" -> result.add(Calendar.MARCH)
                 "Apr" -> result.add(Calendar.APRIL)
                 "Mai" -> result.add(Calendar.MAY)
                 "Jun" -> result.add(Calendar.JUNE)

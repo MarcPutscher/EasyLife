@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,6 +21,8 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -35,6 +38,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -42,8 +46,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.example.easylife.data.entity.TransaktionWithZweck
 import com.example.easylife.data.entity.ZweckEntity
 import com.example.easylife.data.util.DateTimeUtils
+import com.example.easylife.data.util.SeriesDirtyFieldUpdater
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -84,9 +91,53 @@ fun ZweckTypeBadge(isIncome: Boolean) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun CountPickerDropdown(
+    selectedCount: Int,
+    onCountSelected: (Int) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val allNumbers = remember { (1..356).map { it.toString() } }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        OutlinedTextField(
+            value = "$selectedCount Mal",
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("Anzahl Wiederholungen (1 - 356)") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor()
+        )
+
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            allNumbers.forEach { numberStr ->
+                DropdownMenuItem(
+                    text = { Text("$numberStr mal") },
+                    onClick = {
+                        onCountSelected(numberStr.toInt())
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun EditTransactionBottomSheet(
     itemToEdit: TransaktionWithZweck?,
     zweckeList: List<ZweckEntity>,
+    editMode: Int = 1, // 1 = Single, 2 = Entire Series, 3 = From Here Onwards
     onDismiss: () -> Unit,
     onAddNewZweck: (name: String, isIncome: Boolean) -> Unit,
     onUpdateZweckCascading: (zweckEntity: ZweckEntity, newName: String, isIncome: Boolean) -> Unit,
@@ -103,17 +154,44 @@ fun EditTransactionBottomSheet(
         notiz: String?,
         isRecurring: Boolean,
         intervalType: String,
+        speziell: String?,
         recurringCount: Int,
         isBriefumschlag: Boolean,
-        secondZweck: String?
+        secondZweck: String?,
+        zweckChanged: Boolean,
+        amountChanged: Boolean,
+        notizChanged: Boolean,
+        briefumschlagChanged: Boolean,
+        dateChanged: Boolean,
+        scheduleChanged: Boolean
     ) -> Unit,
-    onDelete: (id: Int, orderId: String?, deleteEntireSeries: Boolean) -> Unit
+    onDelete: (id: Int, orderId: String?, deleteEntireSeries: Boolean) -> Unit,
+    onDeleteSeriesFromDate: ((orderIdPrefix: String, fromTicks: Long) -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
 
     val isEditing = itemToEdit != null
     val transaktion = itemToEdit?.transaktion
+
+    // Initial Values Capture for Dirty-Field Tracking
+    val initialZweck = remember(itemToEdit) {
+        itemToEdit?.zweckEntity?.benutzerdefinierterZweck?.substringBefore(':')
+            ?: transaktion?.zweck ?: ""
+    }
+    val initialAmount = remember(itemToEdit) {
+        SeriesDirtyFieldUpdater.parseGermanAmount(transaktion?.betrag)?.let { kotlin.math.abs(it) } ?: 0.0
+    }
+    val initialNotiz = remember(itemToEdit) { transaktion?.notiz ?: "" }
+    val initialIsBriefumschlag = remember(itemToEdit) { transaktion?.saldoVisibility == false }
+    val initialDateTicks = remember(itemToEdit) {
+        val rawTicks = transaktion?.datum ?: 0L
+        if (rawTicks > 0L) DateTimeUtils.dateToTicks(DateTimeUtils.ticksToDate(rawTicks)) else 0L
+    }
+    val initialIntervalCategory = remember(itemToEdit) { transaktion?.artAnWiederholungen ?: "Jeden Monat" }
+    val initialSpeziell = remember(itemToEdit) { transaktion?.speziell ?: "" }
+    val initialRecurringCount = remember(itemToEdit) { transaktion?.anzahlAnWiederholungen?.toIntOrNull() ?: 12 }
+    val initialHasEndDate = remember(itemToEdit) { transaktion?.auftragsOption == 3 }
 
     var amountText by remember {
         mutableStateOf(
@@ -133,7 +211,6 @@ fun EditTransactionBottomSheet(
         )
     }
 
-    // Determine direction from selected Haupt-Zweck
     val selectedZweckEntity = remember(selectedZweck, zweckeList) {
         zweckeList.find {
             it.benutzerdefinierterZweck?.substringBefore(':')?.equals(selectedZweck, ignoreCase = true) == true
@@ -142,7 +219,6 @@ fun EditTransactionBottomSheet(
     val isSelectedZweckIncome = selectedZweckEntity?.benutzerdefinierterZweck?.endsWith(":Einnahmen", ignoreCase = true) == true
     val directionColor = if (isSelectedZweckIncome) Color(0xFF2E7D32) else Color(0xFFD32F2F)
 
-    // Komplementärbuchung states
     var createSecondItem by remember { mutableStateOf(false) }
     var selectedSecondZweck by remember {
         mutableStateOf(zweckeList.getOrNull(1)?.benutzerdefinierterZweck?.substringBefore(':') ?: "")
@@ -155,14 +231,8 @@ fun EditTransactionBottomSheet(
     }
     val isSelectedSecondZweckIncome = selectedSecondZweckEntity?.benutzerdefinierterZweck?.endsWith(":Einnahmen", ignoreCase = true) == true
 
-    var notizText by remember {
-        mutableStateOf(transaktion?.notiz ?: "")
-    }
-
-    var isBriefumschlag by remember {
-        mutableStateOf(transaktion?.saldoVisibility == false)
-    }
-
+    var notizText by remember { mutableStateOf(transaktion?.notiz ?: "") }
+    var isBriefumschlag by remember { mutableStateOf(transaktion?.saldoVisibility == false) }
     var selectedDate by remember {
         mutableStateOf(
             if (transaktion?.datum != null && transaktion.datum > 0) {
@@ -171,37 +241,56 @@ fun EditTransactionBottomSheet(
         )
     }
 
-    // Validation Error Messages
     var amountError by remember { mutableStateOf<String?>(null) }
     var zweckError by remember { mutableStateOf<String?>(null) }
     var secondZweckError by remember { mutableStateOf<String?>(null) }
 
     var showDatePickerDialog by remember { mutableStateOf(false) }
+    var showEndDatePickerDialog by remember { mutableStateOf(false) }
     var showNewZweckDialog by remember { mutableStateOf(false) }
 
-    // Dialog state for cascading Zweck edit / delete
     var zweckToEdit by remember { mutableStateOf<ZweckEntity?>(null) }
     var zweckToDeleteConfirm by remember { mutableStateOf<Pair<ZweckEntity, Int>?>(null) }
 
-    // Dialog states for Complementary Transaction edit / delete prompt
     var editComplementaryPrompt by remember { mutableStateOf<Pair<TransaktionWithZweck, Double>?>(null) }
     var deleteComplementaryPrompt by remember { mutableStateOf<TransaktionWithZweck?>(null) }
+    var showSeriesDeletePrompt by remember { mutableStateOf(false) }
 
-    // Recurring Order states
-    var isRecurring by remember {
-        mutableStateOf(!transaktion?.auftragsId.isNullOrEmpty())
-    }
-    var intervalType by remember {
-        mutableStateOf(transaktion?.artAnWiederholungen ?: "Jeden Monat")
-    }
-    var recurringCount by remember {
-        mutableIntStateOf(
-            transaktion?.anzahlAnWiederholungen?.toIntOrNull() ?: 12
-        )
+    var isRecurring by remember { mutableStateOf(!transaktion?.auftragsId.isNullOrEmpty() || editMode > 1) }
+    var intervalCategory by remember { mutableStateOf(transaktion?.artAnWiederholungen ?: "Jeden Monat") }
+    var recurringCount by remember { mutableIntStateOf(transaktion?.anzahlAnWiederholungen?.toIntOrNull() ?: 12) }
+    var reviveSwitch by remember { mutableStateOf(false) }
+
+    var hasEndDate by remember { mutableStateOf(transaktion?.auftragsOption == 3) }
+    var selectedEndDate by remember { mutableStateOf(Date(System.currentTimeMillis() + 365L * 24 * 3600 * 1000)) }
+
+    val selectedDaysMap = remember { mutableStateMapOf("Mo" to false, "Di" to false, "Mi" to false, "Do" to false, "Fr" to false, "Sa" to false, "So" to false) }
+    var selectedWeekOption by remember { mutableStateOf("derselbe Tag in jeder Woche") }
+    val selectedMonthsMap = remember { mutableStateMapOf("Jan" to false, "Feb" to false, "Mär" to false, "Apr" to false, "Mai" to false, "Jun" to false, "Jul" to false, "Aug" to false, "Sep" to false, "Okt" to false, "Nov" to false, "Dez" to false) }
+    var selectedYearOption by remember { mutableStateOf("derselbe Tag in jedem Jahr") }
+
+    LaunchedEffect(transaktion?.speziell) {
+        val speziell = transaktion?.speziell
+        if (!speziell.isNullOrBlank()) {
+            if (intervalCategory == "Spezielle Tage") {
+                val days = speziell.split(" , ").map { it.trim() }
+                days.forEach { day -> if (selectedDaysMap.containsKey(day)) selectedDaysMap[day] = true }
+            } else if (intervalCategory == "Spezielle Monate") {
+                val months = speziell.split(" , ").map { it.trim() }
+                months.forEach { month -> if (selectedMonthsMap.containsKey(month)) selectedMonthsMap[month] = true }
+            } else if (intervalCategory == "Spezielle Wochen") {
+                selectedWeekOption = speziell
+            } else if (intervalCategory == "Spezielle Jahre") {
+                selectedYearOption = speziell
+            }
+        }
     }
 
     var zweckDropdownExpanded by remember { mutableStateOf(false) }
+    var isZweckEditMode by remember { mutableStateOf(false) }
+
     var secondZweckDropdownExpanded by remember { mutableStateOf(false) }
+    var isSecondZweckEditMode by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -210,22 +299,28 @@ fun EditTransactionBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp)
+                .padding(20.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val headerTitle = when {
+                    isEditing && editMode == 2 -> "Auftrag bearbeiten"
+                    isEditing && editMode == 3 -> "Auftrag ab hier bearbeiten"
+                    isEditing -> "Buchung bearbeiten"
+                    else -> "Neue Buchung erfassen"
+                }
+
                 Text(
-                    text = if (isEditing) "Buchung bearbeiten" else "Neue Buchung erfassen",
+                    text = headerTitle,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
 
-                // Direction Indicator Badge
                 Surface(
                     color = if (isSelectedZweckIncome) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
                     shape = MaterialTheme.shapes.small
@@ -260,16 +355,19 @@ fun EditTransactionBottomSheet(
             )
 
             // 2. Zweck / Kategorie Dropdown
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 ExposedDropdownMenuBox(
                     expanded = zweckDropdownExpanded,
-                    onExpandedChange = { zweckDropdownExpanded = !zweckDropdownExpanded },
+                    onExpandedChange = {
+                        zweckDropdownExpanded = !zweckDropdownExpanded
+                        if (!zweckDropdownExpanded) isZweckEditMode = false
+                    },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     OutlinedTextField(
                         value = selectedZweck,
                         onValueChange = {},
-                        readOnly = true, // Nur auswählbar!
+                        readOnly = true,
                         label = { Text("Zweck / Kategorie") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = zweckDropdownExpanded) },
                         modifier = Modifier
@@ -282,20 +380,44 @@ fun EditTransactionBottomSheet(
 
                     ExposedDropdownMenu(
                         expanded = zweckDropdownExpanded,
-                        onDismissRequest = { zweckDropdownExpanded = false }
+                        onDismissRequest = {
+                            zweckDropdownExpanded = false
+                            isZweckEditMode = false
+                        }
                     ) {
                         DropdownMenuItem(
                             text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("+ Neuer Zweck hinzufügen", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.clickable {
+                                            zweckDropdownExpanded = false
+                                            showNewZweckDialog = true
+                                        }
+                                    ) {
+                                        Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("+ Neuer Zweck", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                    }
+
+                                    FilterChip(
+                                        selected = isZweckEditMode,
+                                        onClick = { isZweckEditMode = !isZweckEditMode },
+                                        label = {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(12.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text(if (isZweckEditMode) "Fertig" else "Verwalten", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    )
                                 }
                             },
-                            onClick = {
-                                zweckDropdownExpanded = false
-                                showNewZweckDialog = true
-                            }
+                            onClick = {}
                         )
 
                         HorizontalDivider()
@@ -320,30 +442,32 @@ fun EditTransactionBottomSheet(
                                             ZweckTypeBadge(isIncome = isItemIncome)
                                         }
 
-                                        Row {
-                                            IconButton(
-                                                onClick = {
-                                                    zweckDropdownExpanded = false
-                                                    zweckToEdit = zweckEntity
+                                        if (isZweckEditMode) {
+                                            Row {
+                                                IconButton(
+                                                    onClick = {
+                                                        zweckDropdownExpanded = false
+                                                        zweckToEdit = zweckEntity
+                                                    }
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Edit,
+                                                        contentDescription = "Zweck bearbeiten",
+                                                        tint = MaterialTheme.colorScheme.primary
+                                                    )
                                                 }
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Edit,
-                                                    contentDescription = "Zweck bearbeiten",
-                                                    tint = MaterialTheme.colorScheme.primary
-                                                )
-                                            }
-                                            IconButton(
-                                                onClick = {
-                                                    zweckDropdownExpanded = false
-                                                    zweckToDeleteConfirm = Pair(zweckEntity, 0)
+                                                IconButton(
+                                                    onClick = {
+                                                        zweckDropdownExpanded = false
+                                                        zweckToDeleteConfirm = Pair(zweckEntity, 0)
+                                                    }
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Delete,
+                                                        contentDescription = "Zweck löschen",
+                                                        tint = MaterialTheme.colorScheme.error
+                                                    )
                                                 }
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Delete,
-                                                    contentDescription = "Zweck löschen",
-                                                    tint = MaterialTheme.colorScheme.error
-                                                )
                                             }
                                         }
                                     }
@@ -352,13 +476,13 @@ fun EditTransactionBottomSheet(
                                     selectedZweck = zweckName
                                     zweckError = null
                                     zweckDropdownExpanded = false
+                                    isZweckEditMode = false
                                 }
                             )
                         }
                     }
                 }
 
-                // Label direkt unter dem Haupt-Zweck Kasten
                 if (selectedZweck.isNotBlank()) {
                     Row(
                         modifier = Modifier.padding(start = 4.dp),
@@ -371,13 +495,13 @@ fun EditTransactionBottomSheet(
                 }
             }
 
-            // 3. Komplementärbuchung (sowohl beim Neuanlegen als auch beim Bearbeiten)
+            // 3. Komplementärbuchung
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Komplementärbuchung", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text("Komplementärbuchung", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 Switch(
                     checked = createSecondItem,
                     onCheckedChange = {
@@ -388,10 +512,13 @@ fun EditTransactionBottomSheet(
             }
 
             if (createSecondItem) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     ExposedDropdownMenuBox(
                         expanded = secondZweckDropdownExpanded,
-                        onExpandedChange = { secondZweckDropdownExpanded = !secondZweckDropdownExpanded },
+                        onExpandedChange = {
+                            secondZweckDropdownExpanded = !secondZweckDropdownExpanded
+                            if (!secondZweckDropdownExpanded) isSecondZweckEditMode = false
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         OutlinedTextField(
@@ -410,20 +537,44 @@ fun EditTransactionBottomSheet(
 
                         ExposedDropdownMenu(
                             expanded = secondZweckDropdownExpanded,
-                            onDismissRequest = { secondZweckDropdownExpanded = false }
+                            onDismissRequest = {
+                                secondZweckDropdownExpanded = false
+                                isSecondZweckEditMode = false
+                            }
                         ) {
                             DropdownMenuItem(
                                 text = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("+ Neuer Zweck hinzufügen", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.clickable {
+                                                secondZweckDropdownExpanded = false
+                                                showNewZweckDialog = true
+                                            }
+                                        ) {
+                                            Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("+ Neuer Zweck", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                        }
+
+                                        FilterChip(
+                                            selected = isSecondZweckEditMode,
+                                            onClick = { isSecondZweckEditMode = !isSecondZweckEditMode },
+                                            label = {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(12.dp))
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(if (isSecondZweckEditMode) "Fertig" else "Verwalten", style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
+                                        )
                                     }
                                 },
-                                onClick = {
-                                    secondZweckDropdownExpanded = false
-                                    showNewZweckDialog = true
-                                }
+                                onClick = {}
                             )
 
                             HorizontalDivider()
@@ -448,30 +599,32 @@ fun EditTransactionBottomSheet(
                                                 ZweckTypeBadge(isIncome = isItemIncome)
                                             }
 
-                                            Row {
-                                                IconButton(
-                                                    onClick = {
-                                                        secondZweckDropdownExpanded = false
-                                                        zweckToEdit = zweckEntity
+                                            if (isSecondZweckEditMode) {
+                                                Row {
+                                                    IconButton(
+                                                        onClick = {
+                                                            secondZweckDropdownExpanded = false
+                                                            zweckToEdit = zweckEntity
+                                                        }
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Edit,
+                                                            contentDescription = "Zweck bearbeiten",
+                                                            tint = MaterialTheme.colorScheme.primary
+                                                        )
                                                     }
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Edit,
-                                                        contentDescription = "Zweck bearbeiten",
-                                                        tint = MaterialTheme.colorScheme.primary
-                                                    )
-                                                }
-                                                IconButton(
-                                                    onClick = {
-                                                        secondZweckDropdownExpanded = false
-                                                        zweckToDeleteConfirm = Pair(zweckEntity, 0)
+                                                    IconButton(
+                                                        onClick = {
+                                                            secondZweckDropdownExpanded = false
+                                                            zweckToDeleteConfirm = Pair(zweckEntity, 0)
+                                                        }
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Delete,
+                                                            contentDescription = "Zweck löschen",
+                                                            tint = MaterialTheme.colorScheme.error
+                                                        )
                                                     }
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Delete,
-                                                        contentDescription = "Zweck löschen",
-                                                        tint = MaterialTheme.colorScheme.error
-                                                    )
                                                 }
                                             }
                                         }
@@ -480,13 +633,13 @@ fun EditTransactionBottomSheet(
                                         selectedSecondZweck = zweckName
                                         secondZweckError = null
                                         secondZweckDropdownExpanded = false
+                                        isSecondZweckEditMode = false
                                     }
                                 )
                             }
                         }
                     }
 
-                    // Label direkt unter dem Komplementärbuchung Kasten
                     if (selectedSecondZweck.isNotBlank()) {
                         Row(
                             modifier = Modifier.padding(start = 4.dp),
@@ -534,67 +687,233 @@ fun EditTransactionBottomSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "In Briefumschlag buchen",
-                    style = MaterialTheme.typography.bodyLarge
-                )
+                Text(text = "In Briefumschlag buchen", style = MaterialTheme.typography.bodyMedium)
                 Switch(
                     checked = isBriefumschlag,
                     onCheckedChange = { isBriefumschlag = it }
                 )
             }
 
-            // 7. Dauerauftrag-Option (nur bei Neuanlage)
-            if (!isEditing) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Als Dauerauftrag wiederholen",
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Switch(
-                        checked = isRecurring,
-                        onCheckedChange = { isRecurring = it }
-                    )
+            // 7. Dauerauftrag-Option
+            if (!isEditing || editMode > 1) {
+                if (!isEditing) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(text = "Als Dauerauftrag wiederholen", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        Switch(
+                            checked = isRecurring,
+                            onCheckedChange = { isRecurring = it }
+                        )
+                    }
                 }
 
                 if (isRecurring) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
                     ) {
-                        Text(text = "Intervall:", style = MaterialTheme.typography.bodyMedium)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            listOf("Jeden Monat", "Jede Woche", "Jeden Tag", "Jedes Jahr").forEach { interval ->
-                                FilterChip(
-                                    selected = intervalType == interval,
-                                    onClick = { intervalType = interval },
-                                    label = { Text(interval, style = MaterialTheme.typography.bodySmall) }
+                            Text(text = "Wiederholungs-Regel wählen:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+
+                            if (isEditing && editMode == 2) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Auftrag wiederherstellen (Revive)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                    Switch(
+                                        checked = reviveSwitch,
+                                        onCheckedChange = { reviveSwitch = it }
+                                    )
+                                }
+                            }
+
+                            // Schnellwahl Chips
+                            Text("Schnellwahl:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf("Jedes Jahr", "Jeden Monat", "Jede Woche", "Jeden Tag").forEach { interval ->
+                                    FilterChip(
+                                        selected = intervalCategory == interval,
+                                        onClick = { intervalCategory = interval },
+                                        label = { Text(interval, style = MaterialTheme.typography.bodySmall) }
+                                    )
+                                }
+                            }
+
+                            val explanationText = when (intervalCategory) {
+                                "Jedes Jahr" -> "Erstellt jährliche Buchungen am selben Stichtag (z. B. 5 Jahre)."
+                                "Jeden Monat" -> "Erstellt monatliche Buchungen am selben Tag (z. B. 12 Monate für 1 Jahr)."
+                                "Jede Woche" -> "Erstellt wöchentliche Buchungen am selben Wochentag (z. B. 52 Wochen)."
+                                "Jeden Tag" -> "Erstellt tägliche Buchungen ohne Unterbrechung (z. B. 365 Tage)."
+                                else -> null
+                            }
+                            explanationText?.let {
+                                Text(
+                                    text = it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(start = 2.dp)
+                                )
+                            }
+
+                            // Benutzerdefinierte Regeln in 2x2 Raster
+                            Text("Benutzerdefinierte Regeln:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = intervalCategory == "Spezielle Jahre",
+                                        onClick = { intervalCategory = "Spezielle Jahre" },
+                                        label = { Text("Spezielle Jahre", maxLines = 1, style = MaterialTheme.typography.bodySmall) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    FilterChip(
+                                        selected = intervalCategory == "Spezielle Monate",
+                                        onClick = { intervalCategory = "Spezielle Monate" },
+                                        label = { Text("Spezielle Monate", maxLines = 1, style = MaterialTheme.typography.bodySmall) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = intervalCategory == "Spezielle Wochen",
+                                        onClick = { intervalCategory = "Spezielle Wochen" },
+                                        label = { Text("Spezielle Wochen", maxLines = 1, style = MaterialTheme.typography.bodySmall) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    FilterChip(
+                                        selected = intervalCategory == "Spezielle Tage",
+                                        onClick = { intervalCategory = "Spezielle Tage" },
+                                        label = { Text("Spezielle Tage", maxLines = 1, style = MaterialTheme.typography.bodySmall) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+
+                            // Custom Rule Sub-builders
+                            when (intervalCategory) {
+                                "Spezielle Jahre" -> {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("Jahres-Intervall:", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                                        listOf("derselbe Tag in jedem Jahr", "derselbe Tag in jedem zweitem Jahr", "derselbe Tag in jedem drittem Jahr", "derselbe Tag in jedem viertem Jahr", "derselbe Tag in jedem fünftem Jahr").forEach { option ->
+                                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { selectedYearOption = option }) {
+                                                RadioButton(selected = selectedYearOption == option, onClick = { selectedYearOption = option })
+                                                Text(option, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                    }
+                                }
+                                "Spezielle Monate" -> {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("Monate auswählen (z. B. Jan , Apr , Jul , Okt):", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                                        val monthsList = listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez")
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            monthsList.take(6).forEach { month ->
+                                                FilterChip(
+                                                    selected = selectedMonthsMap[month] == true,
+                                                    onClick = { selectedMonthsMap[month] = !(selectedMonthsMap[month] ?: false) },
+                                                    label = { Text(month, style = MaterialTheme.typography.bodySmall) }
+                                                )
+                                            }
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            monthsList.drop(6).forEach { month ->
+                                                FilterChip(
+                                                    selected = selectedMonthsMap[month] == true,
+                                                    onClick = { selectedMonthsMap[month] = !(selectedMonthsMap[month] ?: false) },
+                                                    label = { Text(month, style = MaterialTheme.typography.bodySmall) }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                "Spezielle Wochen" -> {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("Wochen-Intervall:", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                                        listOf("derselbe Tag in jeder Woche", "derselbe Tag in jeder zweiten Woche", "derselbe Tag in jeder dritten Woche", "derselbe Tag in jeder vierten Woche").forEach { option ->
+                                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { selectedWeekOption = option }) {
+                                                RadioButton(selected = selectedWeekOption == option, onClick = { selectedWeekOption = option })
+                                                Text(option, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                    }
+                                }
+                                "Spezielle Tage" -> {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("Tage auswählen (z. B. Mo , Mi , Fr):", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEach { day ->
+                                                FilterChip(
+                                                    selected = selectedDaysMap[day] == true,
+                                                    onClick = { selectedDaysMap[day] = !(selectedDaysMap[day] ?: false) },
+                                                    label = { Text(day, style = MaterialTheme.typography.bodySmall) }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Enddatum Option ("Bis zu einem bestimmten Tag")
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Bis zu einem bestimmten Tag (Enddatum)", style = MaterialTheme.typography.bodySmall)
+                                Switch(
+                                    checked = hasEndDate,
+                                    onCheckedChange = { hasEndDate = it }
+                                )
+                            }
+
+                            if (hasEndDate) {
+                                OutlinedTextField(
+                                    value = dateFormat.format(selectedEndDate),
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Enddatum wählen") },
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.CalendarToday,
+                                            contentDescription = "Enddatum wählen",
+                                            modifier = Modifier.clickable { showEndDatePickerDialog = true }
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { showEndDatePickerDialog = true }
+                                )
+                            } else {
+                                // Reiner, nicht-editierbarer Picker (1 bis 356)
+                                CountPickerDropdown(
+                                    selectedCount = recurringCount,
+                                    onCountSelected = { recurringCount = it }
                                 )
                             }
                         }
-
-                        OutlinedTextField(
-                            value = recurringCount.toString(),
-                            onValueChange = { recurringCount = it.toIntOrNull() ?: 1 },
-                            label = { Text("Anzahl Wiederholungen") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth()
-                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             // 8. Action Buttons
             Row(
@@ -607,8 +926,10 @@ fun EditTransactionBottomSheet(
                         onClick = {
                             coroutineScope.launch {
                                 val comp = findComplementaryTransaction(transaktion.id)
-                                if (comp != null) {
+                                if (comp != null && editMode == 1) {
                                     deleteComplementaryPrompt = comp
+                                } else if (!transaktion.auftragsId.isNullOrBlank()) {
+                                    showSeriesDeletePrompt = true
                                 } else {
                                     onDelete(transaktion.id, transaktion.auftragsId, false)
                                 }
@@ -630,6 +951,12 @@ fun EditTransactionBottomSheet(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
+                val submitButtonText = when {
+                    isEditing && editMode == 2 -> "Auftrag bearbeiten"
+                    isEditing && editMode == 3 -> "Speichern" // Klarer 'Speichern'-Button für EditID = 3
+                    else -> "Speichern"
+                }
+
                 Button(
                     onClick = {
                         // Reset errors
@@ -637,7 +964,7 @@ fun EditTransactionBottomSheet(
                         zweckError = null
                         secondZweckError = null
 
-                        val parsedAmount = amountText.replace(',', '.').toDoubleOrNull()
+                        val parsedAmount = SeriesDirtyFieldUpdater.parseGermanAmount(amountText)
                         var isValid = true
 
                         if (amountText.isBlank() || parsedAmount == null) {
@@ -662,10 +989,41 @@ fun EditTransactionBottomSheet(
                         }
 
                         if (isValid && parsedAmount != null) {
+                            // Build Speziell string literal character-for-character
+                            val (finalIntervalType, finalSpeziell) = when (intervalCategory) {
+                                "Spezielle Tage" -> {
+                                    val activeDays = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").filter { selectedDaysMap[it] == true }
+                                    Pair("Spezielle Tage", activeDays.joinToString(" , "))
+                                }
+                                "Spezielle Wochen" -> Pair("Spezielle Wochen", selectedWeekOption)
+                                "Spezielle Monate" -> {
+                                    val activeMonths = listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez").filter { selectedMonthsMap[it] == true }
+                                    Pair("Spezielle Monate", activeMonths.joinToString(" , "))
+                                }
+                                "Spezielle Jahre" -> Pair("Spezielle Jahre", selectedYearOption)
+                                else -> Pair(intervalCategory, null)
+                            }
+
+                            // Dirty Field Flags
+                            val zweckChanged = selectedZweck.trim() != initialZweck.trim()
+                            val amountChanged = Math.abs(parsedAmount - initialAmount) > 0.001
+                            val notizChanged = notizText.trim() != initialNotiz.trim()
+                            val briefumschlagChanged = isBriefumschlag != initialIsBriefumschlag
+                            val dateChanged = if (isEditing) {
+                                DateTimeUtils.dateToTicks(selectedDate) != initialDateTicks
+                            } else true
+                            val scheduleChanged = if (isEditing) {
+                                finalIntervalType != initialIntervalCategory ||
+                                    (finalSpeziell ?: "") != initialSpeziell ||
+                                    recurringCount != initialRecurringCount ||
+                                    hasEndDate != initialHasEndDate ||
+                                    reviveSwitch
+                            } else true
+
                             if (isEditing && transaktion != null) {
                                 coroutineScope.launch {
                                     val comp = findComplementaryTransaction(transaktion.id)
-                                    if (comp != null) {
+                                    if (comp != null && editMode == 1) {
                                         editComplementaryPrompt = Pair(comp, parsedAmount)
                                     } else {
                                         onSave(
@@ -675,10 +1033,17 @@ fun EditTransactionBottomSheet(
                                             selectedDate,
                                             notizText.ifBlank { null },
                                             isRecurring,
-                                            intervalType,
+                                            finalIntervalType,
+                                            finalSpeziell,
                                             recurringCount,
                                             isBriefumschlag,
-                                            if (createSecondItem) selectedSecondZweck.trim().ifBlank { null } else null
+                                            if (createSecondItem) selectedSecondZweck.trim().ifBlank { null } else null,
+                                            zweckChanged,
+                                            amountChanged,
+                                            notizChanged,
+                                            briefumschlagChanged,
+                                            dateChanged,
+                                            scheduleChanged
                                         )
                                     }
                                 }
@@ -690,19 +1055,83 @@ fun EditTransactionBottomSheet(
                                     selectedDate,
                                     notizText.ifBlank { null },
                                     isRecurring,
-                                    intervalType,
+                                    finalIntervalType,
+                                    finalSpeziell,
                                     recurringCount,
                                     isBriefumschlag,
-                                    if (createSecondItem) selectedSecondZweck.trim().ifBlank { null } else null
+                                    if (createSecondItem) selectedSecondZweck.trim().ifBlank { null } else null,
+                                    true,
+                                    true,
+                                    true,
+                                    true,
+                                    true,
+                                    true
                                 )
                             }
                         }
                     }
                 ) {
-                    Text("Speichern")
+                    Text(submitButtonText)
                 }
             }
         }
+    }
+
+    // Dialog: Series Delete Options Prompt inside Edit Sheet
+    if (showSeriesDeletePrompt && transaktion != null) {
+        val orderPrefix = transaktion.auftragsId!!.substringBefore('.')
+
+        AlertDialog(
+            onDismissRequest = { showSeriesDeletePrompt = false },
+            title = { Text("Dauerauftrag löschen") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                        onClick = {
+                            onDelete(transaktion.id, transaktion.auftragsId, false)
+                            showSeriesDeletePrompt = false
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Nur diese Transaktion entfernen")
+                    }
+
+                    Button(
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                        onClick = {
+                            onDelete(transaktion.id, transaktion.auftragsId, true)
+                            showSeriesDeletePrompt = false
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Alle mit dieser Auftrag-ID entfernen")
+                    }
+
+                    if (onDeleteSeriesFromDate != null) {
+                        Button(
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            onClick = {
+                                onDeleteSeriesFromDate(orderPrefix, transaktion.datum ?: 0L)
+                                showSeriesDeletePrompt = false
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Alle mit dieser Auftrag-ID ab dieser Transaktion entfernen")
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showSeriesDeletePrompt = false }) {
+                    Text("Abbrechen")
+                }
+            }
+        )
     }
 
     // Dialog: Complementary Transaction Edit Prompt
@@ -753,10 +1182,17 @@ fun EditTransactionBottomSheet(
                             selectedDate,
                             notizText.ifBlank { null },
                             isRecurring,
-                            intervalType,
+                            intervalCategory,
+                            null,
                             recurringCount,
                             isBriefumschlag,
-                            if (createSecondItem) selectedSecondZweck.trim().ifBlank { null } else null
+                            if (createSecondItem) selectedSecondZweck.trim().ifBlank { null } else null,
+                            true,
+                            true,
+                            true,
+                            true,
+                            true,
+                            true
                         )
                         editComplementaryPrompt = null
                     }
@@ -990,6 +1426,34 @@ fun EditTransactionBottomSheet(
             }
         ) {
             DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showEndDatePickerDialog) {
+        val endDatePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = selectedEndDate.time
+        )
+        DatePickerDialog(
+            onDismissRequest = { showEndDatePickerDialog = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        endDatePickerState.selectedDateMillis?.let {
+                            selectedEndDate = Date(it)
+                        }
+                        showEndDatePickerDialog = false
+                    }
+                ) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEndDatePickerDialog = false }) {
+                    Text("Abbrechen")
+                }
+            }
+        ) {
+            DatePicker(state = endDatePickerState)
         }
     }
 }

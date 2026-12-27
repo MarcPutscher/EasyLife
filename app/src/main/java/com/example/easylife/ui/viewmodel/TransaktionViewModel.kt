@@ -52,6 +52,12 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
     val isBottomSheetOpen = MutableStateFlow(false)
     val editingTransaction = MutableStateFlow<TransaktionWithZweck?>(null)
 
+    val showSeriesActionSheet = MutableStateFlow(false)
+    val selectedSeriesItem = MutableStateFlow<TransaktionWithZweck?>(null)
+    val isFirstOrOnlyInSeries = MutableStateFlow(true)
+    val editMode = MutableStateFlow(1) // 1 = Single, 2 = Entire Series, 3 = From Here Onwards
+    val showTimespaneDialog = MutableStateFlow(false)
+
     val transaktionenPager: Flow<PagingData<TransaktionWithZweck>>
 
     init {
@@ -94,6 +100,7 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
 
     fun openCreateBottomSheet() {
         editingTransaction.value = null
+        editMode.value = 1
         isBottomSheetOpen.value = true
     }
 
@@ -105,6 +112,60 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
     fun closeBottomSheet() {
         isBottomSheetOpen.value = false
         editingTransaction.value = null
+    }
+
+    fun onTransactionClicked(item: TransaktionWithZweck) {
+        val auftragsId = item.transaktion.auftragsId
+        if (!auftragsId.isNullOrBlank()) {
+            val orderPrefix = auftragsId.substringBefore('.')
+            viewModelScope.launch {
+                val seriesAll = repository.getActiveTransaktionenForOrder(orderPrefix)
+                val seriesFromHere = seriesAll.filter { (it.datum ?: 0) >= (item.transaktion.datum ?: 0) }
+                val isFirstOrOnly = (seriesAll.size == seriesFromHere.size)
+
+                selectedSeriesItem.value = item
+                isFirstOrOnlyInSeries.value = isFirstOrOnly
+                showSeriesActionSheet.value = true
+            }
+        } else {
+            editMode.value = 1
+            openEditBottomSheet(item)
+        }
+    }
+
+    fun selectEditMode(mode: Int) {
+        showSeriesActionSheet.value = false
+        editMode.value = mode
+        val item = selectedSeriesItem.value
+        if (item != null) {
+            openEditBottomSheet(item)
+        }
+    }
+
+    fun dismissSeriesActionSheet() {
+        showSeriesActionSheet.value = false
+    }
+
+    fun selectTimespaneShift() {
+        showSeriesActionSheet.value = false
+        showTimespaneDialog.value = true
+    }
+
+    fun dismissTimespaneDialog() {
+        showTimespaneDialog.value = false
+    }
+
+    fun executeTimespaneShift(timespanDays: Int) {
+        val item = selectedSeriesItem.value
+        if (item != null && !item.transaktion.auftragsId.isNullOrBlank()) {
+            val prefix = item.transaktion.auftragsId!!.substringBefore('.')
+            viewModelScope.launch {
+                repository.shiftOrderSeriesByDays(prefix, timespanDays)
+                showTimespaneDialog.value = false
+                selectedSeriesItem.value = null
+                refreshSaldo()
+            }
+        }
     }
 
     fun addNewZweck(name: String, isIncome: Boolean, onResult: (Boolean) -> Unit) {
@@ -191,23 +252,72 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
         notiz: String?,
         isRecurring: Boolean = false,
         intervalType: String = "Jeden Monat",
+        speziell: String? = null,
         recurringCount: Int = 12,
         isBriefumschlag: Boolean = false,
-        secondZweck: String? = null
+        secondZweck: String? = null,
+        zweckChanged: Boolean = true,
+        amountChanged: Boolean = true,
+        notizChanged: Boolean = true,
+        briefumschlagChanged: Boolean = true,
+        dateChanged: Boolean = true,
+        scheduleChanged: Boolean = true
     ) {
         viewModelScope.launch {
-            val oldZweck = editingTransaction.value?.transaktion?.zweck
-            if (isRecurring && id == 0) {
+            val currentMode = editMode.value
+            val currentItem = editingTransaction.value
+            val orderIdPrefix = currentItem?.transaktion?.auftragsId?.substringBefore('.')
+
+            if (id > 0 && currentMode == 2 && !orderIdPrefix.isNullOrEmpty()) {
+                repository.editRecurringOrderEditId2(
+                    orderIdPrefix = orderIdPrefix,
+                    newZweck = zweck,
+                    newAmount = amount,
+                    newStartDate = date,
+                    newNotiz = notiz,
+                    newIntervalType = intervalType,
+                    newSpeziell = speziell,
+                    targetCount = recurringCount,
+                    isBriefumschlag = isBriefumschlag,
+                    zweckChanged = zweckChanged,
+                    amountChanged = amountChanged,
+                    notizChanged = notizChanged,
+                    briefumschlagChanged = briefumschlagChanged,
+                    dateChanged = dateChanged,
+                    scheduleChanged = scheduleChanged
+                )
+            } else if (id > 0 && currentMode == 3 && !orderIdPrefix.isNullOrEmpty()) {
+                repository.editRecurringOrderEditId3(
+                    orderIdPrefix = orderIdPrefix,
+                    fromTxId = id,
+                    newZweck = zweck,
+                    newAmount = amount,
+                    newStartDate = date,
+                    newNotiz = notiz,
+                    newIntervalType = intervalType,
+                    newSpeziell = speziell,
+                    targetCount = recurringCount,
+                    isBriefumschlag = isBriefumschlag,
+                    zweckChanged = zweckChanged,
+                    amountChanged = amountChanged,
+                    notizChanged = notizChanged,
+                    briefumschlagChanged = briefumschlagChanged,
+                    dateChanged = dateChanged,
+                    scheduleChanged = scheduleChanged
+                )
+            } else if (isRecurring && id == 0) {
                 repository.createRecurringOrder(
                     zweck = zweck,
                     amount = amount,
                     startDate = date,
                     notiz = notiz,
                     intervalType = intervalType,
+                    speziell = allgemeinOrSpeziell(intervalType, speziell),
                     count = recurringCount,
                     saldoVisibility = !isBriefumschlag
                 )
             } else {
+                val oldZweck = currentItem?.transaktion?.zweck
                 repository.saveSingleTransaction(
                     id = id,
                     oldZweck = oldZweck,
@@ -225,6 +335,10 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    private fun allgemeinOrSpeziell(intervalType: String, speziell: String?): String? {
+        return speziell
+    }
+
     fun softDeleteTransaction(id: Int, orderId: String? = null, deleteEntireSeries: Boolean = false) {
         viewModelScope.launch {
             if (deleteEntireSeries && !orderId.isNullOrEmpty()) {
@@ -233,6 +347,14 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
             } else {
                 repository.softDeleteTransaction(id)
             }
+            closeBottomSheet()
+            refreshSaldo()
+        }
+    }
+
+    fun softDeleteOrderSeriesFromDate(orderIdPrefix: String, fromTicks: Long) {
+        viewModelScope.launch {
+            repository.softDeleteOrderSeries(orderIdPrefix.substringBefore('.'), fromTicks)
             closeBottomSheet()
             refreshSaldo()
         }
