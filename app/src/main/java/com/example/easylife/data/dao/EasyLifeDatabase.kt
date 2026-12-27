@@ -47,8 +47,7 @@ abstract class EasyLifeDatabase : RoomDatabase() {
         fun getDatabase(context: Context): EasyLifeDatabase {
             return INSTANCE ?: synchronized(this) {
                 val dbFile = context.getDatabasePath(DATABASE_NAME)
-                // Falls die DB auf dem Gerät bereits existiert, aber durch eine alte destruktive Migration geleert wurde (<100KB), löschen wir sie, damit createFromAsset neu kopiert.
-                if (dbFile.exists() && dbFile.length() < 100000L) {
+                if (dbFile.exists() && dbFile.length() == 0L) {
                     dbFile.delete()
                 }
 
@@ -58,7 +57,6 @@ abstract class EasyLifeDatabase : RoomDatabase() {
                     DATABASE_NAME
                 )
                     .createFromAsset("database/EasyLife-Backup-26.12.2026.db")
-                    .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance
                 instance
