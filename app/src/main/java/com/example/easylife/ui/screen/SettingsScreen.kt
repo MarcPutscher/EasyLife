@@ -21,6 +21,7 @@ import com.example.easylife.ui.viewmodel.SettingsViewModel
 @Composable
 fun SettingsScreen(
     onOpenStylingColor: () -> Unit,
+    onOpenCategoriesAndProfiles: (Int) -> Unit = {},
     viewModel: SettingsViewModel = viewModel()
 ) {
     Scaffold(
@@ -35,12 +36,26 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Platzhalter: App-Einstellungen & Backups",
+                text = "Verwaltung",
                 style = MaterialTheme.typography.titleMedium
             )
+
+            Button(
+                onClick = { onOpenCategoriesAndProfiles(0) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Kategorien (Zweck) verwalten")
+            }
+
+            Button(
+                onClick = { onOpenCategoriesAndProfiles(1) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Bilanzprofile verwalten (7 Eimer)")
+            }
 
             Button(
                 onClick = onOpenStylingColor,

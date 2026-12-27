@@ -30,6 +30,12 @@ interface ZweckDao {
     @Query("UPDATE Zweck SET Reason_Visibility = 0 WHERE Id = :id")
     suspend fun softDeleteZweck(id: Int)
 
+    @Query("UPDATE Zweck SET Reason_Visibility = 1 WHERE Id = :id")
+    suspend fun restoreZweck(id: Int)
+
+    @Query("SELECT * FROM Zweck WHERE Reason_Visibility = 0 ORDER BY Benutzerdefinierter_Zweck ASC")
+    suspend fun getDeletedZwecke(): List<ZweckEntity>
+
     @Query("UPDATE Zweck SET Benutzerdefinierter_Prevalence = COALESCE(Benutzerdefinierter_Prevalence, 0) + 1 WHERE Benutzerdefinierter_Zweck = :zweckName OR Benutzerdefinierter_Zweck LIKE :zweckName || ':%'")
     suspend fun incrementPrevalence(zweckName: String)
 

@@ -40,6 +40,7 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
     private val transaktionDao = database.transaktionDao()
     private val auftragDao = database.auftragDao()
     private val zweckDao = database.zweckDao()
+    private val helperBalanceDao = database.helperBalanceDao()
 
     val activeTransaktionenWithZweckPager: Flow<PagingData<TransaktionWithZweck>> = Pager(
         config = PagingConfig(
@@ -69,6 +70,14 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
 
     suspend fun getAllZwecke(): List<ZweckEntity> = withContext(Dispatchers.IO) {
         zweckDao.getActiveZwecke()
+    }
+
+    suspend fun getDeletedZwecke(): List<ZweckEntity> = withContext(Dispatchers.IO) {
+        zweckDao.getDeletedZwecke()
+    }
+
+    suspend fun restoreZweck(zweckId: Int) = withContext(Dispatchers.IO) {
+        zweckDao.restoreZweck(zweckId)
     }
 
     suspend fun getActiveTransaktionenForOrder(orderIdPrefix: String): List<TransaktionEntity> = withContext(Dispatchers.IO) {
@@ -116,6 +125,17 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
             val updatedEntity = zweckEntity.copy(benutzerdefinierterZweck = newFullString)
             zweckDao.update(updatedEntity)
 
+            // Auch in allen Bilanzprofilen aktualisieren
+            if (oldFullString.isNotBlank() && oldFullString != newFullString) {
+                for (bpEntity in helperBalanceDao.getAll()) {
+                    val bp = com.example.easylife.data.util.BalanceprofileConverter.deserialize(bpEntity)
+                    if (bp.bucketForReason(oldFullString) != null) {
+                        val updatedBp = bp.replacingReason(oldFullString, newFullString)
+                        helperBalanceDao.update(com.example.easylife.data.util.BalanceprofileConverter.serialize(updatedBp))
+                    }
+                }
+            }
+
             transaktionDao.updateZweckAndDirectionOnTransactions(oldName, trimmed, isIncome)
         }
     }
@@ -126,6 +146,16 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
             val zweckName = fullString.substringBefore(':')
 
             zweckDao.softDeleteZweck(zweckEntity.id)
+
+            // 1:1 Port aus Add_Item_PageModel.cs: entferne gelöschten Zweck aus allen Bilanzprofilen
+            for (bpEntity in helperBalanceDao.getAll()) {
+                val bp = com.example.easylife.data.util.BalanceprofileConverter.deserialize(bpEntity)
+                if (bp.bucketForReason(fullString) != null) {
+                    val cleanedBp = bp.withoutReason(fullString)
+                    helperBalanceDao.update(com.example.easylife.data.util.BalanceprofileConverter.serialize(cleanedBp))
+                }
+            }
+
             transaktionDao.softDeleteTransaktionenByZweck(zweckName)
         }
     }

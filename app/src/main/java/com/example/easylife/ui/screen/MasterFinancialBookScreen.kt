@@ -185,13 +185,33 @@ fun MasterFinancialBookScreen() {
             // 10. Settings Screen
             composable("settings") {
                 SettingsScreen(
-                    onOpenStylingColor = { navController.navigate("styling_color") }
+                    onOpenStylingColor = { navController.navigate("styling_color") },
+                    onOpenCategoriesAndProfiles = { tab ->
+                        navController.navigate("manage_categories_profiles?tab=$tab")
+                    }
                 )
             }
 
             // 11. Styling Color Screen
             composable("styling_color") {
                 StylingColorScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            // 12. Kategorien & Bilanzprofile Verwaltung
+            composable(
+                route = "manage_categories_profiles?tab={tab}",
+                arguments = listOf(
+                    navArgument("tab") {
+                        type = NavType.IntType
+                        defaultValue = 0
+                    }
+                )
+            ) { backStackEntry ->
+                val tab = backStackEntry.arguments?.getInt("tab") ?: 0
+                CategoryAndBalanceProfileScreen(
+                    initialTab = tab,
                     onNavigateBack = { navController.popBackStack() }
                 )
             }
