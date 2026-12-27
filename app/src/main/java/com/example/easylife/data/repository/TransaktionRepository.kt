@@ -823,6 +823,12 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
         }
     }
 
+    suspend fun exportDatabaseBackup(context: Context, uri: Uri): Boolean {
+        return withContext(Dispatchers.IO) {
+            EasyLifeDatabase.exportDatabaseToUri(context, uri)
+        }
+    }
+
     suspend fun importExternalDatabase(context: Context, uri: Uri): Boolean {
         return withContext(Dispatchers.IO) {
             EasyLifeDatabase.importDatabaseFromUri(context, uri)

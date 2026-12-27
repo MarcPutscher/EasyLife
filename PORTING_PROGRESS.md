@@ -7,5 +7,5 @@
 - [x] Schritt 8: Bilanz-Screen (Balance_Page / Balance_PageModel) – Berechnung von Rest Konto, Rest Bar, Rest Briefumschlag & Gesamt-Restgeld über SQL/Room
 - [x] Schritt 9: Vergleichs- & Statistik-Screen (Compare_Page / Compare_PageModel) – Monats- und Jahresvergleiche mit Diagrammen/Balken in Jetpack Compose
 - [x] Schritt 10: To-Do-Verwaltung (To_Do_Item / ToDo_Page) – Erstellen, Bearbeiten, Abhaken & Löschen
-- [ ] Schritt 11: Einstellungen, Backup-Export (CreateDocument inkl. WAL-Checkpoint) & Datenbank-Import (OpenDocument -> importExternalDatabase)
+- [x] Schritt 11: Einstellungen, Backup-Export (CreateDocument inkl. WAL-Checkpoint) & Datenbank-Import (OpenDocument -> importExternalDatabase)
 - [ ] Schritt 12: Finales Aufräumen (.fallbackToDestructiveMigration() entfernen, Build-Check & Release-Vorbereitung; _legacy_maui erst löschen, wenn ich final grünes Licht gebe)
