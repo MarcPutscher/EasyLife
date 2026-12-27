@@ -178,7 +178,11 @@ fun MasterFinancialBookScreen() {
 
             // 8. Compare Screen
             composable("compare") {
-                CompareScreen()
+                CompareScreen(
+                    onOpenProfileManager = {
+                        navController.navigate("manage_categories_profiles?tab=1")
+                    }
+                )
             }
 
             // 9. Trashcan Screen
