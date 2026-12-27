@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Repeat
@@ -75,6 +76,7 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransaktionenScreen(
+    onOpenToDo: () -> Unit = {},
     viewModel: TransaktionViewModel = viewModel()
 ) {
     val lazyPagingItems = viewModel.transaktionenPager.collectAsLazyPagingItems()
@@ -109,6 +111,14 @@ fun TransaktionenScreen(
                             text = "Geladene Einträge: ${lazyPagingItems.itemCount}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onOpenToDo) {
+                        Icon(
+                            imageVector = Icons.Default.Checklist,
+                            contentDescription = "To-Do Liste öffnen"
                         )
                     }
                 },

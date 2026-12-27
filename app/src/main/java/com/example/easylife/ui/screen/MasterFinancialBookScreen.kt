@@ -79,7 +79,9 @@ fun MasterFinancialBookScreen() {
         ) {
             // 1. Home Screen
             composable("home") {
-                TransaktionenScreen()
+                TransaktionenScreen(
+                    onOpenToDo = { navController.navigate("todo") }
+                )
             }
 
             // 2. Add Item Screen
@@ -196,7 +198,8 @@ fun MasterFinancialBookScreen() {
                     onOpenStylingColor = { navController.navigate("styling_color") },
                     onOpenCategoriesAndProfiles = { tab ->
                         navController.navigate("manage_categories_profiles?tab=$tab")
-                    }
+                    },
+                    onOpenToDo = { navController.navigate("todo") }
                 )
             }
 
@@ -220,6 +223,13 @@ fun MasterFinancialBookScreen() {
                 val tab = backStackEntry.arguments?.getInt("tab") ?: 0
                 CategoryAndBalanceProfileScreen(
                     initialTab = tab,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            // 13. To-Do Verwaltung
+            composable("todo") {
+                ToDoScreen(
                     onNavigateBack = { navController.popBackStack() }
                 )
             }

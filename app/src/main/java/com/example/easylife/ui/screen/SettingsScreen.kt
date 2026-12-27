@@ -22,6 +22,7 @@ import com.example.easylife.ui.viewmodel.SettingsViewModel
 fun SettingsScreen(
     onOpenStylingColor: () -> Unit,
     onOpenCategoriesAndProfiles: (Int) -> Unit = {},
+    onOpenToDo: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel()
 ) {
     Scaffold(
@@ -42,6 +43,13 @@ fun SettingsScreen(
                 text = "Verwaltung",
                 style = MaterialTheme.typography.titleMedium
             )
+
+            Button(
+                onClick = onOpenToDo,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("To-Do Liste öffnen")
+            }
 
             Button(
                 onClick = { onOpenCategoriesAndProfiles(0) },

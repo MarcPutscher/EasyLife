@@ -33,6 +33,7 @@ abstract class EasyLifeDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun helperBalanceDao(): HelperBalanceDao
     abstract fun auftragDao(): AuftragDao
+    abstract fun toDoDao(): ToDoDao
 
     companion object {
         @Volatile
