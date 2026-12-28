@@ -1,5 +1,8 @@
 package com.example.easylife.ui.screen
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,9 +18,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.TableRows
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -33,6 +40,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,9 +52,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -54,8 +65,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.easylife.data.entity.TransaktionEntity
 import com.example.easylife.data.util.BalanceBucketSummary
 import com.example.easylife.data.util.BalanceCalculator
+import com.example.easylife.data.util.BalancePdfExporter
+import com.example.easylife.data.util.BalanceZweckItem
 import com.example.easylife.data.util.DateTimeUtils
+import com.example.easylife.data.util.SeriesDirtyFieldUpdater
 import com.example.easylife.ui.viewmodel.BalanceViewModel
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,9 +81,26 @@ fun BalanceScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var profileMenuExpanded by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    val pdfExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportPdfToUri(uri)
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.loadBalance()
+    }
+
+    LaunchedEffect(uiState.statusMessage) {
+        uiState.statusMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearStatusMessage()
+        }
     }
 
     Scaffold(
@@ -75,10 +108,30 @@ fun BalanceScreen(
             TopAppBar(
                 title = { Text("Bilanz – ${uiState.periodTitle}") },
                 actions = {
+                    IconButton(onClick = { viewModel.toggleChartsMode() }) {
+                        Icon(
+                            imageVector = if (uiState.isChartsMode) Icons.Default.TableRows else Icons.Default.BarChart,
+                            contentDescription = if (uiState.isChartsMode) "Tabellenansicht" else "Diagrammansicht"
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            val calc = uiState.result
+                            if (calc == null || calc.isEmpty) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Es kann keine PDF erstellt werden, wenn die Bilanz leer ist.")
+                                }
+                            } else {
+                                pdfExportLauncher.launch(BalancePdfExporter.buildPdfFileName(uiState.periodTitle))
+                            }
+                        }
+                    ) {
+                        Icon(Icons.Default.PictureAsPdf, contentDescription = "Als PDF exportieren")
+                    }
                     if (uiState.profiles.size > 1) {
                         Box {
                             TextButton(onClick = { profileMenuExpanded = true }) {
-                                Text("Profil ${uiState.activeProfile?.id ?: "-"}")
+                                Text("P${uiState.activeProfile?.id ?: "-"}")
                             }
                             DropdownMenu(
                                 expanded = profileMenuExpanded,
@@ -106,7 +159,8 @@ fun BalanceScreen(
                     }
                 }
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
@@ -231,88 +285,273 @@ fun BalanceScreen(
                 )
             }
 
-            // Konto: Ausgaben + Einnahmen + Rest Konto
-            if (calc.outcomeAccount.isVisible) {
+            if (uiState.isChartsMode) {
+                // Diagramm-Ansicht (1:1 Port von Balance_Page.xaml Charts_State: Chart 1 & Chart 2)
                 item {
-                    BucketDetailCard(
-                        summary = calc.outcomeAccount,
-                        expandedZweck = uiState.expandedZweck,
-                        expandedDetails = uiState.expandedZweckDetails,
-                        onToggleZweck = { viewModel.toggleZweckDetails(it) }
+                    BalanceChart1Card(
+                        items = uiState.chart1Items,
+                        gesamtRestgeld = calc.gesamtRestgeld
                     )
                 }
-            }
-            if (calc.incomeAccount.isVisible) {
+
                 item {
-                    BucketDetailCard(
-                        summary = calc.incomeAccount,
-                        expandedZweck = uiState.expandedZweck,
-                        expandedDetails = uiState.expandedZweckDetails,
-                        onToggleZweck = { viewModel.toggleZweckDetails(it) }
+                    BalanceChart2Card(
+                        availableReasons = uiState.availableChartReasons,
+                        selectedReason = uiState.selectedChartReason,
+                        transactions = uiState.chart2Transactions,
+                        sum = uiState.chart2Sum,
+                        onSelectReason = { viewModel.selectChartReason(it) }
                     )
                 }
+            } else {
+                // Tabellen-Ansicht
+                if (calc.outcomeAccount.isVisible) {
+                    item {
+                        BucketDetailCard(
+                            summary = calc.outcomeAccount,
+                            expandedZweck = uiState.expandedZweck,
+                            expandedDetails = uiState.expandedZweckDetails,
+                            onToggleZweck = { viewModel.toggleZweckDetails(it) }
+                        )
+                    }
+                }
+                if (calc.incomeAccount.isVisible) {
+                    item {
+                        BucketDetailCard(
+                            summary = calc.incomeAccount,
+                            expandedZweck = uiState.expandedZweck,
+                            expandedDetails = uiState.expandedZweckDetails,
+                            onToggleZweck = { viewModel.toggleZweckDetails(it) }
+                        )
+                    }
+                }
+                if (calc.showRestKonto) {
+                    item {
+                        GroupRestRowCard(label = "Rest Konto", amount = calc.restKonto)
+                    }
+                }
+
+                if (calc.outcomeCash.isVisible) {
+                    item {
+                        BucketDetailCard(
+                            summary = calc.outcomeCash,
+                            expandedZweck = uiState.expandedZweck,
+                            expandedDetails = uiState.expandedZweckDetails,
+                            onToggleZweck = { viewModel.toggleZweckDetails(it) }
+                        )
+                    }
+                }
+                if (calc.incomeCash.isVisible) {
+                    item {
+                        BucketDetailCard(
+                            summary = calc.incomeCash,
+                            expandedZweck = uiState.expandedZweck,
+                            expandedDetails = uiState.expandedZweckDetails,
+                            onToggleZweck = { viewModel.toggleZweckDetails(it) }
+                        )
+                    }
+                }
+                if (calc.showRestBar) {
+                    item {
+                        GroupRestRowCard(label = "Rest Bar", amount = calc.restBar)
+                    }
+                }
+
+                if (calc.letterOutcome.isVisible) {
+                    item {
+                        BucketDetailCard(
+                            summary = calc.letterOutcome,
+                            expandedZweck = uiState.expandedZweck,
+                            expandedDetails = uiState.expandedZweckDetails,
+                            onToggleZweck = { viewModel.toggleZweckDetails(it) }
+                        )
+                    }
+                }
+                if (calc.letterIncome.isVisible) {
+                    item {
+                        BucketDetailCard(
+                            summary = calc.letterIncome,
+                            expandedZweck = uiState.expandedZweck,
+                            expandedDetails = uiState.expandedZweckDetails,
+                            onToggleZweck = { viewModel.toggleZweckDetails(it) }
+                        )
+                    }
+                }
+                if (calc.showRestBriefumschlag) {
+                    item {
+                        GroupRestRowCard(
+                            label = "Rest Briefumschlag (separat)",
+                            amount = calc.restBriefumschlag
+                        )
+                    }
+                }
             }
-            if (calc.showRestKonto) {
-                item {
-                    GroupRestRowCard(label = "Rest Konto", amount = calc.restKonto)
+        }
+    }
+}
+
+@Composable
+private fun BalanceChart1Card(
+    items: List<BalanceZweckItem>,
+    gesamtRestgeld: Double
+) {
+    val maxAbs = remember(items) {
+        items.maxOfOrNull { abs(it.sum) }?.coerceAtLeast(1.0) ?: 1.0
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Gesamter Zeitraum",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            items.sortedByDescending { abs(it.sum) }.forEach { item ->
+                val frac = (abs(item.sum) / maxAbs).toFloat().coerceIn(0.03f, 1f)
+                val barColor = amountEvaluationColor(item.sum)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("${item.zweckName} (${item.count})", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                        Text(BalanceCalculator.formatEuro(item.sum), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = barColor)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(frac)
+                                .height(10.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(barColor)
+                        )
+                    }
                 }
             }
 
-            // Bar: Barausgaben + Bareinnahmen + Rest Bar
-            if (calc.outcomeCash.isVisible) {
-                item {
-                    BucketDetailCard(
-                        summary = calc.outcomeCash,
-                        expandedZweck = uiState.expandedZweck,
-                        expandedDetails = uiState.expandedZweckDetails,
-                        onToggleZweck = { viewModel.toggleZweckDetails(it) }
-                    )
-                }
+            HorizontalDivider()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Kategorien: ${items.size}", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    text = "Summe: ${BalanceCalculator.formatEuro(gesamtRestgeld)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = amountEvaluationColor(gesamtRestgeld)
+                )
             }
-            if (calc.incomeCash.isVisible) {
-                item {
-                    BucketDetailCard(
-                        summary = calc.incomeCash,
-                        expandedZweck = uiState.expandedZweck,
-                        expandedDetails = uiState.expandedZweckDetails,
-                        onToggleZweck = { viewModel.toggleZweckDetails(it) }
+        }
+    }
+}
+
+@Composable
+private fun BalanceChart2Card(
+    availableReasons: List<String>,
+    selectedReason: String?,
+    transactions: List<TransaktionEntity>,
+    sum: Double,
+    onSelectReason: (String) -> Unit
+) {
+    val maxAbs = remember(transactions) {
+        transactions.maxOfOrNull { abs(SeriesDirtyFieldUpdater.parseGermanAmount(it.betrag) ?: 0.0) }
+            ?.coerceAtLeast(1.0) ?: 1.0
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Spezieller Zweck",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(availableReasons) { reason ->
+                    FilterChip(
+                        selected = reason == selectedReason,
+                        onClick = { onSelectReason(reason) },
+                        label = { Text(reason) }
                     )
-                }
-            }
-            if (calc.showRestBar) {
-                item {
-                    GroupRestRowCard(label = "Rest Bar", amount = calc.restBar)
                 }
             }
 
-            // Briefumschlag: Ausgaben + Einnahmen + Rest Briefumschlag (nicht im Gesamt-Restgeld)
-            if (calc.letterOutcome.isVisible) {
-                item {
-                    BucketDetailCard(
-                        summary = calc.letterOutcome,
-                        expandedZweck = uiState.expandedZweck,
-                        expandedDetails = uiState.expandedZweckDetails,
-                        onToggleZweck = { viewModel.toggleZweckDetails(it) }
-                    )
+            if (transactions.isEmpty()) {
+                Text("Keine Buchungen für diesen Zweck.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+            } else {
+                transactions.forEach { tx ->
+                    val amount = SeriesDirtyFieldUpdater.parseGermanAmount(tx.betrag) ?: 0.0
+                    val frac = (abs(amount) / maxAbs).toFloat().coerceIn(0.03f, 1f)
+                    val color = amountEvaluationColor(amount)
+                    val dateLabel = DateTimeUtils.ticksToFormattedString(tx.datum).ifBlank { tx.datumanzeige ?: "" }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = dateLabel + if (!tx.notiz.isNullOrBlank()) " · ${tx.notiz}" else "",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = BalanceCalculator.formatEuro(amount),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = color
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(frac)
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(color)
+                            )
+                        }
+                    }
                 }
             }
-            if (calc.letterIncome.isVisible) {
-                item {
-                    BucketDetailCard(
-                        summary = calc.letterIncome,
-                        expandedZweck = uiState.expandedZweck,
-                        expandedDetails = uiState.expandedZweckDetails,
-                        onToggleZweck = { viewModel.toggleZweckDetails(it) }
-                    )
-                }
-            }
-            if (calc.showRestBriefumschlag) {
-                item {
-                    GroupRestRowCard(
-                        label = "Rest Briefumschlag (separat)",
-                        amount = calc.restBriefumschlag
-                    )
-                }
+
+            HorizontalDivider()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Anzahl: ${transactions.size}", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    text = "Summe: ${BalanceCalculator.formatEuro(sum)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = amountEvaluationColor(sum)
+                )
             }
         }
     }

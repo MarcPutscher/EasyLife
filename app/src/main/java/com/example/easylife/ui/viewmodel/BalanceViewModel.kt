@@ -1,6 +1,8 @@
 package com.example.easylife.ui.viewmodel
 
 import android.app.Application
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.easylife.data.dao.EasyLifeDatabase
@@ -8,8 +10,13 @@ import com.example.easylife.data.entity.TransaktionEntity
 import com.example.easylife.data.repository.BalanceProfileRepository
 import com.example.easylife.data.util.BalanceCalculationResult
 import com.example.easylife.data.util.BalanceCalculator
+import com.example.easylife.data.util.BalancePdfExporter
+import com.example.easylife.data.util.BalanceProfilePreferences
+import com.example.easylife.data.util.BalanceZweckItem
 import com.example.easylife.data.util.Balanceprofile
+import com.example.easylife.data.util.DatabaseBackupHelper
 import com.example.easylife.data.util.DateTimeUtils
+import com.example.easylife.data.util.SeriesDirtyFieldUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +36,13 @@ data class BalanceUiState(
     val result: BalanceCalculationResult? = null,
     val expandedZweck: String? = null,
     val expandedZweckDetails: List<TransaktionEntity> = emptyList(),
+    val isChartsMode: Boolean = false,
+    val chart1Items: List<BalanceZweckItem> = emptyList(),
+    val availableChartReasons: List<String> = emptyList(),
+    val selectedChartReason: String? = null,
+    val chart2Transactions: List<TransaktionEntity> = emptyList(),
+    val chart2Sum: Double = 0.0,
+    val statusMessage: String? = null,
     val isLoading: Boolean = true
 ) {
     val periodTitle: String
@@ -41,15 +55,25 @@ data class BalanceUiState(
 
 class BalanceViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val appContext = application.applicationContext
     private val database = EasyLifeDatabase.getDatabase(application)
     private val transaktionDao = database.transaktionDao()
     private val balanceProfileRepository = BalanceProfileRepository(application, database)
+    private val prefs = appContext.getSharedPreferences(BalanceProfilePreferences.PREFS_NAME, Context.MODE_PRIVATE)
 
-    private val _uiState = MutableStateFlow(BalanceUiState())
+    private val _uiState = MutableStateFlow(
+        BalanceUiState(
+            isChartsMode = prefs.getBoolean(DatabaseBackupHelper.KEY_MORE_DETAIL_CHART, false)
+        )
+    )
     val uiState: StateFlow<BalanceUiState> = _uiState.asStateFlow()
 
     init {
         loadBalance()
+    }
+
+    fun clearStatusMessage() {
+        _uiState.value = _uiState.value.copy(statusMessage = null)
     }
 
     fun loadBalance() {
@@ -75,18 +99,47 @@ class BalanceViewModel(application: Application) : AndroidViewModel(application)
             val allProfiles = balanceProfileRepository.getAllProfiles()
             val activeProfile = changeCheck.activeProfile
 
+            val (startTicks, endTicks) = DateTimeUtils.periodBoundsTicks(
+                current.selectedYear,
+                current.selectedMonthZeroBased
+            )
+
             val calculation = if (activeProfile != null) {
                 withContext(Dispatchers.IO) {
-                    val (startTicks, endTicks) = DateTimeUtils.periodBoundsTicks(
-                        current.selectedYear,
-                        current.selectedMonthZeroBased
-                    )
                     val aggregates = transaktionDao.getBalanceAggregatesInRange(startTicks, endTicks)
                     BalanceCalculator.calculate(activeProfile, aggregates)
                 }
             } else {
                 null
             }
+
+            val chart1 = if (calculation != null) {
+                listOf(
+                    calculation.outcomeAccount,
+                    calculation.incomeAccount,
+                    calculation.outcomeCash,
+                    calculation.incomeCash,
+                    calculation.letterOutcome,
+                    calculation.letterIncome
+                ).flatMap { it.items }
+            } else {
+                emptyList()
+            }
+
+            val reasonNames = chart1.map { it.zweckName }.distinct()
+            val selectedReason = when {
+                current.selectedChartReason != null && reasonNames.contains(current.selectedChartReason) -> current.selectedChartReason
+                else -> reasonNames.firstOrNull()
+            }
+
+            val chart2Tx = if (selectedReason != null) {
+                withContext(Dispatchers.IO) {
+                    transaktionDao.getBalanceTransactionsForZweckInRange(selectedReason, startTicks, endTicks)
+                }
+            } else {
+                emptyList()
+            }
+            val chart2Sum = chart2Tx.sumOf { SeriesDirtyFieldUpdater.parseGermanAmount(it.betrag) ?: 0.0 }
 
             _uiState.value = _uiState.value.copy(
                 availableYears = years,
@@ -97,7 +150,65 @@ class BalanceViewModel(application: Application) : AndroidViewModel(application)
                 result = calculation,
                 expandedZweck = null,
                 expandedZweckDetails = emptyList(),
+                chart1Items = chart1,
+                availableChartReasons = reasonNames,
+                selectedChartReason = selectedReason,
+                chart2Transactions = chart2Tx,
+                chart2Sum = chart2Sum,
                 isLoading = false
+            )
+        }
+    }
+
+    fun toggleChartsMode() {
+        val calc = _uiState.value.result
+        if (calc == null || calc.isEmpty) {
+            _uiState.value = _uiState.value.copy(
+                statusMessage = "Es kann kein Diagramm erstellt werden, wenn die Bilanz leer ist."
+            )
+            return
+        }
+        _uiState.value = _uiState.value.copy(isChartsMode = !_uiState.value.isChartsMode)
+    }
+
+    fun selectChartReason(reason: String) {
+        val current = _uiState.value
+        viewModelScope.launch {
+            val (startTicks, endTicks) = DateTimeUtils.periodBoundsTicks(
+                current.selectedYear,
+                current.selectedMonthZeroBased
+            )
+            val txList = withContext(Dispatchers.IO) {
+                transaktionDao.getBalanceTransactionsForZweckInRange(reason, startTicks, endTicks)
+            }
+            val sum = txList.sumOf { SeriesDirtyFieldUpdater.parseGermanAmount(it.betrag) ?: 0.0 }
+            _uiState.value = _uiState.value.copy(
+                selectedChartReason = reason,
+                chart2Transactions = txList,
+                chart2Sum = sum
+            )
+        }
+    }
+
+    fun exportPdfToUri(uri: Uri) {
+        val current = _uiState.value
+        val calc = current.result
+        if (calc == null || calc.isEmpty) {
+            _uiState.value = current.copy(
+                statusMessage = "Es kann keine PDF erstellt werden, wenn die Bilanz leer ist."
+            )
+            return
+        }
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                BalancePdfExporter.exportToUri(appContext, uri, current.periodTitle, calc)
+            }
+            _uiState.value = _uiState.value.copy(
+                statusMessage = if (ok) {
+                    "Bilanz-PDF erfolgreich gespeichert."
+                } else {
+                    "PDF-Export fehlgeschlagen."
+                }
             )
         }
     }
