@@ -26,14 +26,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mail
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -106,6 +111,7 @@ fun TransaktionenScreen(
     val groupingMode by viewModel.groupingMode.collectAsState()
     val searchFilterConfig by viewModel.searchFilterConfig.collectAsState()
     val suggestions by viewModel.suggestions.collectAsState(initial = emptyList())
+    val calculatorState by viewModel.calculatorState.collectAsState()
     val showMoreDetails by viewModel.showMoreDetails.collectAsState()
     val availableYears by viewModel.availableYears.collectAsState()
     val saldoUiState by viewModel.saldoUiState.collectAsState()
@@ -123,6 +129,7 @@ fun TransaktionenScreen(
     var showSaldoDatePicker by remember { mutableStateOf(false) }
     var showPeriodPickerDialog by remember { mutableStateOf(false) }
     var showSearchFilterDialog by remember { mutableStateOf(false) }
+    var showCalculatorListDialog by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -149,6 +156,17 @@ fun TransaktionenScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { viewModel.toggleCalculatorMode() }) {
+                        Icon(
+                            imageVector = Icons.Default.Calculate,
+                            contentDescription = "Summenrechner umschalten",
+                            tint = if (calculatorState.isEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            }
+                        )
+                    }
                     IconButton(onClick = { viewModel.toggleGroupingMode() }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Sort,
@@ -346,6 +364,56 @@ fun TransaktionenScreen(
                     onChangeSaldoDateClick = { showSaldoDatePicker = true },
                     onResetSaldoDate = { viewModel.resetSaldoDateToToday() }
                 )
+
+                // 3b. Summenrechner-Leiste (1:1 Port von Calculator in Home_Page)
+                AnimatedVisibility(visible = calculatorState.isEnabled) {
+                    val calcColor = when {
+                        calculatorState.totalSum > 0.0 -> Color(0xFF2E7D32)
+                        calculatorState.totalSum < 0.0 -> Color(0xFFD32F2F)
+                        else -> Color(0xFF616161)
+                    }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { showCalculatorListDialog = true }
+                            ) {
+                                Text(
+                                    text = "Rechensumme (${calculatorState.items.size} Einträge · Liste →)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                                Text(
+                                    text = String.format(Locale.GERMANY, "%.2f €", calculatorState.totalSum),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = calcColor
+                                )
+                            }
+                            IconButton(
+                                onClick = { viewModel.calculatorRemoveLast() },
+                                enabled = calculatorState.items.isNotEmpty()
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Letzten entfernen")
+                            }
+                            IconButton(
+                                onClick = { viewModel.calculatorClear() },
+                                enabled = calculatorState.items.isNotEmpty()
+                            ) {
+                                Icon(Icons.Default.DeleteSweep, contentDescription = "Rechenliste leeren")
+                            }
+                        }
+                    }
+                }
             }
 
             // 4. Transaktionsliste mit Gruppen-Überschriften (Datum oder Zweck)
@@ -387,6 +455,10 @@ fun TransaktionenScreen(
                             TransaktionRow(
                                 item = item,
                                 showMoreDetails = showMoreDetails,
+                                calculatorModeEnabled = calculatorState.isEnabled,
+                                isInCalculator = calculatorState.contains(item.transaktion.id),
+                                onCalculatorAdd = { viewModel.calculatorAdd(item.transaktion) },
+                                onCalculatorRemove = { viewModel.calculatorRemove(item.transaktion.id) },
                                 onClick = { viewModel.onTransactionClicked(item) }
                             )
                         }
@@ -455,6 +527,63 @@ fun TransaktionenScreen(
                 onApply = { updated ->
                     viewModel.updateSearchFilterConfig(updated)
                     showSearchFilterDialog = false
+                }
+            )
+        }
+
+        // Rechenliste Dialog (1:1 Port von CalculateListe_Popup)
+        if (showCalculatorListDialog) {
+            AlertDialog(
+                onDismissRequest = { showCalculatorListDialog = false },
+                title = { Text("Rechenliste (${calculatorState.items.size})") },
+                text = {
+                    if (calculatorState.items.isEmpty()) {
+                        Text("Noch keine Transaktionen in der Rechenliste.")
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            calculatorState.items.forEach { tx ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(tx.zweck ?: "Ohne Zweck", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(tx.datumanzeige ?: "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                                    }
+                                    Text("${tx.betrag ?: "0,00"} €", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                    IconButton(
+                                        onClick = { viewModel.calculatorRemove(tx.id) },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Entfernen", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                                HorizontalDivider()
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Summe:", fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = String.format(Locale.GERMANY, "%.2f €", calculatorState.totalSum),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showCalculatorListDialog = false }) {
+                        Text("Schließen")
+                    }
+                },
+                dismissButton = {
+                    if (calculatorState.items.isNotEmpty()) {
+                        TextButton(onClick = { viewModel.calculatorClear() }) {
+                            Text("Alle entfernen")
+                        }
+                    }
                 }
             )
         }
@@ -815,6 +944,10 @@ fun SaldoHeaderCard(
 fun TransaktionRow(
     item: TransaktionWithZweck,
     showMoreDetails: Boolean = false,
+    calculatorModeEnabled: Boolean = false,
+    isInCalculator: Boolean = false,
+    onCalculatorAdd: () -> Unit = {},
+    onCalculatorRemove: () -> Unit = {},
     onClick: () -> Unit
 ) {
     val transaktion = item.transaktion
@@ -834,7 +967,11 @@ fun TransaktionRow(
             .clickable { onClick() },
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = if (calculatorModeEnabled && isInCalculator) {
+                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
         )
     ) {
         Column(
@@ -846,6 +983,20 @@ fun TransaktionRow(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (calculatorModeEnabled) {
+                    IconButton(
+                        onClick = { if (isInCalculator) onCalculatorRemove() else onCalculatorAdd() },
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isInCalculator) Icons.Default.Remove else Icons.Default.Add,
+                            contentDescription = if (isInCalculator) "Aus Rechner entfernen" else "Zum Rechner hinzufügen",
+                            tint = if (isInCalculator) MaterialTheme.colorScheme.error else Color(0xFF2E7D32)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {

@@ -67,6 +67,9 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
     private val _zweckeList = MutableStateFlow<List<ZweckEntity>>(emptyList())
     val zweckeList: StateFlow<List<ZweckEntity>> = _zweckeList.asStateFlow()
 
+    private val _calculatorState = MutableStateFlow(com.example.easylife.data.util.CalculatorUiState())
+    val calculatorState: StateFlow<com.example.easylife.data.util.CalculatorUiState> = _calculatorState.asStateFlow()
+
     val isBottomSheetOpen = MutableStateFlow(false)
     val editingTransaction = MutableStateFlow<TransaktionWithZweck?>(null)
 
@@ -158,6 +161,28 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             repository.deleteSuggestion(id)
         }
+    }
+
+    fun toggleCalculatorMode() {
+        _calculatorState.value = _calculatorState.value.copy(
+            isEnabled = !_calculatorState.value.isEnabled
+        )
+    }
+
+    fun calculatorAdd(tx: com.example.easylife.data.entity.TransaktionEntity) {
+        _calculatorState.value = com.example.easylife.data.util.TransactionCalculator.add(_calculatorState.value, tx)
+    }
+
+    fun calculatorRemove(txId: Int) {
+        _calculatorState.value = com.example.easylife.data.util.TransactionCalculator.remove(_calculatorState.value, txId)
+    }
+
+    fun calculatorRemoveLast() {
+        _calculatorState.value = com.example.easylife.data.util.TransactionCalculator.removeLast(_calculatorState.value)
+    }
+
+    fun calculatorClear() {
+        _calculatorState.value = com.example.easylife.data.util.TransactionCalculator.clear(_calculatorState.value)
     }
 
     fun onAccountFilterSelected(filter: AccountFilter) {
