@@ -385,20 +385,6 @@ fun SettingsScreen(
                                 onCheckedChange = { viewModel.setMoreDetailTransaction(it) }
                             )
                         }
-
-                        HorizontalDivider()
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Diagramme bei den Bilanzen", modifier = Modifier.weight(1f))
-                            Switch(
-                                checked = uiState.moreDetailChart,
-                                onCheckedChange = { viewModel.setMoreDetailChart(it) }
-                            )
-                        }
                     }
                 }
             }
