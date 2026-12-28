@@ -502,24 +502,26 @@ object HelpGuideRepository {
         HelpArticle(
             id = "booking_receipt_scanner",
             category = HelpCategory.BOOKINGS_REASONS,
-            title = "Split-Kassenzettel-Scanner: Bons scannen, aufteilen & Zwecke merken",
-            summary = "Scannen Sie Papierbons per Kamera, laden Sie Bilder oder PDF-Kassenbons aus Ihrer Galerie bzw. Ihren Dateien – oder senden Sie digitale Bons (z. B. aus der Kaufland-App) über 'Teilen → EasyLife'. EasyLife erkennt alle Einzelartikel mit Menge und Preis, lässt Sie einzelne Posten abhaken, teilt Misch-Bons automatisch auf verschiedene Zwecke auf und merkt sich auf Wunsch Artikel-Zuordnungen wie 'Katzenstreu → Tiere' für die Zukunft.",
+            title = "Split-Kassenzettel-Scanner: Bons aufteilen, Notizen wählen & Regeln pflegen",
+            summary = "Scannen Sie Papierbons per Kamera, laden Sie Bilder oder PDF-Kassenbons aus Ihrer Galerie bzw. Ihren Dateien – oder senden Sie digitale Bons (z. B. aus der Kaufland-App) über 'Teilen → EasyLife'. Sie bestimmen pro Artikel, ob er gebucht wird, ob er in die Notiz soll und welchem Zweck er gehört – und prüfen danach jede erzeugte Buchung entspannt Schritt für Schritt im regulären Formular.",
             steps = listOf(
-                "Weg 1 (in EasyLife): Tippen Sie auf der Startseite auf '+' → oben auf 'Kassenzettel scannen' und wählen Sie 'Foto aufnehmen', 'Aus Galerie wählen' oder 'PDF oder Datei wählen'.",
-                "Weg 2 (aus einer anderen App, z. B. Kaufland, LIDL oder Galerie): Öffnen Sie dort Ihren digitalen Kassenbon, tippen Sie auf 'Teilen' (oder 'Öffnen mit') und wählen Sie 'EasyLife'.",
-                "Im Split-Bon-Fenster wählen Sie oben den Haupt-Zweck (z. B. 'Einkauf'), haken unerwünschte Artikel einfach ab oder tippen neben einem Artikel auf den Zweck (z. B. bei 'Katzenstreu' auf 'Tiere') – haken Sie darunter 'Für zukünftige Bons merken' an, damit EasyLife das ab sofort automatisch erkennt.",
-                "Tippen Sie auf 'Speichern' (bzw. '2 Buchungen speichern'): EasyLife legt für jeden Zweck automatisch eine eigene Buchung mit exakter Summe und sauberer Mengen-Notiz an."
+                "Weg 1 (in EasyLife): Tippen Sie auf der Startseite auf '+' → oben auf 'Kassenzettel scannen' und wählen Sie 'Foto aufnehmen', 'Aus Galerie wählen' oder 'PDF oder Datei wählen'. Weg 2 (andere App, z. B. Kaufland): Tippen Sie dort auf 'Teilen' → 'EasyLife'.",
+                "Wählen Sie im Split-Bon-Fenster oben den Haupt-Zweck, nutzen Sie den Schalter 'Alle Artikel in Notizen übernehmen' (oder tippen Sie bei einzelnen Artikeln auf 'In Notiz') und weisen Sie besonderen Artikeln wie 'Katzenstreu' den passenden Zweck (z. B. 'Tiere') inkl. 'Für zukünftige Bons merken' zu.",
+                "Tippen Sie auf '2 Buchungen prüfen' (oder 'Im Formular prüfen'): EasyLife öffnet das normale Buchungsformular vorausgefüllt mit dem Hinweis 'Bon-Aufteilung: Buchung 1 von 2 prüfen'. Hier können Sie noch Komplementärbuchung, Sichtbarkeit, Betrag oder Notiz feinjustieren – oder eine Buchung mit 'Diese Buchung überspringen' auslassen.",
+                "Sobald Sie auf 'Speichern & weiter' tippen, wird Buchung 1 gespeichert und das Formular lädt sofort Buchung 2 von 2 nach. Über das Zahnrad-Symbol (oder Optionen → 'Gelernte Kassenzettel-Regeln verwalten') legen Sie Regeln auch manuell neu an, bearbeiten Stichwort & Zweck oder löschen sie wieder."
             ),
-            gestureTip = "Tipp zur Bedienung: Tippen Sie auf einen Artikelnamen im Split-Bon-Fenster, um Menge oder Preis kurz nachzubessern. Über das Zahnrad-Symbol oben rechts im Fenster (oder unter Optionen → 'Gelernte Kassenzettel-Regeln verwalten') können Sie gemerkte Zuordnungen jederzeit ansehen oder löschen.",
-            example = "Auf Ihrem REWE-Bon stehen 2x Vollmilch (2,98 €), 1x Brot (2,49 €) und 1x Katzenstreu (6,99 €): Sie stellen bei Katzenstreu den Zweck auf 'Tiere' und haken 'Für zukünftige Bons merken' an. EasyLife speichert sofort zwei Buchungen: 'Einkauf' (5,47 €, Notiz: 'REWE: 2x Vollmilch, 1x Brot') und 'Tiere' (6,99 €, Notiz: 'REWE: 1x Katzenstreu') – und ordnet Katzenstreu beim nächsten Bon automatisch 'Tiere' zu.",
+            gestureTip = "Tipp zur Bedienung: Wenn Sie alle Artikel aus der Notiz abwählen, trägt EasyLife als Notiz sauber nur noch den Händlernamen (z. B. 'REWE') ein. Auf Artikelnamen können Sie tippen, um Menge oder Preis kurz nachzubessern.",
+            example = "Auf Ihrem REWE-Bon stehen 2x Vollmilch (2,98 €), 1x Brot (2,49 €) und 1x Katzenstreu (6,99 €): Sie schalten bei Brot 'In Notiz' aus, stellen Katzenstreu auf 'Tiere' (gemerkt!) und tippen auf '2 Buchungen prüfen'. Zuerst prüfen & speichern Sie Buchung 1 von 2 (Einkauf, 5,47 €, Notiz: 'REWE: 2x Vollmilch'), danach lädt sofort Buchung 2 von 2 (Tiere, 6,99 €, Notiz: 'REWE: 1x Katzenstreu').",
             navigationPath = "Startseite → '+' → 'Kassenzettel scannen' ODER aus anderer App → 'Teilen' → 'EasyLife'",
             targetRoute = "home",
             targetButtonLabel = "Zur Startseite",
             keywords = listOf(
                 "kassenzettel", "split-bon", "bon aufteilen", "artikel", "katzenstreu", "merken",
-                "lernregel", "zuordnung merken", "bon", "kassenbon", "digitaler kassenbon", "quittung",
-                "scannen", "scanner", "kamera", "foto", "abfotografieren", "galerie", "pdf", "datei",
-                "teilen", "andere app", "kaufland", "lidl plus", "beleg", "ocr", "texterkennung",
+                "lernregel", "regel bearbeiten", "neue regel", "in notiz", "notiz auswählen",
+                "warteschlange", "schrittweise prüfen", "überspringen", "zuordnung merken",
+                "bon", "kassenbon", "digitaler kassenbon", "quittung", "scannen", "scanner",
+                "kamera", "foto", "abfotografieren", "galerie", "pdf", "datei", "teilen",
+                "andere app", "kaufland", "lidl plus", "beleg", "ocr", "texterkennung",
                 "automatisch ausfüllen", "offline", "supermarkt", "rewe", "lidl", "edeka", "aldi"
             ),
             demoType = HelpDemoType.BOOKING_RECEIPT_SCANNER

@@ -30,6 +30,17 @@ interface ReceiptItemRuleDao {
     @Query("DELETE FROM receipt_item_rules")
     suspend fun deleteAll()
 
+    /**
+     * Bearbeitet eine bestehende Regel atomar – unterstützt auch das Ändern des Stichworts (Primärschlüssel).
+     */
+    @Transaction
+    suspend fun replaceRule(oldKeyword: String, newRule: ReceiptItemRuleEntity) {
+        if (!oldKeyword.equals(newRule.keyword, ignoreCase = true)) {
+            deleteByKeyword(oldKeyword)
+        }
+        upsertRule(newRule)
+    }
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSplitTransaction(transaktion: TransaktionEntity): Long
 

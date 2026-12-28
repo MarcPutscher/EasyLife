@@ -133,10 +133,17 @@ fun TransaktionenScreen(
     val isBottomSheetOpen by viewModel.isBottomSheetOpen.collectAsState()
     val editingTransaction by viewModel.editingTransaction.collectAsState()
     val pendingReceiptDraft by SharedReceiptBridge.pendingDraft.collectAsState()
+    val reviewQueue by SharedReceiptBridge.reviewQueue.collectAsState()
     val splitSavedMessage by SharedReceiptBridge.splitSavedMessage.collectAsState()
 
     LaunchedEffect(pendingReceiptDraft) {
         if (pendingReceiptDraft != null) {
+            viewModel.openCreateBottomSheet()
+        }
+    }
+
+    LaunchedEffect(reviewQueue.hasActiveEntry) {
+        if (reviewQueue.hasActiveEntry) {
             viewModel.openCreateBottomSheet()
         }
     }
@@ -959,7 +966,27 @@ fun TransaktionenScreen(
                 editMode = editMode,
                 initialReceiptDraft = pendingReceiptDraft,
                 onReceiptDraftConsumed = { SharedReceiptBridge.consumePrefilledDraft() },
+                reviewQueue = reviewQueue,
+                onStartReviewQueue = { queue ->
+                    SharedReceiptBridge.startReviewQueue(queue)
+                },
+                onSkipQueueEntry = {
+                    val skippedNum = reviewQueue.currentNumber
+                    val totalNum = reviewQueue.totalCount
+                    val next = SharedReceiptBridge.advanceReviewQueue()
+                    if (!next.hasActiveEntry) {
+                        viewModel.closeBottomSheet()
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("Buchung $skippedNum von $totalNum übersprungen – Prüfung abgeschlossen.")
+                        }
+                    } else {
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("Buchung $skippedNum übersprungen – weiter mit Buchung ${next.currentNumber} von $totalNum.")
+                        }
+                    }
+                },
                 onDismiss = {
+                    SharedReceiptBridge.clearReviewQueue()
                     SharedReceiptBridge.consumePrefilledDraft()
                     viewModel.closeBottomSheet()
                 },
@@ -1001,6 +1028,11 @@ fun TransaktionenScreen(
                     viewModel.softDeleteBothTransactions(primaryId, complementaryTxId)
                 },
                 onSave = { id, zweck, amount, date, notiz, isRecurring, intervalType, speziell, recurringCount, isBriefumschlag, secondZweck, zweckChanged, amountChanged, notizChanged, briefumschlagChanged, dateChanged, scheduleChanged, endDate, reviveSwitch, balanceVisibility, balanceVisibilityChanged ->
+                    val queueActive = reviewQueue.hasActiveEntry && id == 0
+                    val hasMoreInQueue = queueActive && reviewQueue.hasNextEntry
+                    val savedNumber = reviewQueue.currentNumber
+                    val totalInQueue = reviewQueue.totalCount
+
                     viewModel.saveTransaction(
                         id = id,
                         zweck = zweck,
@@ -1022,7 +1054,26 @@ fun TransaktionenScreen(
                         endDate = endDate,
                         reviveSwitch = reviveSwitch,
                         balanceVisibility = balanceVisibility,
-                        balanceVisibilityChanged = balanceVisibilityChanged
+                        balanceVisibilityChanged = balanceVisibilityChanged,
+                        keepBottomSheetOpen = hasMoreInQueue,
+                        onSaved = {
+                            if (queueActive) {
+                                val nextQueue = SharedReceiptBridge.advanceReviewQueue()
+                                if (nextQueue.hasActiveEntry) {
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            "Buchung $savedNumber von $totalInQueue gespeichert – weiter mit Buchung ${nextQueue.currentNumber}."
+                                        )
+                                    }
+                                } else if (totalInQueue > 1) {
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            "Alle $totalInQueue Bon-Buchungen geprüft und gespeichert!"
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     )
                 },
                 onDelete = { id, orderId, deleteEntireSeries ->

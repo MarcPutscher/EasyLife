@@ -3,6 +3,7 @@ package com.example.easylife.data.util
 import com.example.easylife.data.entity.ReceiptItemRuleEntity
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
@@ -15,6 +16,7 @@ data class SplitReceiptItemSelection(
     val quantity: Int,
     val totalPrice: Double,
     val isSelected: Boolean = true,
+    val includeInNote: Boolean = true,
     val assignedZweck: String,
     val isCustomZweck: Boolean = false,
     val rememberRule: Boolean = false,
@@ -34,11 +36,47 @@ data class SplitReceiptGroup(
 )
 
 /**
+ * Einzelner Eintrag in der schrittweisen Prüf-Warteschlange (Queue) für das reguläre
+ * Transaktion-hinzufügen-Formular.
+ */
+data class ReceiptQueueEntry(
+    val zweckName: String?,
+    val amountText: String?,
+    val detectedDate: Date?,
+    val noteText: String?
+)
+
+/**
+ * Zustand der Prüf-Warteschlange bei aufgeteilten Kassenzetteln (z. B. Buchung 1 von 2 -> 2 von 2).
+ */
+data class ReceiptReviewQueueState(
+    val entries: List<ReceiptQueueEntry> = emptyList(),
+    val currentIndex: Int = 0
+) {
+    val totalCount: Int get() = entries.size
+    val currentNumber: Int get() = currentIndex + 1
+    val currentEntry: ReceiptQueueEntry? get() = entries.getOrNull(currentIndex)
+    val hasActiveEntry: Boolean get() = currentEntry != null
+    val isMultiStep: Boolean get() = entries.size > 1
+    val hasNextEntry: Boolean get() = currentIndex + 1 < entries.size
+
+    fun advance(): ReceiptReviewQueueState {
+        val nextIndex = currentIndex + 1
+        return if (nextIndex < entries.size) {
+            copy(currentIndex = nextIndex)
+        } else {
+            ReceiptReviewQueueState()
+        }
+    }
+}
+
+/**
  * Reine, isoliert testbare Geschäftslogik für den Split-Kassenzettel-Scanner:
- * - Normalisierung von Artikel-Schlüsselwörtern für Lern-Regeln
+ * - Normalisierung & Validierung von Artikel-Schlüsselwörtern für Lern-Regeln
  * - Automatisches Matchen gespeicherter Regeln (`ReceiptItemRuleEntity`, z. B. "katzenstreu" -> "Tiere")
+ * - Globale & individuelle "In Notiz"-Steuerung pro Artikel
  * - Gruppierung ausgewählter Artikel nach Zweck inkl. exakter BigDecimal-Summenbildung
- * - Generierung sauberer Notizen inkl. Händler & Mengen (z. B. "REWE: 2x Vollmilch, 1x Brot")
+ * - Aufbau der Prüf-Warteschlange (Queue) für das reguläre Hinzufügen-Formular
  */
 object SplitReceiptCalculator {
 
@@ -63,6 +101,37 @@ object SplitReceiptCalculator {
     }
 
     /**
+     * Erstellt eine bereinigte Regel aus Nutzereingabe (Stichwort lowercase getrimmt + gewählter Zweck).
+     * Gibt null zurück, falls Stichwort (< 2 Zeichen) oder Zweck leer ist.
+     */
+    fun buildNormalizedRule(rawKeyword: String, zweckName: String): ReceiptItemRuleEntity? {
+        val normalizedKeyword = rawKeyword
+            .trim()
+            .lowercase(Locale.GERMAN)
+            .replace(Regex("\\s+"), " ")
+        val cleanZweck = zweckName.substringBefore(':').trim()
+        if (normalizedKeyword.length < 2 || cleanZweck.isBlank()) return null
+        return ReceiptItemRuleEntity(keyword = normalizedKeyword, zweckName = cleanZweck)
+    }
+
+    /**
+     * Aktualisiert eine In-Memory-Regelliste (inkl. Umbenennung des Stichworts) deterministisch.
+     */
+    fun applyRuleEdit(
+        existingRules: List<ReceiptItemRuleEntity>,
+        oldKeyword: String?,
+        rawNewKeyword: String,
+        newZweckName: String
+    ): List<ReceiptItemRuleEntity> {
+        val normalized = buildNormalizedRule(rawNewKeyword, newZweckName) ?: return existingRules
+        val filtered = existingRules.filterNot { rule ->
+            (oldKeyword != null && rule.keyword.equals(oldKeyword, ignoreCase = true)) ||
+                rule.keyword.equals(normalized.keyword, ignoreCase = true)
+        }
+        return (filtered + normalized).sortedBy { it.keyword }
+    }
+
+    /**
      * Sucht die beste gespeicherte Lern-Regel für einen Artikelnamen:
      * 1. Exakter Treffer auf normalisiertem Namen
      * 2. Längstes enthaltenes Regel-Schlüsselwort (z. B. Regel "katzenstreu" matcht "Bio Katzenstreu 10L")
@@ -75,14 +144,12 @@ object SplitReceiptCalculator {
         val fullLower = itemName.trim().lowercase(Locale.GERMAN).replace(Regex("\\s+"), " ")
         val coreLower = extractRuleKeyword(itemName)
 
-        // 1. Exakter Treffer
         val exact = rules.firstOrNull { rule ->
             val kw = rule.keyword.trim().lowercase(Locale.GERMAN)
             kw.isNotEmpty() && (kw == fullLower || kw == coreLower)
         }
         if (exact != null) return exact
 
-        // 2. Teilstring-Treffer (längstes Schlüsselwort gewinnt)
         return rules
             .filter { rule ->
                 val kw = rule.keyword.trim().lowercase(Locale.GERMAN)
@@ -99,7 +166,8 @@ object SplitReceiptCalculator {
         lineItems: List<ReceiptLineItem>,
         defaultZweck: String,
         rules: List<ReceiptItemRuleEntity>,
-        availableZweckNames: List<String> = emptyList()
+        availableZweckNames: List<String> = emptyList(),
+        includeAllInNote: Boolean = true
     ): List<SplitReceiptItemSelection> {
         val availableMap = availableZweckNames.associateBy { it.lowercase(Locale.GERMAN) }
 
@@ -122,9 +190,10 @@ object SplitReceiptCalculator {
                 quantity = item.quantity.coerceAtLeast(1),
                 totalPrice = item.totalPrice,
                 isSelected = true,
+                includeInNote = includeAllInNote,
                 assignedZweck = assignedZweck,
                 isCustomZweck = differsFromDefault,
-                rememberRule = false, // Bereits gemerkt bzw. noch nicht manuell geändert
+                rememberRule = false,
                 matchedRuleKeyword = if (resolvedRuleZweck != null) matchedRule?.keyword else null,
                 isDiscountOrDeposit = item.isDiscountOrDeposit
             )
@@ -149,6 +218,29 @@ object SplitReceiptCalculator {
     }
 
     /**
+     * Schaltet den Hauptschalter "Alle Artikel in Notizen übernehmen" auf alle Positionen um.
+     */
+    fun applyGlobalIncludeInNote(
+        items: List<SplitReceiptItemSelection>,
+        includeAll: Boolean
+    ): List<SplitReceiptItemSelection> {
+        return items.map { it.copy(includeInNote = includeAll) }
+    }
+
+    /**
+     * Schaltet "In Notiz" individuell für einen einzelnen Artikel um.
+     */
+    fun toggleItemIncludeInNote(
+        items: List<SplitReceiptItemSelection>,
+        itemId: Int,
+        include: Boolean
+    ): List<SplitReceiptItemSelection> {
+        return items.map { item ->
+            if (item.id == itemId) item.copy(includeInNote = include) else item
+        }
+    }
+
+    /**
      * Weist einem einzelnen Artikel manuell einen neuen Zweck zu.
      * Weicht dieser vom Haupt-Zweck ab, wird `rememberRule = true` standardmäßig aktiviert.
      */
@@ -167,6 +259,46 @@ object SplitReceiptCalculator {
     }
 
     /**
+     * Wendet geänderte/neue Lern-Regeln auf bestehende Auswahlzeilen an, sofern der Nutzer
+     * sie noch nicht manuell überschrieben hat (`!item.rememberRule`).
+     */
+    fun reapplyRulesToUneditedItems(
+        items: List<SplitReceiptItemSelection>,
+        defaultZweck: String,
+        rules: List<ReceiptItemRuleEntity>,
+        availableZweckNames: List<String>
+    ): List<SplitReceiptItemSelection> {
+        val availableMap = availableZweckNames.associateBy { it.lowercase(Locale.GERMAN) }
+        return items.map { item ->
+            if (item.rememberRule) {
+                item
+            } else {
+                val matchedRule = findMatchingRule(item.name, rules)
+                val resolvedRuleZweck = matchedRule?.zweckName?.let { ruleZweck ->
+                    if (availableMap.isEmpty()) ruleZweck else availableMap[ruleZweck.lowercase(Locale.GERMAN)]
+                }
+                if (resolvedRuleZweck != null) {
+                    val differs = !resolvedRuleZweck.equals(defaultZweck, ignoreCase = true)
+                    item.copy(
+                        assignedZweck = resolvedRuleZweck,
+                        isCustomZweck = differs,
+                        matchedRuleKeyword = matchedRule.keyword
+                    )
+                } else if (item.matchedRuleKeyword != null) {
+                    // Regel wurde gelöscht -> zurück auf Haupt-Zweck
+                    item.copy(
+                        assignedZweck = defaultZweck,
+                        isCustomZweck = false,
+                        matchedRuleKeyword = null
+                    )
+                } else {
+                    item
+                }
+            }
+        }
+    }
+
+    /**
      * Berechnet die Gesamtsumme aller aktuell angehakten Artikel (exakt gerundet auf 2 Nachkommastellen).
      */
     fun calculateSelectedTotal(items: List<SplitReceiptItemSelection>): Double {
@@ -180,7 +312,8 @@ object SplitReceiptCalculator {
 
     /**
      * Gruppiert alle angehakten Artikel nach ihrem Zweck und erzeugt pro Gruppe
-     * die exakte Summe sowie eine sauber formatierte Notiz (z. B. "REWE: 2x Vollmilch, 1x Brot").
+     * die exakte Summe sowie die selektive Notiz (nur Artikel mit `includeInNote == true`;
+     * falls kein Artikel der Gruppe für die Notiz aktiv ist, bleibt nur der Händlername oder "").
      */
     fun groupSelectedItemsByZweck(
         items: List<SplitReceiptItemSelection>,
@@ -200,13 +333,15 @@ object SplitReceiptCalculator {
 
                 if (abs(sum) < 0.005) return@mapNotNull null
 
-                val formattedItems = groupItems.joinToString(", ") { item ->
-                    "${item.quantity}x ${item.name}"
-                }
-                val note = if (cleanMerchant != null) {
-                    "$cleanMerchant: $formattedItems"
-                } else {
-                    formattedItems
+                val noteItems = groupItems.filter { it.includeInNote }
+                val note = when {
+                    noteItems.isNotEmpty() && cleanMerchant != null ->
+                        "$cleanMerchant: ${noteItems.joinToString(", ") { "${it.quantity}x ${it.name}" }}"
+                    noteItems.isNotEmpty() ->
+                        noteItems.joinToString(", ") { "${it.quantity}x ${it.name}" }
+                    cleanMerchant != null ->
+                        cleanMerchant
+                    else -> ""
                 }
 
                 SplitReceiptGroup(
@@ -217,6 +352,26 @@ object SplitReceiptCalculator {
                     generatedNote = note
                 )
             }
+    }
+
+    /**
+     * Erzeugt die schrittweise Prüf-Warteschlange (Queue) für das reguläre
+     * Transaktion-hinzufügen-Formular aus allen aufgeteilten Zweck-Gruppen.
+     */
+    fun buildReviewQueue(
+        groups: List<SplitReceiptGroup>,
+        detectedDate: Date?
+    ): ReceiptReviewQueueState {
+        if (groups.isEmpty()) return ReceiptReviewQueueState()
+        val entries = groups.map { group ->
+            ReceiptQueueEntry(
+                zweckName = group.zweckName,
+                amountText = group.formattedAmount,
+                detectedDate = detectedDate,
+                noteText = group.generatedNote
+            )
+        }
+        return ReceiptReviewQueueState(entries = entries, currentIndex = 0)
     }
 
     /**

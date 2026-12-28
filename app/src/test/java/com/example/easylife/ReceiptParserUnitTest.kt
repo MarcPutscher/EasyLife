@@ -369,4 +369,147 @@ class ReceiptParserUnitTest {
         assertEquals("katzenstreu", rulesToSave.first().keyword)
         assertEquals("Tiere", rulesToSave.first().zweckName)
     }
+
+    @Test
+    fun ruleEditor_createRenameAndReapplyRules_updatesKeywordsAndSelectionsCleanly() {
+        // 1. Neue Regel manuell anlegen (Trimmen + Lowercase)
+        val created = SplitReceiptCalculator.buildNormalizedRule("  Katzenfutter  ", "Tiere:Ausgaben")
+        assertNotNull(created)
+        assertEquals("katzenfutter", created!!.keyword)
+        assertEquals("Tiere", created.zweckName)
+        assertNull(SplitReceiptCalculator.buildNormalizedRule("a", "Tiere"))
+
+        // 2. Bestehende Regel bearbeiten (Stichwort umbenennen & Zweck ändern)
+        val initialList = listOf(
+            ReceiptItemRuleEntity("katzenstreu", "Sonstiges"),
+            ReceiptItemRuleEntity("benzin", "Auto")
+        )
+        val editedList = SplitReceiptCalculator.applyRuleEdit(
+            existingRules = initialList,
+            oldKeyword = "katzenstreu",
+            rawNewKeyword = "  Streu  ",
+            newZweckName = "Tiere"
+        )
+        assertEquals(2, editedList.size)
+        assertTrue(editedList.none { it.keyword == "katzenstreu" })
+        assertTrue(editedList.any { it.keyword == "streu" && it.zweckName == "Tiere" })
+        assertTrue(editedList.any { it.keyword == "benzin" && it.zweckName == "Auto" })
+
+        // 3. Neue/geänderte Regeln auf offene Artikelzeilen erneut anwenden
+        val bon = """
+            REWE
+            Klump Streu 10L              6,99 B
+            Vollmilch                    1,19 A
+            SUMME                        8,18
+        """.trimIndent()
+        val parsed = ReceiptParser.parse(bon)
+        val before = SplitReceiptCalculator.buildInitialSelections(
+            lineItems = parsed.lineItems,
+            defaultZweck = "Einkauf",
+            rules = emptyList(),
+            availableZweckNames = listOf("Einkauf", "Tiere")
+        )
+        val after = SplitReceiptCalculator.reapplyRulesToUneditedItems(
+            items = before,
+            defaultZweck = "Einkauf",
+            rules = editedList,
+            availableZweckNames = listOf("Einkauf", "Tiere")
+        )
+        assertEquals("Tiere", after.first { it.name.contains("Streu") }.assignedZweck)
+        assertEquals("Einkauf", after.first { it.name.contains("Vollmilch") }.assignedZweck)
+    }
+
+    @Test
+    fun selectiveNoteInclusion_globalAndPerItemToggles_onlyIncludeCheckedItemsInGroupNote() {
+        val bon = """
+            REWE Markt GmbH
+            Vollmilch
+            2 x 1,49                     2,98 A
+            Brot                         2,49 A
+            Katzenstreu                  6,99 B
+            SUMME EUR                   12,46
+        """.trimIndent()
+
+        val parsed = ReceiptParser.parse(bon)
+        val rules = listOf(ReceiptItemRuleEntity("katzenstreu", "Tiere"))
+        var selections = SplitReceiptCalculator.buildInitialSelections(
+            lineItems = parsed.lineItems,
+            defaultZweck = "Einkauf",
+            rules = rules,
+            availableZweckNames = listOf("Einkauf", "Tiere")
+        )
+
+        // Individuell "Brot" aus Notiz ausschließen -> Summe bleibt 5,47 €, Notiz enthält nur Vollmilch!
+        val brotId = selections.first { it.name == "Brot" }.id
+        selections = SplitReceiptCalculator.toggleItemIncludeInNote(selections, brotId, include = false)
+
+        val partialGroups = SplitReceiptCalculator.groupSelectedItemsByZweck(selections, parsed.merchantName)
+        val einkaufPartial = partialGroups.first { it.zweckName == "Einkauf" }
+        assertEquals(5.47, einkaufPartial.totalAmount, 0.001)
+        assertEquals("REWE: 2x Vollmilch", einkaufPartial.generatedNote)
+
+        val tierePartial = partialGroups.first { it.zweckName == "Tiere" }
+        assertEquals("REWE: 1x Katzenstreu", tierePartial.generatedNote)
+
+        // Globaler Hauptschalter AUS -> Notiz enthält nur noch den Händlernamen ("REWE") bzw. leer ohne Händler
+        val noneInNote = SplitReceiptCalculator.applyGlobalIncludeInNote(selections, includeAll = false)
+        val merchantOnlyGroups = SplitReceiptCalculator.groupSelectedItemsByZweck(noneInNote, parsed.merchantName)
+        assertEquals("REWE", merchantOnlyGroups.first { it.zweckName == "Einkauf" }.generatedNote)
+        assertEquals("REWE", merchantOnlyGroups.first { it.zweckName == "Tiere" }.generatedNote)
+
+        val emptyNoteGroups = SplitReceiptCalculator.groupSelectedItemsByZweck(noneInNote, merchantName = null)
+        assertEquals("", emptyNoteGroups.first { it.zweckName == "Einkauf" }.generatedNote)
+    }
+
+    @Test
+    fun reviewQueue_multiGroupSplit_advancesStepByStepFrom1Of2To2Of2ToComplete() {
+        val bon = """
+            REWE Markt GmbH
+            Vollmilch
+            2 x 1,49                     2,98 A
+            Brot                         2,49 A
+            Katzenstreu                  6,99 B
+            SUMME EUR                   12,46
+            Datum: 28.12.2026
+        """.trimIndent()
+
+        val parsed = ReceiptParser.parse(bon)
+        val rules = listOf(ReceiptItemRuleEntity("katzenstreu", "Tiere"))
+        val selections = SplitReceiptCalculator.buildInitialSelections(
+            lineItems = parsed.lineItems,
+            defaultZweck = "Einkauf",
+            rules = rules,
+            availableZweckNames = listOf("Einkauf", "Tiere")
+        )
+        val groups = SplitReceiptCalculator.groupSelectedItemsByZweck(selections, parsed.merchantName)
+
+        // Schritt 1: Buchung 1 von 2 (Einkauf)
+        val queueStep1 = SplitReceiptCalculator.buildReviewQueue(groups, parsed.detectedDate)
+        assertTrue(queueStep1.hasActiveEntry)
+        assertTrue(queueStep1.isMultiStep)
+        assertTrue(queueStep1.hasNextEntry)
+        assertEquals(2, queueStep1.totalCount)
+        assertEquals(1, queueStep1.currentNumber)
+        assertEquals("Einkauf", queueStep1.currentEntry?.zweckName)
+        assertEquals("5,47", queueStep1.currentEntry?.amountText)
+        assertEquals("REWE: 2x Vollmilch, 1x Brot", queueStep1.currentEntry?.noteText)
+        assertEquals(parsed.detectedDate, queueStep1.currentEntry?.detectedDate)
+
+        // Schritt 2: Nach Speichern / Überspringen -> Buchung 2 von 2 (Tiere)
+        val queueStep2 = queueStep1.advance()
+        assertTrue(queueStep2.hasActiveEntry)
+        assertTrue(queueStep2.isMultiStep)
+        assertFalse(queueStep2.hasNextEntry)
+        assertEquals(2, queueStep2.totalCount)
+        assertEquals(2, queueStep2.currentNumber)
+        assertEquals("Tiere", queueStep2.currentEntry?.zweckName)
+        assertEquals("6,99", queueStep2.currentEntry?.amountText)
+        assertEquals("REWE: 1x Katzenstreu", queueStep2.currentEntry?.noteText)
+
+        // Schritt 3: Nach letzter Buchung -> Queue leer / abgeschlossen
+        val queueDone = queueStep2.advance()
+        assertFalse(queueDone.hasActiveEntry)
+        assertEquals(0, queueDone.totalCount)
+        assertNull(queueDone.currentEntry)
+    }
 }

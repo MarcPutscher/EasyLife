@@ -57,6 +57,9 @@ object SharedReceiptBridge {
     private val _pendingDraft = MutableStateFlow<PrefilledReceiptDraft?>(null)
     val pendingDraft: StateFlow<PrefilledReceiptDraft?> = _pendingDraft.asStateFlow()
 
+    private val _reviewQueue = MutableStateFlow(ReceiptReviewQueueState())
+    val reviewQueue: StateFlow<ReceiptReviewQueueState> = _reviewQueue.asStateFlow()
+
     private val _splitSavedMessage = MutableStateFlow<String?>(null)
     val splitSavedMessage: StateFlow<String?> = _splitSavedMessage.asStateFlow()
 
@@ -74,6 +77,20 @@ object SharedReceiptBridge {
 
     fun consumePrefilledDraft() {
         _pendingDraft.value = null
+    }
+
+    fun startReviewQueue(queue: ReceiptReviewQueueState) {
+        _reviewQueue.value = queue
+    }
+
+    fun advanceReviewQueue(): ReceiptReviewQueueState {
+        val next = _reviewQueue.value.advance()
+        _reviewQueue.value = next
+        return next
+    }
+
+    fun clearReviewQueue() {
+        _reviewQueue.value = ReceiptReviewQueueState()
     }
 
     fun notifySplitReceiptSaved(message: String) {

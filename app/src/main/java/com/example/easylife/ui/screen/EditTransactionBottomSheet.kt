@@ -1,8 +1,10 @@
 package com.example.easylife.ui.screen
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,10 +16,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,6 +68,7 @@ import com.example.easylife.data.entity.TransaktionWithZweck
 import com.example.easylife.data.entity.ZweckEntity
 import com.example.easylife.data.util.DateTimeUtils
 import com.example.easylife.data.util.PrefilledReceiptDraft
+import com.example.easylife.data.util.ReceiptReviewQueueState
 import com.example.easylife.data.util.SeriesDirtyFieldUpdater
 import com.example.easylife.ui.components.ReceiptScannerButton
 import kotlinx.coroutines.launch
@@ -142,6 +147,9 @@ fun EditTransactionBottomSheet(
     editMode: Int = 1, // 1 = Single, 2 = Entire Series, 3 = From Here Onwards
     initialReceiptDraft: PrefilledReceiptDraft? = null,
     onReceiptDraftConsumed: () -> Unit = {},
+    reviewQueue: ReceiptReviewQueueState = ReceiptReviewQueueState(),
+    onStartReviewQueue: (ReceiptReviewQueueState) -> Unit = {},
+    onSkipQueueEntry: () -> Unit = {},
     onDismiss: () -> Unit,
     onAddNewZweck: (name: String, isIncome: Boolean) -> Unit,
     onUpdateZweckCascading: (zweckEntity: ZweckEntity, newName: String, isIncome: Boolean) -> Unit,
@@ -296,6 +304,24 @@ fun EditTransactionBottomSheet(
     var showSeriesDeletePrompt by remember { mutableStateOf(false) }
 
     var isRecurring by remember { mutableStateOf(!transaktion?.auftragsId.isNullOrEmpty() || editMode > 1) }
+
+    LaunchedEffect(reviewQueue.currentIndex, reviewQueue.entries) {
+        val entry = reviewQueue.currentEntry
+        if (entry != null && !isEditing) {
+            amountText = entry.amountText ?: ""
+            amountError = null
+            if (!entry.zweckName.isNullOrBlank()) {
+                selectedZweck = entry.zweckName
+                zweckError = null
+            }
+            selectedDate = entry.detectedDate ?: Date()
+            notizText = entry.noteText ?: ""
+            createSecondItem = false
+            isRecurring = false
+            isBriefumschlag = false
+            isBalanceVisible = true
+        }
+    }
     var intervalCategory by remember { mutableStateOf(transaktion?.artAnWiederholungen ?: "Jeden Monat") }
     var recurringCount by remember { mutableIntStateOf(transaktion?.anzahlAnWiederholungen?.toIntOrNull() ?: 12) }
     var reviveSwitch by remember { mutableStateOf(false) }
@@ -374,24 +400,75 @@ fun EditTransactionBottomSheet(
                 }
             }
 
+            // Banner für schrittweise Bon-Prüfung (Queue-Workflow)
+            if (reviewQueue.hasActiveEntry && !isEditing) {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (reviewQueue.isMultiStep) {
+                                    "Bon-Aufteilung: Buchung ${reviewQueue.currentNumber} von ${reviewQueue.totalCount} prüfen"
+                                } else {
+                                    "Kassenzettel übernommen – kurz prüfen & speichern"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        Text(
+                            text = if (reviewQueue.isMultiStep) {
+                                "Sie können hier alles anpassen (z. B. Komplementärbuchung, Sichtbarkeit, Betrag). Nach dem Speichern lädt automatisch die nächste Buchung."
+                            } else {
+                                "Alle Werte aus dem Bon sind vorausgefüllt und können vor dem Speichern beliebig angepasst werden."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        if (reviewQueue.isMultiStep) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                OutlinedButton(
+                                    onClick = onSkipQueueEntry,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.SkipNext,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Diese Buchung überspringen", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Kompakter Offline-Kassenzettel-Scanner direkt oben im Hinzufügen-Formular
             ReceiptScannerButton(
                 defaultZweckHint = selectedZweck,
-                onApplyScanResult = { scannedAmount, scannedDate, scannedNote ->
-                    if (!scannedAmount.isNullOrBlank()) {
-                        amountText = scannedAmount
-                        amountError = null
-                    }
-                    if (scannedDate != null) {
-                        selectedDate = scannedDate
-                    }
-                    if (!scannedNote.isNullOrBlank()) {
-                        notizText = scannedNote
-                    }
-                },
-                onSplitReceiptSaved = { _, _ ->
-                    onDismiss()
-                },
+                onStartReviewQueue = onStartReviewQueue,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -1026,6 +1103,7 @@ fun EditTransactionBottomSheet(
                 val submitButtonText = when {
                     isEditing && editMode == 2 -> "Auftrag bearbeiten"
                     isEditing && editMode == 3 -> "Speichern" // Klarer 'Speichern'-Button für EditID = 3
+                    !isEditing && reviewQueue.hasNextEntry -> "Speichern & weiter (${reviewQueue.currentNumber}/${reviewQueue.totalCount})"
                     else -> "Speichern"
                 }
 

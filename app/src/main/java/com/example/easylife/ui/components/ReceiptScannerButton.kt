@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -78,15 +79,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.easylife.data.dao.EasyLifeDatabase
 import com.example.easylife.data.entity.ReceiptItemRuleEntity
-import com.example.easylife.data.repository.TransaktionRepository
 import com.example.easylife.data.util.IncomingReceiptPayload
-import com.example.easylife.data.util.PrefilledReceiptDraft
 import com.example.easylife.data.util.ReceiptParseResult
 import com.example.easylife.data.util.ReceiptParser
+import com.example.easylife.data.util.ReceiptQueueEntry
+import com.example.easylife.data.util.ReceiptReviewQueueState
 import com.example.easylife.data.util.ReceiptScannerHelper
 import com.example.easylife.data.util.SharedReceiptBridge
 import com.example.easylife.data.util.SplitReceiptCalculator
-import com.example.easylife.data.util.SplitReceiptGroup
 import com.example.easylife.data.util.SplitReceiptItemSelection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -96,12 +96,11 @@ import java.util.Date
 /**
  * Kompakter Einstiegs-Button "Kassenzettel scannen" inkl. Quellenauswahl
  * (Kamera, Galerie oder PDF/Datei), Offline-OCR über Google ML Kit und
- * interaktivem Split-Bon- & Lern-Regel-Dialog.
+ * interaktivem Split-Bon-Dialog mit schrittweiser Formular-Prüfung (Queue-Workflow).
  */
 @Composable
 fun ReceiptScannerButton(
-    onApplyScanResult: (amountText: String?, detectedDate: Date?, noteText: String?) -> Unit,
-    onSplitReceiptSaved: ((savedCount: Int, summaryMessage: String) -> Unit)? = null,
+    onStartReviewQueue: (queue: ReceiptReviewQueueState) -> Unit,
     defaultZweckHint: String? = null,
     modifier: Modifier = Modifier
 ) {
@@ -332,42 +331,24 @@ fun ReceiptScannerButton(
         )
     }
 
-    // 3. Interaktiver Split-Bon- & Vorschau-Dialog
+    // 3. Interaktiver Split-Bon-Prüfdialog -> übergibt Prüf-Warteschlange ans reguläre Formular
     val currentResult = parsedResult
     if (currentResult != null) {
         ReceiptPreviewConfirmDialog(
             result = currentResult,
             defaultZweckHint = defaultZweckHint,
-            allowApplyToSingleForm = true,
             onDismiss = { parsedResult = null },
-            onConfirmSimple = { editedAmount, dateToApply, editedNote ->
-                parsedResult = null
-                onApplyScanResult(
-                    editedAmount.takeIf { it.isNotBlank() },
-                    dateToApply,
-                    editedNote.takeIf { it.isNotBlank() }
-                )
-            },
-            onConfirmSplitSave = { groups, rulesToSave, dateToSave ->
+            onConfirmQueue = { queue, rulesToSave ->
                 parsedResult = null
                 coroutineScope.launch {
-                    val repo = TransaktionRepository(EasyLifeDatabase.getDatabase(context))
-                    val savedCount = repo.saveSplitReceipt(
-                        groups = groups,
-                        rulesToSave = rulesToSave,
-                        date = dateToSave
-                    )
-                    val zweckSummary = groups.joinToString(", ") { it.zweckName }
-                    val ruleSuffix = if (rulesToSave.isNotEmpty()) {
-                        " · ${rulesToSave.size} Zuordnung(en) gemerkt"
-                    } else ""
-                    val msg = if (savedCount == 1) {
-                        "1 Buchung gespeichert ($zweckSummary)$ruleSuffix"
-                    } else {
-                        "$savedCount getrennte Buchungen gespeichert ($zweckSummary)$ruleSuffix"
+                    if (rulesToSave.isNotEmpty()) {
+                        withContext(Dispatchers.IO) {
+                            EasyLifeDatabase.getDatabase(context)
+                                .receiptItemRuleDao()
+                                .upsertRules(rulesToSave)
+                        }
                     }
-                    SharedReceiptBridge.notifySplitReceiptSaved(msg)
-                    onSplitReceiptSaved?.invoke(savedCount, msg)
+                    onStartReviewQueue(queue)
                 }
             }
         )
@@ -462,38 +443,18 @@ fun IncomingSharedReceiptOverlay(
         ReceiptPreviewConfirmDialog(
             result = currentResult,
             defaultZweckHint = null,
-            allowApplyToSingleForm = true,
             onDismiss = { parsedResult = null },
-            onConfirmSimple = { editedAmount, dateToApply, editedNote ->
-                parsedResult = null
-                SharedReceiptBridge.submitPrefilledDraft(
-                    PrefilledReceiptDraft(
-                        amountText = editedAmount.takeIf { it.isNotBlank() },
-                        detectedDate = dateToApply,
-                        noteText = editedNote.takeIf { it.isNotBlank() }
-                    )
-                )
-                onNavigateToHome()
-            },
-            onConfirmSplitSave = { groups, rulesToSave, dateToSave ->
+            onConfirmQueue = { queue, rulesToSave ->
                 parsedResult = null
                 coroutineScope.launch {
-                    val repo = TransaktionRepository(EasyLifeDatabase.getDatabase(context))
-                    val savedCount = repo.saveSplitReceipt(
-                        groups = groups,
-                        rulesToSave = rulesToSave,
-                        date = dateToSave
-                    )
-                    val zweckSummary = groups.joinToString(", ") { it.zweckName }
-                    val ruleSuffix = if (rulesToSave.isNotEmpty()) {
-                        " · ${rulesToSave.size} Zuordnung(en) gemerkt"
-                    } else ""
-                    val msg = if (savedCount == 1) {
-                        "1 Buchung gespeichert ($zweckSummary)$ruleSuffix"
-                    } else {
-                        "$savedCount getrennte Buchungen gespeichert ($zweckSummary)$ruleSuffix"
+                    if (rulesToSave.isNotEmpty()) {
+                        withContext(Dispatchers.IO) {
+                            EasyLifeDatabase.getDatabase(context)
+                                .receiptItemRuleDao()
+                                .upsertRules(rulesToSave)
+                        }
                     }
-                    SharedReceiptBridge.notifySplitReceiptSaved(msg)
+                    SharedReceiptBridge.startReviewQueue(queue)
                     onNavigateToHome()
                 }
             }
@@ -503,20 +464,18 @@ fun IncomingSharedReceiptOverlay(
 
 /**
  * Interaktiver Split-Bon-Dialog:
- * - Zeigt erkannte Artikel mit Checkbox, Menge, Preis, Zweck-Auswahl & "Für zukünftige Bons merken"
- * - Ordnet Artikel mit gespeicherten Lern-Regeln automatisch ihrem gelernten Zweck zu (z. B. Katzenstreu -> Tiere)
- * - Ermöglicht atomares Aufteilen & Speichern in separate Zweck-Buchungen
- * - Fällt bei Bons ohne Einzelpositionen sauber auf das kompakte Gesamtbetrag-Formular zurück
+ * - Hauptschalter "Alle Artikel in Notizen übernehmen" + individuelle "In Notiz"-Auswahl pro Artikel
+ * - Checkbox, Menge/Preis-Bearbeitung, Zweck-Auswahl & "Für zukünftige Bons merken" pro Artikel
+ * - Direkt-Button (Zahnrad) zum Ansehen, Bearbeiten, Neuanlegen und Löschen von Lern-Regeln
+ * - Übergibt alle resultierenden Buchungen als Prüf-Warteschlange (Queue) an das reguläre Formular
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReceiptPreviewConfirmDialog(
     result: ReceiptParseResult,
     defaultZweckHint: String? = null,
-    allowApplyToSingleForm: Boolean = true,
     onDismiss: () -> Unit,
-    onConfirmSimple: (editedAmount: String, dateToApply: Date?, editedNote: String) -> Unit,
-    onConfirmSplitSave: (groups: List<SplitReceiptGroup>, rulesToSave: List<ReceiptItemRuleEntity>, dateToSave: Date) -> Unit
+    onConfirmQueue: (queue: ReceiptReviewQueueState, rulesToSave: List<ReceiptItemRuleEntity>) -> Unit
 ) {
     val context = LocalContext.current
 
@@ -537,8 +496,9 @@ fun ReceiptPreviewConfirmDialog(
     var applyDetectedDate by remember(result) { mutableStateOf(result.detectedDate != null) }
     var showRawText by remember { mutableStateOf(false) }
 
-    // Zwecke & gespeicherte Lern-Regeln laden und Artikel-Auswahl initialisieren
+    // Zwecke & gespeicherte Lern-Regeln laden (auch nach Schließen des Regel-Editors aktualisieren)
     LaunchedEffect(result, showRulesManager) {
+        if (showRulesManager) return@LaunchedEffect
         val (loadedZwecke, loadedRules) = withContext(Dispatchers.IO) {
             val db = EasyLifeDatabase.getDatabase(context)
             val rawZwecke = db.zweckDao().getActiveZwecke()
@@ -552,7 +512,7 @@ fun ReceiptPreviewConfirmDialog(
         learnedRules = loadedRules
 
         val initialDefault = when {
-            !defaultZweck.isBlank() && loadedZwecke.any { it.equals(defaultZweck, ignoreCase = true) } ->
+            defaultZweck.isNotBlank() && loadedZwecke.any { it.equals(defaultZweck, ignoreCase = true) } ->
                 loadedZwecke.first { it.equals(defaultZweck, ignoreCase = true) }
             !defaultZweckHint.isNullOrBlank() && loadedZwecke.any { it.equals(defaultZweckHint, ignoreCase = true) } ->
                 loadedZwecke.first { it.equals(defaultZweckHint, ignoreCase = true) }
@@ -566,6 +526,15 @@ fun ReceiptPreviewConfirmDialog(
         if (!isLoaded && result.lineItems.isNotEmpty()) {
             itemSelections = SplitReceiptCalculator.buildInitialSelections(
                 lineItems = result.lineItems,
+                defaultZweck = initialDefault,
+                rules = loadedRules,
+                availableZweckNames = loadedZwecke,
+                includeAllInNote = true
+            )
+        } else if (isLoaded && itemSelections.isNotEmpty()) {
+            // Neue/geänderte Regeln aus dem Regel-Editor sofort auf noch nicht manuell überschriebene Zeilen anwenden
+            itemSelections = SplitReceiptCalculator.reapplyRulesToUneditedItems(
+                items = itemSelections,
                 defaultZweck = initialDefault,
                 rules = loadedRules,
                 availableZweckNames = loadedZwecke
@@ -582,6 +551,10 @@ fun ReceiptPreviewConfirmDialog(
         SplitReceiptCalculator.calculateSelectedTotal(itemSelections)
     }
     val selectedCount = remember(itemSelections) { itemSelections.count { it.isSelected } }
+    val allSelectedInNote = remember(itemSelections) {
+        val selected = itemSelections.filter { it.isSelected }
+        selected.isNotEmpty() && selected.all { it.includeInNote }
+    }
     val rulesToRemember = remember(itemSelections) {
         SplitReceiptCalculator.collectRulesToRemember(itemSelections)
     }
@@ -650,13 +623,13 @@ fun ReceiptPreviewConfirmDialog(
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
-                            if (learnedRules.isNotEmpty()) {
-                                Text(
-                                    text = "${learnedRules.size} Lern-Regel(n)",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
+                            Text(
+                                text = "${learnedRules.size} Regel(n)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clickable { showRulesManager = true }
+                            )
                         }
                     }
                 }
@@ -739,6 +712,54 @@ fun ReceiptPreviewConfirmDialog(
                         }
                     }
 
+                    // Globaler Hauptschalter: Alle Artikel in Notizen übernehmen
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                itemSelections = SplitReceiptCalculator.applyGlobalIncludeInNote(
+                                    items = itemSelections,
+                                    includeAll = !allSelectedInNote
+                                )
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = allSelectedInNote,
+                                onCheckedChange = { checked ->
+                                    itemSelections = SplitReceiptCalculator.applyGlobalIncludeInNote(
+                                        items = itemSelections,
+                                        includeAll = checked
+                                    )
+                                }
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Notes,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Column {
+                                Text(
+                                    text = "Alle Artikel in Notizen übernehmen",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Auch einzeln pro Artikel über 'In Notiz' steuerbar",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
                     // Live-Zusammenfassung & Zweck-Gruppen-Vorschau
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -783,13 +804,22 @@ fun ReceiptPreviewConfirmDialog(
                                         }
                                     }
                                 }
+                                Text(
+                                    text = if (groupedPreview.size > 1) {
+                                        "Sie prüfen anschließend alle ${groupedPreview.size} Buchungen nacheinander im normalen Formular."
+                                    } else {
+                                        "Die Daten werden zur finalen Prüfung ins normale Formular übernommen."
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
 
                     // Interaktive Artikel-Liste
                     Text(
-                        text = "Artikel auswählen & Zweck anpassen",
+                        text = "Artikel auswählen, Notiz & Zweck anpassen",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -804,6 +834,13 @@ fun ReceiptPreviewConfirmDialog(
                                     itemSelections = itemSelections.toMutableList().apply {
                                         this[idx] = item.copy(isSelected = checked)
                                     }
+                                },
+                                onToggleIncludeInNote = { include ->
+                                    itemSelections = SplitReceiptCalculator.toggleItemIncludeInNote(
+                                        items = itemSelections,
+                                        itemId = item.id,
+                                        include = include
+                                    )
                                 },
                                 onSelectZweck = { chosenZweck ->
                                     itemSelections = itemSelections.toMutableList().apply {
@@ -826,7 +863,7 @@ fun ReceiptPreviewConfirmDialog(
                 } else {
                     // Fallback-Modus für Bons ohne erkannte Einzelartikel
                     Text(
-                        text = "Sie können alle Felder vor der Übernahme noch anpassen. Danach wählen Sie im Formular nur noch den passenden Zweck aus.",
+                        text = "Sie können alle Felder vor der Übernahme noch anpassen. Danach prüfen und speichern Sie die Buchung wie gewohnt im Formular.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -898,50 +935,40 @@ fun ReceiptPreviewConfirmDialog(
         },
         confirmButton = {
             if (hasLineItems) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (allowApplyToSingleForm && groupedPreview.size == 1 && rulesToRemember.isEmpty()) {
-                        TextButton(
-                            onClick = {
-                                val single = groupedPreview.first()
-                                onConfirmSimple(
-                                    single.formattedAmount,
-                                    if (applyDetectedDate) result.detectedDate else null,
-                                    single.generatedNote
-                                )
-                            }
-                        ) {
-                            Text("Ins Formular")
-                        }
+                Button(
+                    enabled = groupedPreview.isNotEmpty(),
+                    onClick = {
+                        val dateToApply = if (applyDetectedDate) result.detectedDate else null
+                        val queue = SplitReceiptCalculator.buildReviewQueue(
+                            groups = groupedPreview,
+                            detectedDate = dateToApply
+                        )
+                        onConfirmQueue(queue, rulesToRemember)
                     }
-                    Button(
-                        enabled = groupedPreview.isNotEmpty(),
-                        onClick = {
-                            val finalDate = if (applyDetectedDate && result.detectedDate != null) {
-                                result.detectedDate
-                            } else {
-                                Date()
-                            }
-                            onConfirmSplitSave(groupedPreview, rulesToRemember, finalDate)
-                        }
-                    ) {
-                        val label = when {
-                            groupedPreview.size > 1 -> "${groupedPreview.size} Buchungen speichern"
-                            else -> "Speichern"
-                        }
-                        Text(label)
+                ) {
+                    val label = if (groupedPreview.size > 1) {
+                        "${groupedPreview.size} Buchungen prüfen"
+                    } else {
+                        "Im Formular prüfen"
                     }
+                    Text(label)
                 }
             } else {
                 Button(
                     onClick = {
-                        onConfirmSimple(
-                            editedAmount.trim(),
-                            if (applyDetectedDate) result.detectedDate else null,
-                            editedNote.trim()
+                        val entry = ReceiptQueueEntry(
+                            zweckName = defaultZweck.takeIf { it.isNotBlank() },
+                            amountText = editedAmount.trim().takeIf { it.isNotBlank() },
+                            detectedDate = if (applyDetectedDate) result.detectedDate else null,
+                            noteText = editedNote.trim()
+                        )
+                        onConfirmQueue(
+                            ReceiptReviewQueueState(entries = listOf(entry), currentIndex = 0),
+                            emptyList()
                         )
                     }
                 ) {
-                    Text("Übernehmen")
+                    Text("Im Formular prüfen")
                 }
             }
         },
@@ -974,7 +1001,7 @@ fun ReceiptPreviewConfirmDialog(
         )
     }
 
-    // Lern-Regel-Verwaltung direkt über das Zahnrad-Icon im Dialog
+    // Lern-Regel-Verwaltung (Ansehen, Bearbeiten, Neu anlegen, Löschen) direkt über das Zahnrad-Icon
     if (showRulesManager) {
         ReceiptRulesManagerDialog(
             onDismiss = { showRulesManager = false }
@@ -987,6 +1014,7 @@ private fun SplitReceiptItemRow(
     item: SplitReceiptItemSelection,
     availableZwecke: List<String>,
     onToggleSelected: (Boolean) -> Unit,
+    onToggleIncludeInNote: (Boolean) -> Unit,
     onSelectZweck: (String) -> Unit,
     onToggleRemember: (Boolean) -> Unit,
     onEditItem: () -> Unit
@@ -1148,6 +1176,61 @@ private fun SplitReceiptItemRow(
                 }
             }
 
+            // Individuelle "In Notiz"-Auswahl pro Artikel
+            AnimatedVisibility(visible = item.isSelected) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 32.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (item.includeInNote) {
+                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                        } else {
+                            Color.Transparent
+                        },
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (item.includeInNote) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            }
+                        ),
+                        modifier = Modifier.clickable { onToggleIncludeInNote(!item.includeInNote) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Notes,
+                                contentDescription = null,
+                                modifier = Modifier.size(13.dp),
+                                tint = if (item.includeInNote) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                            Text(
+                                text = if (item.includeInNote) "In Notiz ✓" else "Nicht in Notiz",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (item.includeInNote) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
             // "Für zukünftige Bons merken"-Option erscheint, sobald der Zweck manuell vom Hauptzweck abweicht
             AnimatedVisibility(visible = item.isSelected && item.isCustomZweck && item.matchedRuleKeyword == null) {
                 Row(
@@ -1245,8 +1328,9 @@ private fun EditReceiptItemDialog(
 }
 
 /**
- * Kompakte Übersicht aller gelernten Artikel-Zweck-Regeln (erreichbar über das Zahnrad-Icon
- * im Split-Bon-Dialog sowie in den Einstellungen unter "Verwaltung & Module").
+ * Vollständige Verwaltung aller gelernten Artikel-Zweck-Regeln:
+ * Ansehen, manuell neu anlegen, Stichwort & Zweck bearbeiten sowie einzeln/komplett löschen.
+ * Erreichbar über das Zahnrad-Icon im Split-Bon-Dialog sowie in den Einstellungen.
  */
 @Composable
 fun ReceiptRulesManagerDialog(
@@ -1258,6 +1342,18 @@ fun ReceiptRulesManagerDialog(
         EasyLifeDatabase.getDatabase(context).receiptItemRuleDao().getAllRulesFlow()
     }
     val rules by rulesFlow.collectAsState(initial = emptyList())
+
+    var availableZwecke by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showCreateRuleDialog by remember { mutableStateOf(false) }
+    var ruleToEdit by remember { mutableStateOf<ReceiptItemRuleEntity?>(null) }
+
+    LaunchedEffect(Unit) {
+        availableZwecke = withContext(Dispatchers.IO) {
+            EasyLifeDatabase.getDatabase(context).zweckDao().getActiveZwecke()
+                .mapNotNull { it.benutzerdefinierterZweck?.substringBefore(':')?.trim()?.takeIf { n -> n.isNotEmpty() } }
+                .distinct()
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1275,6 +1371,15 @@ fun ReceiptRulesManagerDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
+                OutlinedButton(
+                    onClick = { showCreateRuleDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Neue Regel anlegen")
+                }
+
                 if (rules.isEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -1282,7 +1387,7 @@ fun ReceiptRulesManagerDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Noch keine Regeln gespeichert. Wenn Sie beim Scannen eines Bons für einen Artikel einen eigenen Zweck wählen und 'Für zukünftige Bons merken' anhaken, erscheint die Regel hier.",
+                            text = "Noch keine Regeln gespeichert. Legen Sie oben manuell eine Regel an (z. B. 'katzenstreu → Tiere') oder haken Sie beim Scannen eines Bons 'Für zukünftige Bons merken' an.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(12.dp)
@@ -1292,7 +1397,7 @@ fun ReceiptRulesManagerDialog(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 280.dp),
+                            .heightIn(max = 260.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(rules, key = { it.keyword }) { rule ->
@@ -1321,20 +1426,35 @@ fun ReceiptRulesManagerDialog(
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
-                                    IconButton(
-                                        onClick = {
-                                            coroutineScope.launch(Dispatchers.IO) {
-                                                EasyLifeDatabase.getDatabase(context)
-                                                    .receiptItemRuleDao()
-                                                    .deleteByKeyword(rule.keyword)
-                                            }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(
+                                            onClick = { ruleToEdit = rule },
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Edit,
+                                                contentDescription = "Regel bearbeiten",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
                                         }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Delete,
-                                            contentDescription = "Regel löschen",
-                                            tint = MaterialTheme.colorScheme.error
-                                        )
+                                        IconButton(
+                                            onClick = {
+                                                coroutineScope.launch(Dispatchers.IO) {
+                                                    EasyLifeDatabase.getDatabase(context)
+                                                        .receiptItemRuleDao()
+                                                        .deleteByKeyword(rule.keyword)
+                                                }
+                                            },
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Regel löschen",
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1364,6 +1484,145 @@ fun ReceiptRulesManagerDialog(
         confirmButton = {
             Button(onClick = onDismiss) {
                 Text("Schließen")
+            }
+        }
+    )
+
+    if (showCreateRuleDialog) {
+        EditReceiptRuleDialog(
+            existingRule = null,
+            availableZwecke = availableZwecke,
+            onDismiss = { showCreateRuleDialog = false },
+            onSave = { _, newRule ->
+                showCreateRuleDialog = false
+                coroutineScope.launch(Dispatchers.IO) {
+                    EasyLifeDatabase.getDatabase(context)
+                        .receiptItemRuleDao()
+                        .upsertRule(newRule)
+                }
+            }
+        )
+    }
+
+    val editingRule = ruleToEdit
+    if (editingRule != null) {
+        EditReceiptRuleDialog(
+            existingRule = editingRule,
+            availableZwecke = availableZwecke,
+            onDismiss = { ruleToEdit = null },
+            onSave = { oldKeyword, newRule ->
+                ruleToEdit = null
+                coroutineScope.launch(Dispatchers.IO) {
+                    val dao = EasyLifeDatabase.getDatabase(context).receiptItemRuleDao()
+                    if (oldKeyword != null) {
+                        dao.replaceRule(oldKeyword, newRule)
+                    } else {
+                        dao.upsertRule(newRule)
+                    }
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditReceiptRuleDialog(
+    existingRule: ReceiptItemRuleEntity?,
+    availableZwecke: List<String>,
+    onDismiss: () -> Unit,
+    onSave: (oldKeyword: String?, newRule: ReceiptItemRuleEntity) -> Unit
+) {
+    var keywordText by remember(existingRule) { mutableStateOf(existingRule?.keyword ?: "") }
+    var selectedZweck by remember(existingRule, availableZwecke) {
+        mutableStateOf(
+            existingRule?.zweckName
+                ?: availableZwecke.firstOrNull()
+                ?: "Einkauf"
+        )
+    }
+    var zweckExpanded by remember { mutableStateOf(false) }
+    var keywordError by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = if (existingRule != null) "Regel bearbeiten" else "Neue Regel anlegen",
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Sobald ein Artikelname auf dem Kassenzettel dieses Stichwort enthält, wird automatisch der gewählte Zweck vorgeschlagen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                OutlinedTextField(
+                    value = keywordText,
+                    onValueChange = {
+                        keywordText = it
+                        keywordError = null
+                    },
+                    label = { Text("Artikel-Stichwort (z. B. katzenstreu)") },
+                    singleLine = true,
+                    isError = keywordError != null,
+                    supportingText = keywordError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                ExposedDropdownMenuBox(
+                    expanded = zweckExpanded,
+                    onExpandedChange = { zweckExpanded = !zweckExpanded },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = selectedZweck,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Zugeordneter Zweck") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = zweckExpanded) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = zweckExpanded,
+                        onDismissRequest = { zweckExpanded = false }
+                    ) {
+                        availableZwecke.forEach { zweck ->
+                            DropdownMenuItem(
+                                text = { Text(zweck) },
+                                onClick = {
+                                    selectedZweck = zweck
+                                    zweckExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val normalized = SplitReceiptCalculator.buildNormalizedRule(keywordText, selectedZweck)
+                    if (normalized == null) {
+                        keywordError = "Bitte mindestens 2 Zeichen als Stichwort eingeben."
+                    } else {
+                        onSave(existingRule?.keyword, normalized)
+                    }
+                }
+            ) {
+                Text("Speichern")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Abbrechen")
             }
         }
     )

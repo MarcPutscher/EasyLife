@@ -473,7 +473,9 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
         endDate: Date? = null,
         reviveSwitch: Boolean = false,
         balanceVisibility: Boolean = true,
-        balanceVisibilityChanged: Boolean = false
+        balanceVisibilityChanged: Boolean = false,
+        keepBottomSheetOpen: Boolean = false,
+        onSaved: (() -> Unit)? = null
     ) {
         viewModelScope.launch {
             val currentMode = editMode.value
@@ -568,9 +570,12 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
                     secondZweck = secondZweck
                 )
             }
-            closeBottomSheet()
+            if (!keepBottomSheetOpen) {
+                closeBottomSheet()
+            }
             refreshSaldo()
             loadZwecke()
+            onSaved?.invoke()
         }
     }
 
