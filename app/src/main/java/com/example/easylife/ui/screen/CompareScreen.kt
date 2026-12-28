@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,6 +76,7 @@ import com.example.easylife.data.util.ComparePeriod
 import com.example.easylife.data.util.CompareZweckDiffItem
 import com.example.easylife.data.util.DateTimeUtils
 import com.example.easylife.data.util.MonthlyTrendPoint
+import com.example.easylife.ui.components.EasyLifeTopBar
 import com.example.easylife.ui.viewmodel.CompareInlineDrilldownState
 import com.example.easylife.ui.viewmodel.CompareViewModel
 import java.util.Locale
@@ -96,9 +98,10 @@ fun CompareScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text("Vergleich & Statistik") },
+            EasyLifeTopBar(
+                title = "Vergleich & Statistik",
                 actions = {
                     if (uiState.profiles.size > 1) {
                         Box {

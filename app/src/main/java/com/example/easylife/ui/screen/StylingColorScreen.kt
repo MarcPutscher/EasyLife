@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,6 +76,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.easylife.data.util.StylingColorToken
 import com.example.easylife.data.util.StylingPreset
 import com.example.easylife.data.util.StylingProfileConverter
+import com.example.easylife.ui.components.EasyLifeTopBar
 import com.example.easylife.ui.viewmodel.StylingColorViewModel
 
 private val QUICK_SWATCHES = listOf(
@@ -103,9 +105,10 @@ fun StylingColorScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text("Stylingprofile & Farben") },
+            EasyLifeTopBar(
+                title = "Stylingprofile & Farben",
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")

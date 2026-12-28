@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.easylife.data.entity.TransaktionWithZweck
+import com.example.easylife.ui.components.EasyLifeTopBar
 import com.example.easylife.ui.viewmodel.TrashcanViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,12 +94,10 @@ fun TrashcanScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text("Papierkorb") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                ),
+            EasyLifeTopBar(
+                title = "Papierkorb",
                 actions = {
                     if (uiState.singleItems.isNotEmpty() || uiState.seriesItems.isNotEmpty()) {
                         IconButton(onClick = { showEmptyTrashPrompt = true }) {

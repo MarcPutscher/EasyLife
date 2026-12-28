@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +67,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.easylife.data.entity.ZweckEntity
 import com.example.easylife.data.util.BalanceBucket
 import com.example.easylife.data.util.Balanceprofile
+import com.example.easylife.ui.components.EasyLifeTopBar
 import com.example.easylife.ui.viewmodel.BalanceProfileViewModel
 import kotlinx.coroutines.launch
 
@@ -95,9 +97,10 @@ fun CategoryAndBalanceProfileScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text("Kategorien & Bilanzprofile") },
+            EasyLifeTopBar(
+                title = "Kategorien & Bilanzprofile",
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")

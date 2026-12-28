@@ -43,3 +43,5 @@
 - [x] UX 13: Vergleichs-Screen (`CompareScreen`) – Bugfix bei Zweck-Klick (Transaktionen zuverlässig anzeigen inkl. Suffix-Normalisierung)
 - [x] UX 14: Vergleichs-Screen (`CompareScreen`) – 2-stufiger visueller Drilldown (Kategorie → visueller Zweck-Vergleich mit Balken & Prozent → Einzeltransaktionen)
 - [x] UX 15: Moderne, schwebende Bottom-Navigationsleiste (Floating Pill BottomBar) mit flüssigen Tab-Wechsel-Animationen
+- [x] UX 16: Einheitliche, kompakte & kontraststarke TopBar (`EasyLifeTopBar`) auf allen Pages – konsistente Schriftgröße, Theme-Farben ohne Kontrastfehler (Papierkorb/Home) und ohne doppeltes StatusBar-Padding
+- [ ] UX 17: Schwebende BottomBar nahtlos über dem Seiteninhalt (Listen laufen bis ganz unten durch, mit sanftem Verlauf & Bottom-ContentPadding sodass das letzte Item vollständig hochscroll- und antippbar bleibt)

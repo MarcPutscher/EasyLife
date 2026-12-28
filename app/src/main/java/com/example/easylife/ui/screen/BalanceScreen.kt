@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,6 +75,7 @@ import com.example.easylife.data.util.BalanceCalculator
 import com.example.easylife.data.util.BalancePdfExporter
 import com.example.easylife.data.util.BalanceZweckItem
 import com.example.easylife.data.util.DateTimeUtils
+import com.example.easylife.ui.components.EasyLifeTopBar
 import com.example.easylife.data.util.SeriesDirtyFieldUpdater
 import com.example.easylife.ui.viewmodel.BalanceViewModel
 import kotlinx.coroutines.launch
@@ -110,9 +112,11 @@ fun BalanceScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text("Bilanz – ${uiState.periodTitle}") },
+            EasyLifeTopBar(
+                title = "Bilanz",
+                subtitle = "· ${uiState.periodTitle}",
                 actions = {
                     IconButton(onClick = { viewModel.toggleChartsMode() }) {
                         Icon(
