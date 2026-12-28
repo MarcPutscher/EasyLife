@@ -10,6 +10,9 @@ import com.example.easylife.data.entity.*
 import com.example.easylife.data.util.BackupPreviewInfo
 import com.example.easylife.data.util.DatabaseBackupHelper
 import com.example.easylife.data.util.DateTimeUtils
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -50,22 +53,27 @@ abstract class EasyLifeDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: EasyLifeDatabase? = null
 
+        private val _databaseVersion = MutableStateFlow(0)
+        val databaseVersion: StateFlow<Int> = _databaseVersion.asStateFlow()
+
         fun getDatabase(context: Context): EasyLifeDatabase {
             return INSTANCE ?: synchronized(this) {
-                val dbFile = context.getDatabasePath(DATABASE_NAME)
-                if (dbFile.exists() && dbFile.length() == 0L) {
-                    dbFile.delete()
-                }
+                INSTANCE ?: run {
+                    val dbFile = context.getDatabasePath(DATABASE_NAME)
+                    if (dbFile.exists() && dbFile.length() == 0L) {
+                        dbFile.delete()
+                    }
 
-                val instance = Room.databaseBuilder(
-                    context.applicationContext,
-                    EasyLifeDatabase::class.java,
-                    DATABASE_NAME
-                )
-                    .createFromAsset("database/EasyLife-Backup-26.12.2026.db")
-                    .build()
-                INSTANCE = instance
-                instance
+                    val instance = Room.databaseBuilder(
+                        context.applicationContext,
+                        EasyLifeDatabase::class.java,
+                        DATABASE_NAME
+                    )
+                        .createFromAsset("database/EasyLife-Backup-26.12.2026.db")
+                        .build()
+                    INSTANCE = instance
+                    instance
+                }
             }
         }
 
@@ -154,7 +162,8 @@ abstract class EasyLifeDatabase : RoomDatabase() {
                     val dbFile = context.getDatabasePath(DATABASE_NAME)
                     dbFile.parentFile?.mkdirs()
 
-                    // Alte WAL/SHM/Journal-Dateien zwingend entfernen, damit SQLite kein altes WAL über das neue Backup abspielt
+                    // Alte DB & WAL/SHM/Journal-Dateien sauber entfernen, damit ein frischer File-Inode entsteht
+                    dbFile.delete()
                     File("${dbFile.absolutePath}-wal").delete()
                     File("${dbFile.absolutePath}-shm").delete()
                     File("${dbFile.absolutePath}-journal").delete()
@@ -163,10 +172,14 @@ abstract class EasyLifeDatabase : RoomDatabase() {
                         FileOutputStream(dbFile, false).use { output ->
                             input.copyTo(output)
                             output.flush()
+                            output.fd.sync()
                         }
                     }
 
                     tempFile.delete()
+                    // Neue Datenbank-Instanz direkt öffnen und alle beobachtenden ViewModels benachrichtigen
+                    getDatabase(context).openHelper.writableDatabase
+                    _databaseVersion.value = _databaseVersion.value + 1
                     true
                 } catch (e: Exception) {
                     e.printStackTrace()

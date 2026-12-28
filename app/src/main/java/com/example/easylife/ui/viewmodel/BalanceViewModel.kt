@@ -56,9 +56,12 @@ data class BalanceUiState(
 class BalanceViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext = application.applicationContext
-    private val database = EasyLifeDatabase.getDatabase(application)
-    private val transaktionDao = database.transaktionDao()
-    private val balanceProfileRepository = BalanceProfileRepository(application, database)
+    private val database: EasyLifeDatabase
+        get() = EasyLifeDatabase.getDatabase(appContext)
+    private val transaktionDao
+        get() = database.transaktionDao()
+    private val balanceProfileRepository
+        get() = BalanceProfileRepository(appContext, database)
     private val prefs = appContext.getSharedPreferences(BalanceProfilePreferences.PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _uiState = MutableStateFlow(

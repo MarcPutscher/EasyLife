@@ -1,5 +1,6 @@
 package com.example.easylife
 
+import android.app.Application
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -9,6 +10,10 @@ import com.example.easylife.data.entity.TransaktionEntity
 import com.example.easylife.data.repository.TransaktionRepository
 import com.example.easylife.data.util.DatabaseBackupHelper
 import com.example.easylife.data.util.DateTimeUtils
+import com.example.easylife.ui.viewmodel.BalanceViewModel
+import com.example.easylife.ui.viewmodel.CompareViewModel
+import com.example.easylife.ui.viewmodel.TrashcanViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -88,6 +93,50 @@ class Step11BackupExportImportTest {
                 }
                 backupFile.delete()
                 corruptFile.delete()
+            }
+        }
+    }
+
+    @Test
+    fun backupImport_thenReloadExistingViewModels_doesNotCrashWithDatabaseClosed() {
+        runBlocking {
+            val app = context.applicationContext as Application
+            val backupFile = File(context.cacheDir, "step11_vm_reload_test.db")
+            try {
+                // 1. Bestehende ViewModels instanziieren und initial fertig laden lassen
+                val trashcanVm = TrashcanViewModel(app)
+                val balanceVm = BalanceViewModel(app)
+                val compareVm = CompareViewModel(app)
+                var waitMs = 0
+                while ((trashcanVm.uiState.value.isLoading || balanceVm.uiState.value.isLoading || compareVm.uiState.value.isLoading) && waitMs < 5000) {
+                    delay(50)
+                    waitMs += 50
+                }
+
+                val versionBefore = EasyLifeDatabase.databaseVersion.value
+
+                // 2. Backup exportieren und sofort wieder importieren (schließt alte Room-Instanz!)
+                assertTrue(EasyLifeDatabase.exportDatabaseToUri(context, Uri.fromFile(backupFile)))
+                assertTrue(EasyLifeDatabase.importDatabaseFromUri(context, Uri.fromFile(backupFile)))
+                assertEquals(versionBefore + 1, EasyLifeDatabase.databaseVersion.value)
+
+                // 3. Dieselben ViewModel-Instanzen laden neu (simuliert Klick auf Papierkorb / Bilanz / Vergleich nach Import)
+                trashcanVm.loadTrashcanItems()
+                balanceVm.loadBalance()
+                compareVm.loadComparison()
+                waitMs = 0
+                while ((trashcanVm.uiState.value.isLoading || balanceVm.uiState.value.isLoading || compareVm.uiState.value.isLoading) && waitMs < 5000) {
+                    delay(50)
+                    waitMs += 50
+                }
+
+                // Keine IllegalStateException ("Database is closed") darf geworfen worden sein!
+                assertFalse(trashcanVm.uiState.value.isLoading)
+                assertFalse(balanceVm.uiState.value.isLoading)
+                assertFalse(compareVm.uiState.value.isLoading)
+                assertTrue(EasyLifeDatabase.getDatabase(context).isOpen)
+            } finally {
+                backupFile.delete()
             }
         }
     }

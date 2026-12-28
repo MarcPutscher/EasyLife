@@ -59,9 +59,13 @@ private fun defaultPreviousPeriod(): ComparePeriod {
 
 class CompareViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val database = EasyLifeDatabase.getDatabase(application)
-    private val transaktionDao = database.transaktionDao()
-    private val balanceProfileRepository = BalanceProfileRepository(application, database)
+    private val appContext = application.applicationContext
+    private val database: EasyLifeDatabase
+        get() = EasyLifeDatabase.getDatabase(appContext)
+    private val transaktionDao
+        get() = database.transaktionDao()
+    private val balanceProfileRepository
+        get() = BalanceProfileRepository(appContext, database)
 
     private val _uiState = MutableStateFlow(CompareUiState())
     val uiState: StateFlow<CompareUiState> = _uiState.asStateFlow()

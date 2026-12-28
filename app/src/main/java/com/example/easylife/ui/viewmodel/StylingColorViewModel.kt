@@ -24,10 +24,11 @@ data class StylingColorUiState(
 class StylingColorViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext = application.applicationContext
-    private val repository = StylingProfileRepository(
-        context = appContext,
-        database = EasyLifeDatabase.getDatabase(appContext)
-    )
+    private val repository: StylingProfileRepository
+        get() = StylingProfileRepository(
+            context = appContext,
+            database = EasyLifeDatabase.getDatabase(appContext)
+        )
 
     private val _uiState = MutableStateFlow(StylingColorUiState())
     val uiState: StateFlow<StylingColorUiState> = _uiState.asStateFlow()

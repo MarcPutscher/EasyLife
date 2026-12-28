@@ -27,9 +27,13 @@ data class CategoryAndBalanceProfileUiState(
 
 class BalanceProfileViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val database = EasyLifeDatabase.getDatabase(application)
-    private val transaktionRepository = TransaktionRepository(database)
-    private val balanceProfileRepository = BalanceProfileRepository(application, database)
+    private val appContext = application.applicationContext
+    private val database: EasyLifeDatabase
+        get() = EasyLifeDatabase.getDatabase(appContext)
+    private val transaktionRepository: TransaktionRepository
+        get() = TransaktionRepository(database)
+    private val balanceProfileRepository: BalanceProfileRepository
+        get() = BalanceProfileRepository(appContext, database)
 
     private val _uiState = MutableStateFlow(CategoryAndBalanceProfileUiState())
     val uiState: StateFlow<CategoryAndBalanceProfileUiState> = _uiState.asStateFlow()

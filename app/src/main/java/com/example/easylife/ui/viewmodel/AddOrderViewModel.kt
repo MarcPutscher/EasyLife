@@ -16,13 +16,12 @@ import java.util.Date
 class AddOrderViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: TransaktionRepository
+        get() = TransaktionRepository(EasyLifeDatabase.getDatabase(getApplication()))
 
     private val _zweckeList = MutableStateFlow<List<ZweckEntity>>(emptyList())
     val zweckeList: StateFlow<List<ZweckEntity>> = _zweckeList.asStateFlow()
 
     init {
-        val database = EasyLifeDatabase.getDatabase(application)
-        repository = TransaktionRepository(database)
         loadZwecke()
     }
 

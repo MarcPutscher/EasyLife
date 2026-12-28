@@ -47,9 +47,12 @@ data class SaldoUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class TransaktionViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val appContext = application.applicationContext
     private val repository: TransaktionRepository
+        get() = TransaktionRepository(EasyLifeDatabase.getDatabase(appContext))
     private val budgetRepository: com.example.easylife.data.repository.BudgetRepository
-    private val prefs = application.getSharedPreferences(BalanceProfilePreferences.PREFS_NAME, Context.MODE_PRIVATE)
+        get() = com.example.easylife.data.repository.BudgetRepository(EasyLifeDatabase.getDatabase(appContext))
+    private val prefs = appContext.getSharedPreferences(BalanceProfilePreferences.PREFS_NAME, Context.MODE_PRIVATE)
 
     val searchQuery = MutableStateFlow("")
     val selectedAccountFilter = MutableStateFlow(AccountFilter.ALL)
@@ -95,12 +98,11 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
     )
 
     init {
-        val database = EasyLifeDatabase.getDatabase(application)
-        repository = TransaktionRepository(database)
-        budgetRepository = com.example.easylife.data.repository.BudgetRepository(database)
-        suggestions = repository.observeSuggestions()
+        suggestions = EasyLifeDatabase.databaseVersion.flatMapLatest {
+            repository.observeSuggestions()
+        }
 
-        transaktionenPager = combine(
+        val queryParamsFlow = combine(
             searchQuery,
             selectedAccountFilter,
             viewPeriod,
@@ -108,6 +110,13 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
             searchFilterConfig
         ) { query, filter, period, grouping, filterCfg ->
             QueryParams(query, filter, period, grouping, filterCfg)
+        }
+
+        transaktionenPager = combine(
+            queryParamsFlow,
+            EasyLifeDatabase.databaseVersion
+        ) { params, _ ->
+            params
         }.flatMapLatest { params ->
             val (startTicks, endTicks) = params.period.toBoundsTicks()
             repository.getFilteredTransaktionenPager(
@@ -121,11 +130,16 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
         }.cachedIn(viewModelScope)
 
         viewModelScope.launch {
-            DatabaseDataChecker.runCheck(database)
-            refreshSaldo()
-            loadZwecke()
-            loadAvailableYears()
-            refreshBudgets()
+            EasyLifeDatabase.databaseVersion.collect { version ->
+                val db = EasyLifeDatabase.getDatabase(appContext)
+                if (version == 0) {
+                    DatabaseDataChecker.runCheck(db)
+                }
+                refreshSaldo()
+                loadZwecke()
+                loadAvailableYears()
+                refreshBudgets()
+            }
         }
     }
 
