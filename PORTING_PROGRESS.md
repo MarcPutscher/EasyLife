@@ -26,7 +26,7 @@
 - [x] Schritt 20: Benachrichtigungen (`NotificationEntity`, `NotificationService`, lokale Android-Notifications & Verwaltung in Einstellungen) & detaillierter Metadaten-Dialog (`MetaData_Popup`)
 - [x] Schritt 21: Stylingprofile (`StylingprofileEntity`, `StylingService` mit `key=value+`-Serialisierung & Live-Theme in Compose), Backup-Vorschau (`Show_Content_of_Backup`) & Backup-Teilen (`FileProvider`) + finaler Gesamt-Testlauf
 
-## Phase 3: UI/UX-Feinschliff-Sprint
+## Phase 3: UI/UX-Feinschliff & Optimierungen
 
 - [x] UX 1: Kompakter, aufgeräumter Home-Screen – Fokus auf Stand, Zeitraum, Budget & Transaktionsliste; Suche einklappbar & sekundäre Filter/Werkzeuge platzsparend im TopAppBar-Menü
 - [x] UX 2: Standard-Zeitraum auf aktuellen Monat (`HomeViewPeriod.currentMonth()`) & automatischer Fokus/Scroll aller Jahres-/Monats-Auswahllisten (Home, Bilanz, Vergleichen) auf das aktuelle bzw. ausgewählte Jahr
