@@ -153,8 +153,8 @@ object HelpGuideRepository {
         ),
         QuickTip(
             id = "tip_9",
-            title = "Kassenzettel einfach abfotografieren",
-            text = "Tippen Sie beim Anlegen einer Buchung oben auf 'Kassenzettel scannen' – Betrag, Datum und Einkaufs-Notiz werden komplett offline erkannt.",
+            title = "Kassenzettel & digitale Bons einlesen",
+            text = "Scannen Sie Kassenbons per Kamera, Galerie oder PDF – oder senden Sie digitale Bons (z. B. aus der Kaufland-App) direkt über 'Teilen → EasyLife'.",
             linkedArticleId = "booking_receipt_scanner"
         )
     )
@@ -502,22 +502,23 @@ object HelpGuideRepository {
         HelpArticle(
             id = "booking_receipt_scanner",
             category = HelpCategory.BOOKINGS_REASONS,
-            title = "Kassenzettel abfotografieren & automatisch ausfüllen",
-            summary = "Sparen Sie sich das Abtippen von Einkaufsbons: Fotografieren Sie einen Kassenzettel ab oder wählen Sie ein Bild aus Ihrer Galerie. EasyLife erkennt Betrag, Datum, Geschäft und Artikel komplett offline direkt auf Ihrem Handy.",
+            title = "Kassenzettel & digitale Bons scannen (Kamera, Galerie, PDF & Teilen)",
+            summary = "Sparen Sie sich das Abtippen von Einkaufsbons: Fotografieren Sie Papierbons ab, laden Sie Bilder oder PDF-Kassenbons aus Ihrer Galerie bzw. Ihren Dateien – oder senden Sie digitale Kassenbons (z. B. aus der Kaufland-App) direkt über 'Teilen' an EasyLife. Alles läuft 100 % offline.",
             steps = listOf(
-                "Tippen Sie auf der Startseite unten rechts auf den runden '+'-Knopf für eine neue Buchung.",
-                "Tippen Sie ganz oben im Eingabefenster auf den Knopf 'Kassenzettel scannen'.",
-                "Wählen Sie 'Foto aufnehmen' (Kamera) oder 'Aus Galerie wählen' (z. B. für digitale Kassenbons oder Bildschirmfotos).",
-                "Prüfen und bearbeiten Sie im Vorschau-Fenster den erkannten Betrag, das Datum und die Notiz, tippen Sie auf 'Übernehmen' und wählen Sie im Formular nur noch Ihren Zweck aus."
+                "Weg 1 (in EasyLife): Tippen Sie auf der Startseite auf '+' → oben auf 'Kassenzettel scannen' und wählen Sie 'Foto aufnehmen', 'Aus Galerie wählen' oder 'PDF oder Datei wählen'.",
+                "Weg 2 (direkt aus einer anderen App, z. B. Kaufland, LIDL oder Galerie): Öffnen Sie dort Ihren digitalen Kassenbon, tippen Sie auf 'Teilen' (oder 'Öffnen mit') und wählen Sie 'EasyLife'.",
+                "EasyLife liest Betrag, Datum, Geschäft und Einkaufs-Artikel automatisch offline aus und zeigt Ihnen das Ergebnis zur Prüfung.",
+                "Passen Sie bei Bedarf Betrag oder Notiz kurz an, tippen Sie auf 'Übernehmen' und wählen Sie im vorausgefüllten Formular nur noch Ihren Zweck aus."
             ),
-            gestureTip = "Tipp zur Bedienung: Legen Sie den Kassenzettel möglichst glatt auf eine dunkle Fläche und achten Sie auf gutes Licht – die Auswertung passiert zu 100 % offline ohne Internetverbindung.",
-            example = "Nach dem Einkauf bei REWE tippen Sie auf '+' → 'Kassenzettel scannen' → 'Foto aufnehmen'. EasyLife liest automatisch 34,89 €, das Bon-Datum und 'Einkauf bei REWE: Vollmilch, Bauernbrot, Käse' aus.",
-            navigationPath = "Startseite → '+'-Knopf → 'Kassenzettel scannen'",
+            gestureTip = "Tipp zur Bedienung: Sowohl normale Fotos aus der Galerie als auch mehrseitige PDF-Kassenbons (z. B. von Kaufland, REWE oder LIDL) werden direkt auf Ihrem Gerät erkannt – ganz ohne Internetverbindung.",
+            example = "In der Kaufland-App tippen Sie bei Ihrem digitalen Kassenbon auf 'Teilen' → 'EasyLife'. EasyLife zeigt sofort 24,98 €, das Einkaufsdatum und 'Einkauf bei Kaufland: Vollmilch, Haferflocken, Bananen' zur Übernahme an.",
+            navigationPath = "Startseite → '+' → 'Kassenzettel scannen' ODER aus anderer App → 'Teilen' → 'EasyLife'",
             targetRoute = "home",
             targetButtonLabel = "Zur Startseite",
             keywords = listOf(
-                "kassenzettel", "bon", "kassenbon", "quittung", "scannen", "scanner", "kamera",
-                "foto", "abfotografieren", "galerie", "beleg", "ocr", "texterkennung",
+                "kassenzettel", "bon", "kassenbon", "digitaler kassenbon", "quittung", "scannen",
+                "scanner", "kamera", "foto", "abfotografieren", "galerie", "pdf", "datei",
+                "teilen", "andere app", "kaufland", "lidl plus", "beleg", "ocr", "texterkennung",
                 "automatisch ausfüllen", "offline", "supermarkt", "rewe", "lidl", "edeka", "aldi"
             ),
             demoType = HelpDemoType.BOOKING_RECEIPT_SCANNER

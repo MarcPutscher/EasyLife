@@ -178,6 +178,38 @@ class ReceiptParserUnitTest {
     }
 
     @Test
+    fun parse_kauflandDigitalPdfReceipt_extractsMerchantItemsSumAndDate() {
+        val kauflandBon = """
+            Kaufland
+            Kaufland Warenhandel GmbH & Co. KG
+            Rötelstraße 35, 74172 Neckarsulm
+            EUR
+            K-Classic Vollmilch 3,5%    1,15 A
+            K-Bio Haferflocken          0,99 A
+            Bananen lose                1,84 A
+            K-Classic Gouda jung        2,29 A
+            Kaffee Bohnen 1kg          18,71 A
+            ----------------------------------
+            Summe                      24,98
+            Kartenzahlung              24,98
+            Steuer %   Netto   Steuer   Brutto
+            A  7,00%   23,35     1,63    24,98
+            Datum: 28.12.2026   14:22
+            TSE-Transaktionsnummer: 981234
+        """.trimIndent()
+
+        val result = ReceiptParser.parse(kauflandBon)
+
+        assertEquals(24.98, result.totalAmount!!, 0.001)
+        assertEquals("24,98", result.formattedAmount)
+        assertEquals("Kaufland", result.merchantName)
+        assertEquals("28.12.2026", result.formattedDate)
+        assertTrue(result.suggestedNote.startsWith("Einkauf bei Kaufland:"))
+        assertTrue(result.items.any { it.contains("Vollmilch", ignoreCase = true) })
+        assertTrue(result.items.any { it.contains("Haferflocken", ignoreCase = true) })
+    }
+
+    @Test
     fun parse_emptyOrUnreadableText_returnsGracefulEmptyResult() {
         val result = ReceiptParser.parse("   \n  ---  \n  ")
         assertNull(result.totalAmount)

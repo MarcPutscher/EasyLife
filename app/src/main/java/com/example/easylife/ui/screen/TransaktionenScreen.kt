@@ -101,6 +101,7 @@ import com.example.easylife.data.util.DateTimeUtils
 import com.example.easylife.data.util.GroupingMode
 import com.example.easylife.data.util.HomeViewPeriod
 import com.example.easylife.data.util.SearchFilterConfig
+import com.example.easylife.data.util.SharedReceiptBridge
 import com.example.easylife.ui.components.EasyLifeTopBar
 import com.example.easylife.ui.viewmodel.AccountFilter
 import com.example.easylife.ui.viewmodel.SaldoUiState
@@ -131,6 +132,13 @@ fun TransaktionenScreen(
 
     val isBottomSheetOpen by viewModel.isBottomSheetOpen.collectAsState()
     val editingTransaction by viewModel.editingTransaction.collectAsState()
+    val pendingReceiptDraft by SharedReceiptBridge.pendingDraft.collectAsState()
+
+    LaunchedEffect(pendingReceiptDraft) {
+        if (pendingReceiptDraft != null) {
+            viewModel.openCreateBottomSheet()
+        }
+    }
 
     val showSeriesActionSheet by viewModel.showSeriesActionSheet.collectAsState()
     val isFirstOrOnlyInSeries by viewModel.isFirstOrOnlyInSeries.collectAsState()
@@ -939,7 +947,12 @@ fun TransaktionenScreen(
                 itemToEdit = editingTransaction,
                 zweckeList = zweckeList,
                 editMode = editMode,
-                onDismiss = { viewModel.closeBottomSheet() },
+                initialReceiptDraft = pendingReceiptDraft,
+                onReceiptDraftConsumed = { SharedReceiptBridge.consumePrefilledDraft() },
+                onDismiss = {
+                    SharedReceiptBridge.consumePrefilledDraft()
+                    viewModel.closeBottomSheet()
+                },
                 onAddNewZweck = { name, isIncome ->
                     viewModel.addNewZweck(name, isIncome) { success ->
                         if (!success) {

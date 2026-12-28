@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.example.easylife.data.entity.TransaktionWithZweck
 import com.example.easylife.data.entity.ZweckEntity
 import com.example.easylife.data.util.DateTimeUtils
+import com.example.easylife.data.util.PrefilledReceiptDraft
 import com.example.easylife.data.util.SeriesDirtyFieldUpdater
 import com.example.easylife.ui.components.ReceiptScannerButton
 import kotlinx.coroutines.launch
@@ -139,6 +140,8 @@ fun EditTransactionBottomSheet(
     itemToEdit: TransaktionWithZweck?,
     zweckeList: List<ZweckEntity>,
     editMode: Int = 1, // 1 = Single, 2 = Entire Series, 3 = From Here Onwards
+    initialReceiptDraft: PrefilledReceiptDraft? = null,
+    onReceiptDraftConsumed: () -> Unit = {},
     onDismiss: () -> Unit,
     onAddNewZweck: (name: String, isIncome: Boolean) -> Unit,
     onUpdateZweckCascading: (zweckEntity: ZweckEntity, newName: String, isIncome: Boolean) -> Unit,
@@ -259,6 +262,22 @@ fun EditTransactionBottomSheet(
                 DateTimeUtils.ticksToDate(transaktion.datum)
             } else Date()
         )
+    }
+
+    LaunchedEffect(initialReceiptDraft) {
+        val draft = initialReceiptDraft
+        if (draft != null && !isEditing) {
+            if (!draft.amountText.isNullOrBlank()) {
+                amountText = draft.amountText
+            }
+            if (draft.detectedDate != null) {
+                selectedDate = draft.detectedDate
+            }
+            if (!draft.noteText.isNullOrBlank()) {
+                notizText = draft.noteText
+            }
+            onReceiptDraftConsumed()
+        }
     }
 
     var amountError by remember { mutableStateOf<String?>(null) }

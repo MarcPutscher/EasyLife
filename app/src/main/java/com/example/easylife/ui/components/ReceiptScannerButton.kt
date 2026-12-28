@@ -25,8 +25,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -40,6 +42,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,8 +54,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.easylife.data.util.IncomingReceiptPayload
+import com.example.easylife.data.util.PrefilledReceiptDraft
 import com.example.easylife.data.util.ReceiptParseResult
 import com.example.easylife.data.util.ReceiptScannerHelper
+import com.example.easylife.data.util.SharedReceiptBridge
 import java.util.Date
 
 /**
@@ -104,6 +111,14 @@ fun ReceiptScannerButton(
 
     val pickVisualMediaLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            processImageUri(uri)
+        }
+    }
+
+    val openDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
             processImageUri(uri)
@@ -209,6 +224,46 @@ fun ReceiptScannerButton(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Aus Galerie wählen")
                     }
+
+                    OutlinedButton(
+                        onClick = {
+                            showSourceDialog = false
+                            openDocumentLauncher.launch(arrayOf("application/pdf", "image/*"))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Description,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("PDF oder Datei wählen")
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(8.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lightbulb,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Tipp: Digitale Kassenbons (z. B. aus der Kaufland-App) können Sie auch direkt dort über 'Teilen → EasyLife' einlesen!",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = {},
@@ -260,8 +315,110 @@ fun ReceiptScannerButton(
     }
 }
 
+/**
+ * Globales Overlay für Kassenbons (Bilder, PDFs oder Text), die aus einer anderen App
+ * (z. B. Kaufland, LIDL Plus, REWE, Galerie oder Dateien) an EasyLife geteilt wurden.
+ */
 @Composable
-private fun ReceiptPreviewConfirmDialog(
+fun IncomingSharedReceiptOverlay(
+    onNavigateToHome: () -> Unit
+) {
+    val context = LocalContext.current
+    val incomingPayload by SharedReceiptBridge.incomingReceipt.collectAsState()
+
+    var isScanning by remember { mutableStateOf(false) }
+    var scanError by remember { mutableStateOf<String?>(null) }
+    var parsedResult by remember { mutableStateOf<ReceiptParseResult?>(null) }
+
+    LaunchedEffect(incomingPayload) {
+        val payload = incomingPayload ?: return@LaunchedEffect
+        SharedReceiptBridge.consumeIncoming()
+        scanError = null
+        parsedResult = null
+        isScanning = true
+
+        when (payload) {
+            is IncomingReceiptPayload.MediaUri -> {
+                ReceiptScannerHelper.scanReceiptUri(
+                    context = context,
+                    imageUri = payload.uri,
+                    mimeTypeHint = payload.mimeType,
+                    onResult = { result ->
+                        isScanning = false
+                        if (result.rawText.isBlank()) {
+                            scanError = "In der geteilten Datei wurde kein lesbarer Text erkannt."
+                        } else {
+                            parsedResult = result
+                        }
+                    },
+                    onError = { err ->
+                        isScanning = false
+                        scanError = err
+                    }
+                )
+            }
+
+            is IncomingReceiptPayload.PlainText -> {
+                ReceiptScannerHelper.scanReceiptText(payload.text) { result ->
+                    isScanning = false
+                    parsedResult = result
+                }
+            }
+        }
+    }
+
+    if (isScanning) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Digitaler Kassenbon", fontWeight = FontWeight.Bold) },
+            text = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                    Text("Geteilter Kassenbon wird offline ausgelesen...")
+                }
+            },
+            confirmButton = {}
+        )
+    }
+
+    if (scanError != null) {
+        AlertDialog(
+            onDismissRequest = { scanError = null },
+            title = { Text("Hinweis zum Kassenbon", fontWeight = FontWeight.Bold) },
+            text = { Text(scanError ?: "") },
+            confirmButton = {
+                Button(onClick = { scanError = null }) {
+                    Text("OK")
+                }
+            }
+        )
+    }
+
+    val currentResult = parsedResult
+    if (currentResult != null) {
+        ReceiptPreviewConfirmDialog(
+            result = currentResult,
+            onDismiss = { parsedResult = null },
+            onConfirm = { editedAmount, dateToApply, editedNote ->
+                parsedResult = null
+                SharedReceiptBridge.submitPrefilledDraft(
+                    PrefilledReceiptDraft(
+                        amountText = editedAmount.takeIf { it.isNotBlank() },
+                        detectedDate = dateToApply,
+                        noteText = editedNote.takeIf { it.isNotBlank() }
+                    )
+                )
+                onNavigateToHome()
+            }
+        )
+    }
+}
+
+@Composable
+fun ReceiptPreviewConfirmDialog(
     result: ReceiptParseResult,
     onDismiss: () -> Unit,
     onConfirm: (editedAmount: String, dateToApply: Date?, editedNote: String) -> Unit

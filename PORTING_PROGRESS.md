@@ -57,3 +57,4 @@
 ## Phase 5: Neue Komfort-Funktionen
 
 - [x] Phase 5.1: Offline Kassenzettel-Scanner (OCR) für Betrag, Datum & Notiz – ML Kit Text Recognition (`16.0.1`), Kamera- & Galerie-Import im Hinzufügen-Screen (`EditTransactionBottomSheet.kt`), deutscher `ReceiptParser.kt` (Betrag, Händler, Artikel-Notiz & Datum), editierbarer Vorschau-Dialog, neue Hilfe-Karte + Mini-Demo & `ReceiptParserUnitTest.kt`
+- [x] Phase 5.2: Digitale Kassenbons (PDF, Galerie & Teilen aus anderen Apps wie Kaufland) – `ACTION_SEND` / `ACTION_VIEW` Intent-Filter (`image/*`, `application/pdf`, `text/plain`), Offline-PDF-Renderer (`PdfRenderer` + ML Kit), „PDF oder Datei wählen“-Option im Scanner, automatischer Vorschau-Dialog & Vorausfüllung neuer Buchungen nach „Teilen → EasyLife“ sowie Hilfe-Update & Tests

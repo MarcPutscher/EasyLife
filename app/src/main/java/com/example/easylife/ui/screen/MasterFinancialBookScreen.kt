@@ -56,6 +56,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.easylife.ui.components.IncomingSharedReceiptOverlay
 
 /** Unteres ContentPadding für scrollbare Listen, damit das letzte Item vollständig über die schwebende BottomBar gescrollt & angetippt werden kann. */
 val FloatingBottomBarListPadding = 108.dp
@@ -213,6 +214,21 @@ fun MasterFinancialBookScreen() {
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
+
+        // Eingehende digitale Kassenbons aus anderen Apps ("Teilen -> EasyLife" / "Öffnen mit")
+        IncomingSharedReceiptOverlay(
+            onNavigateToHome = {
+                if (currentRoute != BottomNavItem.Home.route) {
+                    navController.navigate(BottomNavItem.Home.route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+            }
+        )
     }
 }
 

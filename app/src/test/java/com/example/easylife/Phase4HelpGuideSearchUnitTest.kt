@@ -55,7 +55,9 @@ class Phase4HelpGuideSearchUnitTest {
             "kassenzettel" to "booking_receipt_scanner",
             "bon" to "booking_receipt_scanner",
             "quittung" to "booking_receipt_scanner",
-            "kamera" to "booking_receipt_scanner"
+            "kamera" to "booking_receipt_scanner",
+            "kaufland" to "booking_receipt_scanner",
+            "digitaler kassenbon" to "booking_receipt_scanner"
         )
 
         for ((term, expectedId) in everydayTerms) {
