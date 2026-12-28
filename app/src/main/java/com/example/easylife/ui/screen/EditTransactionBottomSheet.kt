@@ -163,7 +163,11 @@ fun EditTransactionBottomSheet(
         notizChanged: Boolean,
         briefumschlagChanged: Boolean,
         dateChanged: Boolean,
-        scheduleChanged: Boolean
+        scheduleChanged: Boolean,
+        endDate: Date?,
+        reviveSwitch: Boolean,
+        balanceVisibility: Boolean,
+        balanceVisibilityChanged: Boolean
     ) -> Unit,
     onDelete: (id: Int, orderId: String?, deleteEntireSeries: Boolean) -> Unit,
     onDeleteSeriesFromDate: ((orderIdPrefix: String, fromTicks: Long) -> Unit)? = null
@@ -184,6 +188,7 @@ fun EditTransactionBottomSheet(
     }
     val initialNotiz = remember(itemToEdit) { transaktion?.notiz ?: "" }
     val initialIsBriefumschlag = remember(itemToEdit) { transaktion?.saldoVisibility == false }
+    val initialIsBalanceVisible = remember(itemToEdit) { transaktion?.balanceVisibility != false }
     val initialDateTicks = remember(itemToEdit) {
         val rawTicks = transaktion?.datum ?: 0L
         if (rawTicks > 0L) DateTimeUtils.dateToTicks(DateTimeUtils.ticksToDate(rawTicks)) else 0L
@@ -192,6 +197,19 @@ fun EditTransactionBottomSheet(
     val initialSpeziell = remember(itemToEdit) { transaktion?.speziell ?: "" }
     val initialRecurringCount = remember(itemToEdit) { transaktion?.anzahlAnWiederholungen?.toIntOrNull() ?: 12 }
     val initialHasEndDate = remember(itemToEdit) { transaktion?.auftragsOption == 3 }
+    val initialEndDate = remember(itemToEdit) {
+        if (transaktion?.auftragsOption == 3 && !transaktion.anzahlAnWiederholungen.isNullOrBlank()) {
+            try {
+                SimpleDateFormat("EEEE, d.M.yyyy", Locale.GERMAN).parse(transaktion.anzahlAnWiederholungen)
+                    ?: Date(System.currentTimeMillis() + 365L * 24 * 3600 * 1000)
+            } catch (_: Exception) {
+                Date(System.currentTimeMillis() + 365L * 24 * 3600 * 1000)
+            }
+        } else {
+            Date(System.currentTimeMillis() + 365L * 24 * 3600 * 1000)
+        }
+    }
+    val initialEndDateTicks = remember(initialEndDate) { DateTimeUtils.dateToTicks(initialEndDate) }
 
     var amountText by remember {
         mutableStateOf(
@@ -233,6 +251,7 @@ fun EditTransactionBottomSheet(
 
     var notizText by remember { mutableStateOf(transaktion?.notiz ?: "") }
     var isBriefumschlag by remember { mutableStateOf(transaktion?.saldoVisibility == false) }
+    var isBalanceVisible by remember { mutableStateOf(transaktion?.balanceVisibility != false) }
     var selectedDate by remember {
         mutableStateOf(
             if (transaktion?.datum != null && transaktion.datum > 0) {
@@ -262,7 +281,7 @@ fun EditTransactionBottomSheet(
     var reviveSwitch by remember { mutableStateOf(false) }
 
     var hasEndDate by remember { mutableStateOf(transaktion?.auftragsOption == 3) }
-    var selectedEndDate by remember { mutableStateOf(Date(System.currentTimeMillis() + 365L * 24 * 3600 * 1000)) }
+    var selectedEndDate by remember { mutableStateOf(initialEndDate) }
 
     val selectedDaysMap = remember { mutableStateMapOf("Mo" to false, "Di" to false, "Mi" to false, "Do" to false, "Fr" to false, "Sa" to false, "So" to false) }
     var selectedWeekOption by remember { mutableStateOf("derselbe Tag in jeder Woche") }
@@ -681,7 +700,7 @@ fun EditTransactionBottomSheet(
                 singleLine = true
             )
 
-            // 6. Konto-Auswahl (Hauptkonto vs. Briefumschlag)
+            // 6. Konto-Auswahl (Hauptkonto vs. Briefumschlag) & Bilanz-Sichtbarkeit
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -691,6 +710,18 @@ fun EditTransactionBottomSheet(
                 Switch(
                     checked = isBriefumschlag,
                     onCheckedChange = { isBriefumschlag = it }
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "In Bilanz berücksichtigen", style = MaterialTheme.typography.bodyMedium)
+                Switch(
+                    checked = isBalanceVisible,
+                    onCheckedChange = { isBalanceVisible = it }
                 )
             }
 
@@ -1009,16 +1040,22 @@ fun EditTransactionBottomSheet(
                             val amountChanged = Math.abs(parsedAmount - initialAmount) > 0.001
                             val notizChanged = notizText.trim() != initialNotiz.trim()
                             val briefumschlagChanged = isBriefumschlag != initialIsBriefumschlag
+                            val balanceVisibilityChanged = isBalanceVisible != initialIsBalanceVisible
                             val dateChanged = if (isEditing) {
                                 DateTimeUtils.dateToTicks(selectedDate) != initialDateTicks
                             } else true
+                            val endDateChanged = hasEndDate &&
+                                DateTimeUtils.dateToTicks(selectedEndDate) != initialEndDateTicks
                             val scheduleChanged = if (isEditing) {
                                 finalIntervalType != initialIntervalCategory ||
                                     (finalSpeziell ?: "") != initialSpeziell ||
                                     recurringCount != initialRecurringCount ||
                                     hasEndDate != initialHasEndDate ||
+                                    endDateChanged ||
                                     reviveSwitch
                             } else true
+
+                            val effectiveEndDate = if (hasEndDate) selectedEndDate else null
 
                             if (isEditing && transaktion != null) {
                                 coroutineScope.launch {
@@ -1043,7 +1080,11 @@ fun EditTransactionBottomSheet(
                                             notizChanged,
                                             briefumschlagChanged,
                                             dateChanged,
-                                            scheduleChanged
+                                            scheduleChanged,
+                                            effectiveEndDate,
+                                            reviveSwitch,
+                                            isBalanceVisible,
+                                            balanceVisibilityChanged
                                         )
                                     }
                                 }
@@ -1065,6 +1106,10 @@ fun EditTransactionBottomSheet(
                                     true,
                                     true,
                                     true,
+                                    true,
+                                    effectiveEndDate,
+                                    false,
+                                    isBalanceVisible,
                                     true
                                 )
                             }
@@ -1192,7 +1237,11 @@ fun EditTransactionBottomSheet(
                             true,
                             true,
                             true,
-                            true
+                            true,
+                            if (hasEndDate) selectedEndDate else null,
+                            false,
+                            isBalanceVisible,
+                            isBalanceVisible != initialIsBalanceVisible
                         )
                         editComplementaryPrompt = null
                     }

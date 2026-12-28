@@ -831,7 +831,7 @@ fun TransaktionenScreen(
                 onDeleteBothTransactions = { primaryId, complementaryTxId ->
                     viewModel.softDeleteBothTransactions(primaryId, complementaryTxId)
                 },
-                onSave = { id, zweck, amount, date, notiz, isRecurring, intervalType, speziell, recurringCount, isBriefumschlag, secondZweck, zweckChanged, amountChanged, notizChanged, briefumschlagChanged, dateChanged, scheduleChanged ->
+                onSave = { id, zweck, amount, date, notiz, isRecurring, intervalType, speziell, recurringCount, isBriefumschlag, secondZweck, zweckChanged, amountChanged, notizChanged, briefumschlagChanged, dateChanged, scheduleChanged, endDate, reviveSwitch, balanceVisibility, balanceVisibilityChanged ->
                     viewModel.saveTransaction(
                         id = id,
                         zweck = zweck,
@@ -849,7 +849,11 @@ fun TransaktionenScreen(
                         notizChanged = notizChanged,
                         briefumschlagChanged = briefumschlagChanged,
                         dateChanged = dateChanged,
-                        scheduleChanged = scheduleChanged
+                        scheduleChanged = scheduleChanged,
+                        endDate = endDate,
+                        reviveSwitch = reviveSwitch,
+                        balanceVisibility = balanceVisibility,
+                        balanceVisibilityChanged = balanceVisibilityChanged
                     )
                 },
                 onDelete = { id, orderId, deleteEntireSeries ->

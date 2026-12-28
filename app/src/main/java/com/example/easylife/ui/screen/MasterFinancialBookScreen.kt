@@ -2,8 +2,8 @@ package com.example.easylife.ui.screen
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -27,7 +27,7 @@ import androidx.navigation.navArgument
 sealed class BottomNavItem(val route: String, val title: String, val icon: ImageVector) {
     object Home : BottomNavItem("home", "Home", Icons.Default.Home)
     object Balance : BottomNavItem("balance", "Bilanz", Icons.Default.AccountBalance)
-    object Compare : BottomNavItem("compare", "Vergleichen", Icons.Default.CompareArrows)
+    object Compare : BottomNavItem("compare", "Vergleichen", Icons.AutoMirrored.Filled.CompareArrows)
     object Trashcan : BottomNavItem("trashcan", "Papierkorb", Icons.Default.Delete)
     object Settings : BottomNavItem("settings", "Einstellungen", Icons.Default.Settings)
 }
@@ -77,35 +77,10 @@ fun MasterFinancialBookScreen() {
             startDestination = BottomNavItem.Home.route,
             modifier = Modifier.padding(innerPadding)
         ) {
-            // 1. Home Screen
             composable("home") {
                 TransaktionenScreen()
             }
 
-            // 2. Add Item Screen
-            composable(
-                route = "add_item?transaktionId={transaktionId}&orderId={orderId}",
-                arguments = listOf(
-                    navArgument("transaktionId") {
-                        type = NavType.StringType
-                        nullable = true
-                    },
-                    navArgument("orderId") {
-                        type = NavType.StringType
-                        nullable = true
-                    }
-                )
-            ) {
-                AddItemScreen(
-                    onNavigateBack = { navController.popBackStack() },
-                    onOpenAddOrder = { txId, orderId ->
-                        val route = "add_order?transaktionId=${txId ?: ""}&orderId=${orderId ?: ""}"
-                        navController.navigate(route)
-                    }
-                )
-            }
-
-            // 3. Add Order Screen
             composable(
                 route = "add_order?transaktionId={transaktionId}&orderId={orderId}",
                 arguments = listOf(
@@ -124,50 +99,6 @@ fun MasterFinancialBookScreen() {
                 )
             }
 
-            // 4. Edit Item Screen (Single transaction)
-            composable(
-                route = "edit_item/{transaktionId}",
-                arguments = listOf(
-                    navArgument("transaktionId") { type = NavType.IntType }
-                )
-            ) {
-                EditItemScreen(
-                    onNavigateBack = { navController.popBackStack() }
-                )
-            }
-
-            // 5. Edit Item With Order Screen (Recurring series)
-            composable(
-                route = "edit_item_with_order/{transaktionId}/{orderId}/{editId}",
-                arguments = listOf(
-                    navArgument("transaktionId") { type = NavType.IntType },
-                    navArgument("orderId") { type = NavType.IntType },
-                    navArgument("editId") { type = NavType.IntType }
-                )
-            ) {
-                EditItemWithOrderScreen(
-                    onNavigateBack = { navController.popBackStack() },
-                    onOpenEditOrder = { txId, orderId, editId ->
-                        navController.navigate("edit_order/$txId/$orderId/$editId")
-                    }
-                )
-            }
-
-            // 6. Edit Order Screen
-            composable(
-                route = "edit_order/{transaktionId}/{orderId}/{editId}",
-                arguments = listOf(
-                    navArgument("transaktionId") { type = NavType.IntType },
-                    navArgument("orderId") { type = NavType.IntType },
-                    navArgument("editId") { type = NavType.IntType }
-                )
-            ) {
-                EditOrderScreen(
-                    onNavigateBack = { navController.popBackStack() }
-                )
-            }
-
-            // 7. Balance Screen
             composable("balance") {
                 BalanceScreen(
                     onOpenProfileManager = {
@@ -176,7 +107,6 @@ fun MasterFinancialBookScreen() {
                 )
             }
 
-            // 8. Compare Screen
             composable("compare") {
                 CompareScreen(
                     onOpenProfileManager = {
@@ -185,12 +115,10 @@ fun MasterFinancialBookScreen() {
                 )
             }
 
-            // 9. Trashcan Screen
             composable("trashcan") {
                 TrashcanScreen()
             }
 
-            // 10. Settings Screen
             composable("settings") {
                 SettingsScreen(
                     onOpenStylingColor = { navController.navigate("styling_color") },
@@ -200,14 +128,12 @@ fun MasterFinancialBookScreen() {
                 )
             }
 
-            // 11. Styling Color Screen
             composable("styling_color") {
                 StylingColorScreen(
                     onNavigateBack = { navController.popBackStack() }
                 )
             }
 
-            // 12. Kategorien & Bilanzprofile Verwaltung
             composable(
                 route = "manage_categories_profiles?tab={tab}",
                 arguments = listOf(

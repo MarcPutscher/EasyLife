@@ -451,7 +451,11 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
         notizChanged: Boolean = true,
         briefumschlagChanged: Boolean = true,
         dateChanged: Boolean = true,
-        scheduleChanged: Boolean = true
+        scheduleChanged: Boolean = true,
+        endDate: Date? = null,
+        reviveSwitch: Boolean = false,
+        balanceVisibility: Boolean = true,
+        balanceVisibilityChanged: Boolean = false
     ) {
         viewModelScope.launch {
             val currentMode = editMode.value
@@ -473,8 +477,12 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
                     amountChanged = amountChanged,
                     notizChanged = notizChanged,
                     briefumschlagChanged = briefumschlagChanged,
+                    reviveSwitch = reviveSwitch,
                     dateChanged = dateChanged,
-                    scheduleChanged = scheduleChanged
+                    scheduleChanged = scheduleChanged,
+                    balanceVisibility = balanceVisibility,
+                    balanceVisibilityChanged = balanceVisibilityChanged,
+                    endDate = endDate
                 )
             } else if (id > 0 && currentMode == 3 && !orderIdPrefix.isNullOrEmpty()) {
                 repository.editRecurringOrderEditId3(
@@ -493,7 +501,10 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
                     notizChanged = notizChanged,
                     briefumschlagChanged = briefumschlagChanged,
                     dateChanged = dateChanged,
-                    scheduleChanged = scheduleChanged
+                    scheduleChanged = scheduleChanged,
+                    balanceVisibility = balanceVisibility,
+                    balanceVisibilityChanged = balanceVisibilityChanged,
+                    endDate = endDate
                 )
             } else if (isRecurring && id == 0) {
                 repository.createRecurringOrder(
@@ -504,7 +515,9 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
                     intervalType = intervalType,
                     speziell = allgemeinOrSpeziell(intervalType, speziell),
                     count = recurringCount,
-                    saldoVisibility = !isBriefumschlag
+                    endDate = endDate,
+                    saldoVisibility = !isBriefumschlag,
+                    balanceVisibility = balanceVisibility
                 )
             } else {
                 val oldZweck = currentItem?.transaktion?.zweck
@@ -516,6 +529,7 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
                     date = date,
                     notiz = notiz,
                     saldoVisibility = !isBriefumschlag,
+                    balanceVisibility = balanceVisibility,
                     secondZweck = secondZweck
                 )
             }

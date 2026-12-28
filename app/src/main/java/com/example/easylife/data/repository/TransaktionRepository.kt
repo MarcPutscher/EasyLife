@@ -451,12 +451,18 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
         dateChanged: Boolean = true,
         scheduleChanged: Boolean = true,
         balanceVisibility: Boolean = true,
-        balanceVisibilityChanged: Boolean = false
+        balanceVisibilityChanged: Boolean = false,
+        endDate: Date? = null
     ) = withContext(Dispatchers.IO) {
         database.withTransaction {
             val cleanZweck = newZweck.substringBefore(':').trim()
             val zweckEntity = zweckDao.findZweckByName(cleanZweck)
             val isIncome = zweckEntity?.benutzerdefinierterZweck?.endsWith(":Einnahmen", ignoreCase = true) == true
+
+            // Revive_Switch (1:1 Edit_Version2.cs): gelöschte Termine der Serie wieder aktivieren
+            if (reviveSwitch) {
+                transaktionDao.reviveOrderSeries(orderIdPrefix)
+            }
 
             val activeSeries = transaktionDao.getActiveTransaktionenForOrder(orderIdPrefix)
             if (activeSeries.isEmpty()) return@withTransaction
@@ -472,7 +478,12 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
                 scheduleChanged = scheduleChanged
             )
 
-            val hasScheduleChanged = SeriesDirtyFieldUpdater.hasScheduleChanged(
+            val effectiveOption = if (endDate != null) 3 else 2
+            val optionChanged = scheduleChanged && ((firstTx.auftragsOption ?: 2) != effectiveOption)
+            val endDateChanged = scheduleChanged && endDate != null &&
+                (firstTx.anzahlAnWiederholungen != DateTimeUtils.formatDatumanzeige(endDate))
+
+            val hasScheduleChanged = optionChanged || endDateChanged || SeriesDirtyFieldUpdater.hasScheduleChanged(
                 firstTx = firstTx,
                 currentSeriesSize = activeSeries.size,
                 newStartDateTicks = DateTimeUtils.dateToTicks(newStartDate),
@@ -509,7 +520,16 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
                 val signedAmount = if (isIncome) Math.abs(newAmount) else -Math.abs(newAmount)
                 val betragStr = SeriesDirtyFieldUpdater.formatGermanAmount(signedAmount)
                 val effectiveStartDate = if (dateChanged) newStartDate else DateTimeUtils.ticksToDate(firstTx.datum ?: 0L)
-                val datesList = DateTimeUtils.generateRecurringDates(effectiveStartDate, newIntervalType, newSpeziell, targetCount)
+                val datesList = if (endDate != null) {
+                    DateTimeUtils.generateRecurringDatesUntilEndDate(effectiveStartDate, endDate, newIntervalType, newSpeziell)
+                } else {
+                    DateTimeUtils.generateRecurringDates(effectiveStartDate, newIntervalType, newSpeziell, targetCount)
+                }
+                val finalAnzahlStr = if (endDate != null) {
+                    DateTimeUtils.formatDatumanzeige(endDate)
+                } else {
+                    datesList.size.toString()
+                }
 
                 val orderIdInt = orderIdPrefix.toIntOrNull()
                 if (orderIdInt != null) {
@@ -517,8 +537,8 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
                     if (existingAuftrag != null) {
                         auftragDao.update(
                             existingAuftrag.copy(
-                                option = 2,
-                                anzahlAnWiederholungen = targetCount.toString(),
+                                option = effectiveOption,
+                                anzahlAnWiederholungen = finalAnzahlStr,
                                 artAnWiederholungen = newIntervalType,
                                 speziell = newSpeziell
                             )
@@ -543,9 +563,10 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
                     val updated = dirtyUpdated.copy(
                         datum = DateTimeUtils.dateToTicks(date),
                         datumanzeige = DateTimeUtils.formatDatumanzeige(date),
+                        auftragsOption = effectiveOption,
                         artAnWiederholungen = newIntervalType,
                         speziell = newSpeziell,
-                        anzahlAnWiederholungen = targetCount.toString()
+                        anzahlAnWiederholungen = finalAnzahlStr
                     )
                     transaktionDao.update(updated)
                 }
@@ -563,8 +584,8 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
                                 datumanzeige = DateTimeUtils.formatDatumanzeige(date),
                                 notiz = newNotiz,
                                 auftragsId = "$orderIdPrefix.${i + 1}",
-                                auftragsOption = 2,
-                                anzahlAnWiederholungen = targetCount.toString(),
+                                auftragsOption = effectiveOption,
+                                anzahlAnWiederholungen = finalAnzahlStr,
                                 artAnWiederholungen = newIntervalType,
                                 speziell = newSpeziell,
                                 orderVisibility = true,
@@ -614,7 +635,8 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
         dateChanged: Boolean = true,
         scheduleChanged: Boolean = true,
         balanceVisibility: Boolean = true,
-        balanceVisibilityChanged: Boolean = false
+        balanceVisibilityChanged: Boolean = false,
+        endDate: Date? = null
     ) = withContext(Dispatchers.IO) {
         database.withTransaction {
             val fromTx = transaktionDao.getById(fromTxId) ?: return@withTransaction
@@ -639,7 +661,12 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
                 scheduleChanged = scheduleChanged
             )
 
-            val hasScheduleChanged = SeriesDirtyFieldUpdater.hasScheduleChanged(
+            val effectiveOption = if (endDate != null) 3 else 2
+            val optionChanged = scheduleChanged && ((firstTx.auftragsOption ?: 2) != effectiveOption)
+            val endDateChanged = scheduleChanged && endDate != null &&
+                (firstTx.anzahlAnWiederholungen != DateTimeUtils.formatDatumanzeige(endDate))
+
+            val hasScheduleChanged = optionChanged || endDateChanged || SeriesDirtyFieldUpdater.hasScheduleChanged(
                 firstTx = firstTx,
                 currentSeriesSize = seriesFromHere.size,
                 newStartDateTicks = DateTimeUtils.dateToTicks(newStartDate),
@@ -676,7 +703,16 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
                 val signedAmount = if (isIncome) Math.abs(newAmount) else -Math.abs(newAmount)
                 val betragStr = SeriesDirtyFieldUpdater.formatGermanAmount(signedAmount)
                 val effectiveStartDate = if (dateChanged) newStartDate else DateTimeUtils.ticksToDate(firstTx.datum ?: 0L)
-                val datesList = DateTimeUtils.generateRecurringDates(effectiveStartDate, newIntervalType, newSpeziell, targetCount)
+                val datesList = if (endDate != null) {
+                    DateTimeUtils.generateRecurringDatesUntilEndDate(effectiveStartDate, endDate, newIntervalType, newSpeziell)
+                } else {
+                    DateTimeUtils.generateRecurringDates(effectiveStartDate, newIntervalType, newSpeziell, targetCount)
+                }
+                val finalAnzahlStr = if (endDate != null) {
+                    DateTimeUtils.formatDatumanzeige(endDate)
+                } else {
+                    datesList.size.toString()
+                }
 
                 val minCount = Math.min(seriesFromHere.size, datesList.size)
                 for (i in 0 until minCount) {
@@ -695,9 +731,10 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
                     val updated = dirtyUpdated.copy(
                         datum = DateTimeUtils.dateToTicks(date),
                         datumanzeige = DateTimeUtils.formatDatumanzeige(date),
+                        auftragsOption = effectiveOption,
                         artAnWiederholungen = newIntervalType,
                         speziell = newSpeziell,
-                        anzahlAnWiederholungen = targetCount.toString()
+                        anzahlAnWiederholungen = finalAnzahlStr
                     )
                     transaktionDao.update(updated)
                 }
@@ -716,8 +753,8 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
                                 datumanzeige = DateTimeUtils.formatDatumanzeige(date),
                                 notiz = newNotiz,
                                 auftragsId = "$orderIdPrefix.${startIndex + (i - seriesFromHere.size) + 1}",
-                                auftragsOption = 2,
-                                anzahlAnWiederholungen = targetCount.toString(),
+                                auftragsOption = effectiveOption,
+                                anzahlAnWiederholungen = finalAnzahlStr,
                                 artAnWiederholungen = newIntervalType,
                                 speziell = newSpeziell,
                                 orderVisibility = true,
