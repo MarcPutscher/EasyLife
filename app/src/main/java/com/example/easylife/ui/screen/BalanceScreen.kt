@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -566,6 +567,21 @@ private fun PeriodSelectorCard(
     onSelectYear: (Int) -> Unit,
     onSelectMonth: (Int?) -> Unit
 ) {
+    val yearListState = rememberLazyListState()
+    val monthListState = rememberLazyListState()
+
+    LaunchedEffect(availableYears, selectedYear) {
+        val idx = availableYears.indexOf(selectedYear)
+        if (idx >= 0) {
+            yearListState.scrollToItem((idx - 1).coerceAtLeast(0))
+        }
+    }
+
+    LaunchedEffect(selectedMonthZeroBased) {
+        val target = if (selectedMonthZeroBased != null) selectedMonthZeroBased + 1 else 0
+        monthListState.scrollToItem((target - 1).coerceAtLeast(0))
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -596,7 +612,10 @@ private fun PeriodSelectorCard(
                 }
             }
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyRow(
+                state = yearListState,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 items(availableYears) { year ->
                     FilterChip(
                         selected = year == selectedYear,
@@ -606,7 +625,10 @@ private fun PeriodSelectorCard(
                 }
             }
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyRow(
+                state = monthListState,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 item {
                     FilterChip(
                         selected = selectedMonthZeroBased == null,

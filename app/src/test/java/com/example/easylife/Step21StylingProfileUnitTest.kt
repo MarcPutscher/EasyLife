@@ -55,4 +55,33 @@ class Step21StylingProfileUnitTest {
         assertEquals(0xFFFFFFFF.toInt(), StylingProfileConverter.contrastingOnColorArgb(0xFF0B1C48.toInt()))
         assertEquals(0xFF111111.toInt(), StylingProfileConverter.contrastingOnColorArgb(0xFFE3F2FD.toInt()))
     }
+
+    @Test
+    fun hsvRoundtripAndCuratedPresets_areValidAndContrastConsistent() {
+        val sampleHexes = listOf("#FF0000", "#00FF00", "#0000FF", "#1D5CC4", "#E5B84B", "#000000", "#FFFFFF")
+        for (hex in sampleHexes) {
+            val argb = StylingProfileConverter.parseHexToArgb(hex)!!
+            val (h, s, v) = StylingProfileConverter.argbToHsv(argb)
+            val restored = StylingProfileConverter.hsvToArgb(h, s, v)
+            assertEquals("HSV roundtrip failed for $hex", argb, restored)
+        }
+
+        assertTrue("Mindestens 6 kuratierte Schnell-Vorlagen erwartet", StylingProfileConverter.presets.size >= 6)
+        for (preset in StylingProfileConverter.presets) {
+            val bgHex = preset.colors[StylingProfileConverter.KEY_HOME_BACKGROUND]
+            val bgArgb = StylingProfileConverter.parseHexToArgb(bgHex)
+            assertTrue("Ungültiger Hintergrund in Preset ${preset.name}", bgArgb != null)
+            assertEquals(
+                "Hell/Dunkel-Flag passt nicht zum Hintergrund in Preset ${preset.name}",
+                preset.isDark,
+                StylingProfileConverter.isDarkColor(bgArgb!!)
+            )
+            for ((key, value) in preset.colors) {
+                assertTrue(
+                    "Ungültiger Hex-Wert $value für $key in Preset ${preset.name}",
+                    StylingProfileConverter.parseHexToArgb(value) != null
+                )
+            }
+        }
+    }
 }

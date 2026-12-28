@@ -420,7 +420,7 @@ fun EditTransactionBottomSheet(
                                     ) {
                                         Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("+ Neuer Zweck", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                        Text("Neuer Zweck", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                     }
 
                                     FilterChip(
@@ -577,7 +577,7 @@ fun EditTransactionBottomSheet(
                                         ) {
                                             Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("+ Neuer Zweck", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                            Text("Neuer Zweck", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                         }
 
                                         FilterChip(

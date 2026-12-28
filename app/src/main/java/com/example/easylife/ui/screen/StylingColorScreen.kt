@@ -1,9 +1,12 @@
 package com.example.easylife.ui.screen
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +22,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -33,7 +39,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +48,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -50,27 +56,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.easylife.data.util.StylingColorToken
+import com.example.easylife.data.util.StylingPreset
 import com.example.easylife.data.util.StylingProfileConverter
 import com.example.easylife.ui.viewmodel.StylingColorViewModel
 
 private val QUICK_SWATCHES = listOf(
-    "#2B6AD0", "#1565C0", "#0B1C48", "#138B83", "#00838F", "#2F4F4F",
-    "#2E7D32", "#43A047", "#558B2F", "#607D8B", "#455A64", "#37474F",
-    "#EF6C00", "#E64A19", "#BF360C", "#C62828", "#6A1B9A", "#AD1457"
+    "#1D5CC4", "#64A8FF", "#0D1526", "#0E7C74", "#00796B", "#1B6E3A",
+    "#E5B84B", "#C2410C", "#C62828", "#673AB7", "#16161A", "#000000",
+    "#F4F7FB", "#EEF7F4", "#F6F2FA", "#FFFFFF"
 )
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StylingColorScreen(
     onNavigateBack: () -> Unit,
@@ -207,6 +220,9 @@ fun StylingColorScreen(
                                 val previewSecondary = StylingProfileConverter.parseHexToArgb(
                                     parsed[StylingProfileConverter.KEY_SECONDARY_ACCENT]
                                 )?.let { Color(it) } ?: MaterialTheme.colorScheme.secondary
+                                val previewBg = StylingProfileConverter.parseHexToArgb(
+                                    parsed[StylingProfileConverter.KEY_HOME_BACKGROUND]
+                                )?.let { Color(it) } ?: MaterialTheme.colorScheme.background
 
                                 val isActive = profile.id == state.activeProfileId
                                 Row(
@@ -218,14 +234,22 @@ fun StylingColorScreen(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(22.dp)
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(previewBg)
+                                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
                                             .clip(CircleShape)
                                             .background(previewPrimary)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Box(
                                         modifier = Modifier
-                                            .size(22.dp)
+                                            .size(20.dp)
                                             .clip(CircleShape)
                                             .background(previewSecondary)
                                     )
@@ -264,34 +288,33 @@ fun StylingColorScreen(
                 }
             }
 
-            // Vorlagen
+            // Kuratierte Schnell-Vorlagen mit Farbvorschau & Kontrast-Optimierung
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = "Schnell-Vorlagen",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            FilterChip(
-                                selected = !state.isUsingCustomColors,
-                                onClick = { viewModel.resetToMaterialDefault() },
-                                label = { Text("Material 3 Standard") }
+                            Text(
+                                text = "Schnell-Vorlagen (Themes)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
                             )
-                            StylingProfileConverter.presets.forEach { preset ->
-                                FilterChip(
-                                    selected = false,
-                                    onClick = { viewModel.applyPreset(preset) },
-                                    label = { Text(preset.name) }
-                                )
+                            TextButton(onClick = { viewModel.resetToMaterialDefault() }) {
+                                Text("Material 3 Standard")
                             }
+                        }
+
+                        StylingProfileConverter.presets.forEach { preset ->
+                            PresetPreviewCard(
+                                preset = preset,
+                                onClick = { viewModel.applyPreset(preset) }
+                            )
                         }
                     }
                 }
@@ -299,7 +322,7 @@ fun StylingColorScreen(
 
             item {
                 Text(
-                    text = "Farbwerte anpassen (tippen zum Ändern)",
+                    text = "Farbwerte einzeln anpassen (Farbpicker & Hex)",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -387,6 +410,110 @@ fun StylingColorScreen(
     }
 }
 
+@Composable
+private fun PresetPreviewCard(
+    preset: StylingPreset,
+    onClick: () -> Unit
+) {
+    val bgColor = StylingProfileConverter.parseHexToArgb(
+        preset.colors[StylingProfileConverter.KEY_HOME_BACKGROUND]
+    )?.let { Color(it) } ?: MaterialTheme.colorScheme.background
+    val cardColor = StylingProfileConverter.parseHexToArgb(
+        preset.colors[StylingProfileConverter.KEY_HOME_CARD_BACKGROUND]
+    )?.let { Color(it) } ?: MaterialTheme.colorScheme.surface
+    val primaryColor = StylingProfileConverter.parseHexToArgb(
+        preset.colors[StylingProfileConverter.KEY_PRIMARY_ACCENT]
+    )?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
+    val secondaryColor = StylingProfileConverter.parseHexToArgb(
+        preset.colors[StylingProfileConverter.KEY_SECONDARY_ACCENT]
+    )?.let { Color(it) } ?: MaterialTheme.colorScheme.secondary
+    val onCardText = Color(
+        StylingProfileConverter.contrastingOnColorArgb(
+            StylingProfileConverter.parseHexToArgb(preset.colors[StylingProfileConverter.KEY_HOME_CARD_BACKGROUND])
+                ?: 0xFFFFFFFF.toInt()
+        )
+    )
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = cardColor,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Mini-Vorschau-Kachel (Hintergrund + Primär + Sekundär)
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(bgColor)
+                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .background(primaryColor)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .background(secondaryColor)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = preset.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = onCardText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = primaryColor.copy(alpha = 0.18f)
+                    ) {
+                        Text(
+                            text = if (preset.isDark) "Dunkel" else "Hell",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = primaryColor,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = preset.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = onCardText.copy(alpha = 0.78f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColorPickerDialog(
@@ -395,25 +522,184 @@ private fun ColorPickerDialog(
     onDismiss: () -> Unit,
     onSelectHex: (String) -> Unit
 ) {
-    var hexInput by remember(currentHex) { mutableStateOf(currentHex) }
+    val initialArgb = remember(currentHex) {
+        StylingProfileConverter.parseHexToArgb(currentHex) ?: 0xFF1D5CC4.toInt()
+    }
+    val initialHsv = remember(initialArgb) { StylingProfileConverter.argbToHsv(initialArgb) }
+
+    var hue by remember(currentHex) { mutableFloatStateOf(initialHsv.first) }
+    var saturation by remember(currentHex) { mutableFloatStateOf(initialHsv.second) }
+    var value by remember(currentHex) { mutableFloatStateOf(initialHsv.third) }
+    var hexInput by remember(currentHex) {
+        mutableStateOf(StylingProfileConverter.argbToHex(initialArgb))
+    }
+
+    fun syncHexFromHsv(h: Float, s: Float, v: Float) {
+        val argb = StylingProfileConverter.hsvToArgb(h, s, v)
+        hexInput = StylingProfileConverter.argbToHex(argb)
+    }
+
     val parsedColor = StylingProfileConverter.parseHexToArgb(hexInput)?.let { Color(it) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(token.label) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // 1. Visuelle 2D-Sättigungs-/Helligkeits-Farbfläche (HSV-Panel)
+                val pureHueColor = Color(StylingProfileConverter.hsvToArgb(hue, 1f, 1f))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(170.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                        .pointerInput(hue) {
+                            detectTapGestures { offset ->
+                                val newS = (offset.x / size.width).coerceIn(0f, 1f)
+                                val newV = (1f - (offset.y / size.height)).coerceIn(0f, 1f)
+                                saturation = newS
+                                value = newV
+                                syncHexFromHsv(hue, newS, newV)
+                            }
+                        }
+                        .pointerInput(hue) {
+                            detectDragGestures { change, _ ->
+                                change.consume()
+                                val newS = (change.position.x / size.width).coerceIn(0f, 1f)
+                                val newV = (1f - (change.position.y / size.height)).coerceIn(0f, 1f)
+                                saturation = newS
+                                value = newV
+                                syncHexFromHsv(hue, newS, newV)
+                            }
+                        }
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.White, pureHueColor)
+                            )
+                        )
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color.Black)
+                            )
+                        )
+                        val cx = saturation.coerceIn(0f, 1f) * size.width
+                        val cy = (1f - value.coerceIn(0f, 1f)) * size.height
+                        drawCircle(
+                            color = Color.Black.copy(alpha = 0.65f),
+                            radius = 11.dp.toPx(),
+                            center = Offset(cx, cy),
+                            style = Stroke(width = 3.dp.toPx())
+                        )
+                        drawCircle(
+                            color = Color.White,
+                            radius = 9.dp.toPx(),
+                            center = Offset(cx, cy),
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                    }
+                }
+
+                // 2. Visueller Farbton-Regler (Hue 0°..360°)
+                val hueGradientColors = remember {
+                    listOf(
+                        Color(0xFFFF0000),
+                        Color(0xFFFFFF00),
+                        Color(0xFF00FF00),
+                        Color(0xFF00FFFF),
+                        Color(0xFF0000FF),
+                        Color(0xFFFF00FF),
+                        Color(0xFFFF0000)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
+                        .pointerInput(saturation, value) {
+                            detectTapGestures { offset ->
+                                val newH = ((offset.x / size.width).coerceIn(0f, 1f)) * 359.9f
+                                hue = newH
+                                syncHexFromHsv(newH, saturation, value)
+                            }
+                        }
+                        .pointerInput(saturation, value) {
+                            detectDragGestures { change, _ ->
+                                change.consume()
+                                val newH = ((change.position.x / size.width).coerceIn(0f, 1f)) * 359.9f
+                                hue = newH
+                                syncHexFromHsv(newH, saturation, value)
+                            }
+                        }
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawRect(brush = Brush.horizontalGradient(colors = hueGradientColors))
+                        val hx = (hue / 360f).coerceIn(0f, 1f) * size.width
+                        drawCircle(
+                            color = Color.Black.copy(alpha = 0.65f),
+                            radius = 11.dp.toPx(),
+                            center = Offset(hx, size.height / 2f),
+                            style = Stroke(width = 3.dp.toPx())
+                        )
+                        drawCircle(
+                            color = Color.White,
+                            radius = 9.dp.toPx(),
+                            center = Offset(hx, size.height / 2f),
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                    }
+                }
+
+                // 3. Synchronisierte Hex-Eingabe + Live-Farbvorschau
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(parsedColor ?: Color.Transparent)
+                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    OutlinedTextField(
+                        value = hexInput,
+                        onValueChange = { typed ->
+                            hexInput = typed
+                            val validArgb = StylingProfileConverter.parseHexToArgb(typed)
+                            if (validArgb != null) {
+                                val (h, s, v) = StylingProfileConverter.argbToHsv(validArgb)
+                                hue = h
+                                saturation = s
+                                value = v
+                            }
+                        },
+                        label = { Text("Hex-Farbe (z. B. #1D5CC4)") },
+                        singleLine = true,
+                        isError = parsedColor == null,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // 4. Schnell-Farbfelder (1-Tipp)
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     QUICK_SWATCHES.forEach { swatchHex ->
-                        val swatchColor = StylingProfileConverter.parseHexToArgb(swatchHex)?.let { Color(it) }
-                            ?: Color.Gray
+                        val swatchArgb = StylingProfileConverter.parseHexToArgb(swatchHex)
+                        val swatchColor = swatchArgb?.let { Color(it) } ?: Color.Gray
                         val isSelected = swatchHex.equals(hexInput.trim(), ignoreCase = true)
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(30.dp)
                                 .clip(CircleShape)
                                 .background(swatchColor)
                                 .border(
@@ -423,28 +709,17 @@ private fun ColorPickerDialog(
                                     ),
                                     CircleShape
                                 )
-                                .clickable { hexInput = swatchHex }
+                                .clickable {
+                                    hexInput = swatchHex
+                                    if (swatchArgb != null) {
+                                        val (h, s, v) = StylingProfileConverter.argbToHsv(swatchArgb)
+                                        hue = h
+                                        saturation = s
+                                        value = v
+                                    }
+                                }
                         )
                     }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(parsedColor ?: Color.Transparent)
-                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    OutlinedTextField(
-                        value = hexInput,
-                        onValueChange = { hexInput = it },
-                        label = { Text("Hex-Farbe (z. B. #2B6AD0)") },
-                        singleLine = true,
-                        isError = parsedColor == null,
-                        modifier = Modifier.weight(1f)
-                    )
                 }
             }
         },

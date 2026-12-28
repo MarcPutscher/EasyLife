@@ -1,6 +1,10 @@
 package com.example.easylife.data.util
 
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 data class StylingColorToken(
     val key: String,
@@ -12,6 +16,7 @@ data class StylingColorToken(
 data class StylingPreset(
     val name: String,
     val description: String,
+    val isDark: Boolean,
     val colors: Map<String, String>
 )
 
@@ -35,76 +40,144 @@ object StylingProfileConverter {
     const val KEY_ADD_INPUT_BG = "Hintergrund_Eingabefeld_Hinzufügen"
 
     val editableTokens: List<StylingColorToken> = listOf(
-        StylingColorToken(KEY_PRIMARY_ACCENT, "Primär- & Akzentfarbe", "Allgemein & Popups", "#2B6AD0"),
-        StylingColorToken(KEY_SECONDARY_ACCENT, "Sekundär- & Button-Farbe", "Allgemein & Popups", "#138B83"),
-        StylingColorToken(KEY_SURFACE_ACCENT, "Tertiär- / Kopfzeilen-Farbe", "Allgemein & Popups", "#0B1C48"),
-        StylingColorToken(KEY_HOME_BACKGROUND, "Hauptliste Hintergrund-Tint", "Home", "#2F4F4F"),
-        StylingColorToken(KEY_HOME_CARD_BACKGROUND, "Buchungskarten-Akzent", "Home", "#607D8B"),
+        StylingColorToken(KEY_PRIMARY_ACCENT, "Primär- & Akzentfarbe", "Allgemein & Popups", "#1D5CC4"),
+        StylingColorToken(KEY_SECONDARY_ACCENT, "Sekundär- & Button-Farbe", "Allgemein & Popups", "#0E7C74"),
+        StylingColorToken(KEY_SURFACE_ACCENT, "Tertiär- / Kopfzeilen-Farbe", "Allgemein & Popups", "#0B2545"),
+        StylingColorToken(KEY_HOME_BACKGROUND, "App-Hintergrund", "Home", "#F4F7FB"),
+        StylingColorToken(KEY_HOME_CARD_BACKGROUND, "Karten- & Surface-Farbe", "Home", "#FFFFFF"),
         StylingColorToken(KEY_HOME_EDIT_ACCENT, "Bearbeiten / Einnahmen-Akzent", "Home", "#2E7D32"),
         StylingColorToken(KEY_HOME_DELETE_ACCENT, "Löschen / Ausgaben-Akzent", "Home", "#C62828"),
-        StylingColorToken(KEY_BALANCE_HEADER, "Bilanz-Kopfzeile", "Bilanz", "#455A64"),
-        StylingColorToken(KEY_ADD_INPUT_BG, "Eingabefelder-Akzent", "Hinzufügen / Bearbeiten", "#EF6C00")
+        StylingColorToken(KEY_BALANCE_HEADER, "Bilanz-Kopfzeile", "Bilanz", "#DCE8F8"),
+        StylingColorToken(KEY_ADD_INPUT_BG, "Eingabefelder-Akzent", "Hinzufügen / Bearbeiten", "#1D5CC4")
     )
 
     val presets: List<StylingPreset> = listOf(
         StylingPreset(
             name = "EasyLife Klassik",
-            description = "Original-Farben aus EasyLife (Blau, Türkis, Tiefblau)",
+            description = "Klares Blau & Türkis mit hoher Lesbarkeit",
+            isDark = false,
             colors = mapOf(
-                KEY_PRIMARY_ACCENT to "#2B6AD0",
-                KEY_SECONDARY_ACCENT to "#138B83",
-                KEY_SURFACE_ACCENT to "#0B1C48",
-                KEY_HOME_BACKGROUND to "#2F4F4F",
-                KEY_HOME_CARD_BACKGROUND to "#607D8B",
+                KEY_PRIMARY_ACCENT to "#1D5CC4",
+                KEY_SECONDARY_ACCENT to "#0E7C74",
+                KEY_SURFACE_ACCENT to "#0B2545",
+                KEY_HOME_BACKGROUND to "#F4F7FB",
+                KEY_HOME_CARD_BACKGROUND to "#FFFFFF",
                 KEY_HOME_EDIT_ACCENT to "#2E7D32",
                 KEY_HOME_DELETE_ACCENT to "#C62828",
-                KEY_BALANCE_HEADER to "#455A64",
-                KEY_ADD_INPUT_BG to "#EF6C00"
+                KEY_BALANCE_HEADER to "#DCE8F8",
+                KEY_ADD_INPUT_BG to "#1D5CC4"
             )
         ),
         StylingPreset(
-            name = "Ozeanblau",
-            description = "Ruhiges Blau & Cyan für klare Kontraste",
+            name = "Modernes Dunkelblau / Midnight",
+            description = "Tiefes Nachtblau mit klarem Eisblau-Kontrast",
+            isDark = true,
             colors = mapOf(
-                KEY_PRIMARY_ACCENT to "#1565C0",
-                KEY_SECONDARY_ACCENT to "#00838F",
-                KEY_SURFACE_ACCENT to "#0D47A1",
-                KEY_HOME_BACKGROUND to "#E3F2FD",
-                KEY_HOME_CARD_BACKGROUND to "#1E88E5",
-                KEY_HOME_EDIT_ACCENT to "#2E7D32",
-                KEY_HOME_DELETE_ACCENT to "#C62828",
-                KEY_BALANCE_HEADER to "#0277BD",
-                KEY_ADD_INPUT_BG to "#00ACC1"
+                KEY_PRIMARY_ACCENT to "#64A8FF",
+                KEY_SECONDARY_ACCENT to "#4DD0C4",
+                KEY_SURFACE_ACCENT to "#1B3358",
+                KEY_HOME_BACKGROUND to "#0D1526",
+                KEY_HOME_CARD_BACKGROUND to "#16223B",
+                KEY_HOME_EDIT_ACCENT to "#66BB6A",
+                KEY_HOME_DELETE_ACCENT to "#EF5350",
+                KEY_BALANCE_HEADER to "#1E3054",
+                KEY_ADD_INPUT_BG to "#64A8FF"
             )
         ),
         StylingPreset(
-            name = "Waldgrün",
-            description = "Natürliche Grüntöne für entspanntes Lesen",
+            name = "Smaragd / Waldgrün",
+            description = "Sattes Smaragdgrün auf ruhigem Natur-Weiß",
+            isDark = false,
             colors = mapOf(
-                KEY_PRIMARY_ACCENT to "#2E7D32",
-                KEY_SECONDARY_ACCENT to "#558B2F",
-                KEY_SURFACE_ACCENT to "#1B5E20",
-                KEY_HOME_BACKGROUND to "#E8F5E9",
-                KEY_HOME_CARD_BACKGROUND to "#43A047",
+                KEY_PRIMARY_ACCENT to "#1B6E3A",
+                KEY_SECONDARY_ACCENT to "#2E7D5B",
+                KEY_SURFACE_ACCENT to "#0F4C29",
+                KEY_HOME_BACKGROUND to "#F2F7F3",
+                KEY_HOME_CARD_BACKGROUND to "#FFFFFF",
                 KEY_HOME_EDIT_ACCENT to "#1B5E20",
-                KEY_HOME_DELETE_ACCENT to "#B71C1C",
-                KEY_BALANCE_HEADER to "#33691E",
-                KEY_ADD_INPUT_BG to "#689F38"
+                KEY_HOME_DELETE_ACCENT to "#C62828",
+                KEY_BALANCE_HEADER to "#D8ECDF",
+                KEY_ADD_INPUT_BG to "#1B6E3A"
             )
         ),
         StylingPreset(
-            name = "Abendrot",
-            description = "Warme Terrakotta- und Bernsteintöne",
+            name = "Warmes Anthrazit / Gold",
+            description = "Edles Dunkel-Anthrazit mit warmem Gold-Akzent",
+            isDark = true,
             colors = mapOf(
-                KEY_PRIMARY_ACCENT to "#BF360C",
-                KEY_SECONDARY_ACCENT to "#D84315",
-                KEY_SURFACE_ACCENT to "#6D1B09",
-                KEY_HOME_BACKGROUND to "#FBE9E7",
-                KEY_HOME_CARD_BACKGROUND to "#E64A19",
+                KEY_PRIMARY_ACCENT to "#E5B84B",
+                KEY_SECONDARY_ACCENT to "#D4A44C",
+                KEY_SURFACE_ACCENT to "#3A3222",
+                KEY_HOME_BACKGROUND to "#16161A",
+                KEY_HOME_CARD_BACKGROUND to "#232329",
+                KEY_HOME_EDIT_ACCENT to "#66BB6A",
+                KEY_HOME_DELETE_ACCENT to "#EF5350",
+                KEY_BALANCE_HEADER to "#2C2820",
+                KEY_ADD_INPUT_BG to "#E5B84B"
+            )
+        ),
+        StylingPreset(
+            name = "Helles Mint / Salbei",
+            description = "Luftiges Salbeigrün & Petrol, angenehm für die Augen",
+            isDark = false,
+            colors = mapOf(
+                KEY_PRIMARY_ACCENT to "#00796B",
+                KEY_SECONDARY_ACCENT to "#4E8C75",
+                KEY_SURFACE_ACCENT to "#004D40",
+                KEY_HOME_BACKGROUND to "#EEF7F4",
+                KEY_HOME_CARD_BACKGROUND to "#FFFFFF",
                 KEY_HOME_EDIT_ACCENT to "#2E7D32",
-                KEY_HOME_DELETE_ACCENT to "#B71C1C",
-                KEY_BALANCE_HEADER to "#8D2B0B",
-                KEY_ADD_INPUT_BG to "#F4511E"
+                KEY_HOME_DELETE_ACCENT to "#C62828",
+                KEY_BALANCE_HEADER to "#D5ECE6",
+                KEY_ADD_INPUT_BG to "#00796B"
+            )
+        ),
+        StylingPreset(
+            name = "Klassisches Violett / Lavendel",
+            description = "Elegantes Violett auf zartem Lavendel-Hintergrund",
+            isDark = false,
+            colors = mapOf(
+                KEY_PRIMARY_ACCENT to "#673AB7",
+                KEY_SECONDARY_ACCENT to "#7E57C2",
+                KEY_SURFACE_ACCENT to "#4527A0",
+                KEY_HOME_BACKGROUND to "#F6F2FA",
+                KEY_HOME_CARD_BACKGROUND to "#FFFFFF",
+                KEY_HOME_EDIT_ACCENT to "#2E7D32",
+                KEY_HOME_DELETE_ACCENT to "#C62828",
+                KEY_BALANCE_HEADER to "#E7DDF5",
+                KEY_ADD_INPUT_BG to "#673AB7"
+            )
+        ),
+        StylingPreset(
+            name = "OLED Dark (Schwarz-Weiß)",
+            description = "Maximaler Kontrast auf echtem OLED-Schwarz",
+            isDark = true,
+            colors = mapOf(
+                KEY_PRIMARY_ACCENT to "#FFFFFF",
+                KEY_SECONDARY_ACCENT to "#CFD8DC",
+                KEY_SURFACE_ACCENT to "#26262B",
+                KEY_HOME_BACKGROUND to "#000000",
+                KEY_HOME_CARD_BACKGROUND to "#141417",
+                KEY_HOME_EDIT_ACCENT to "#66BB6A",
+                KEY_HOME_DELETE_ACCENT to "#EF5350",
+                KEY_BALANCE_HEADER to "#1F1F24",
+                KEY_ADD_INPUT_BG to "#FFFFFF"
+            )
+        ),
+        StylingPreset(
+            name = "Abendrot / Terrakotta",
+            description = "Warme Terrakotta-Akzente auf hellem Sand-Ton",
+            isDark = false,
+            colors = mapOf(
+                KEY_PRIMARY_ACCENT to "#C2410C",
+                KEY_SECONDARY_ACCENT to "#9A3412",
+                KEY_SURFACE_ACCENT to "#7C2D12",
+                KEY_HOME_BACKGROUND to "#FDF6F2",
+                KEY_HOME_CARD_BACKGROUND to "#FFFFFF",
+                KEY_HOME_EDIT_ACCENT to "#2E7D32",
+                KEY_HOME_DELETE_ACCENT to "#B91C1C",
+                KEY_BALANCE_HEADER to "#FBE4D8",
+                KEY_ADD_INPUT_BG to "#C2410C"
             )
         )
     )
@@ -181,18 +254,80 @@ object StylingProfileConverter {
 
     fun normalizeHex(hex: String): String? {
         val argb = parseHexToArgb(hex) ?: return null
+        return argbToHex(argb)
+    }
+
+    fun argbToHex(argb: Int): String {
         val rgb = argb and 0x00FFFFFF
         return String.format(Locale.US, "#%06X", rgb)
     }
 
     /**
-     * Berechnet eine gut lesbare Textfarbe (Schwarz oder Weiß) für einen gegebenen Hintergrund-ARGB-Wert.
+     * Berechnet die wahrgenommene Helligkeit (0.0 = schwarz .. 1.0 = weiß).
+     */
+    fun relativeLuminance(argb: Int): Double {
+        val r = ((argb shr 16) and 0xFF) / 255.0
+        val g = ((argb shr 8) and 0xFF) / 255.0
+        val b = (argb and 0xFF) / 255.0
+        return 0.299 * r + 0.587 * g + 0.114 * b
+    }
+
+    fun isDarkColor(argb: Int): Boolean = relativeLuminance(argb) < 0.45
+
+    /**
+     * Berechnet eine gut lesbare Textfarbe (Dunkel oder Weiß) für einen gegebenen Hintergrund-ARGB-Wert.
      */
     fun contrastingOnColorArgb(backgroundArgb: Int): Int {
-        val r = ((backgroundArgb shr 16) and 0xFF) / 255.0
-        val g = ((backgroundArgb shr 8) and 0xFF) / 255.0
-        val b = (backgroundArgb and 0xFF) / 255.0
-        val luminance = 0.299 * r + 0.587 * g + 0.114 * b
-        return if (luminance > 0.55) 0xFF111111.toInt() else 0xFFFFFFFF.toInt()
+        return if (relativeLuminance(backgroundArgb) > 0.55) 0xFF111111.toInt() else 0xFFFFFFFF.toInt()
+    }
+
+    /**
+     * Konvertiert einen ARGB-Int in HSV: Triple(hue [0..360), saturation [0..1], value [0..1]).
+     */
+    fun argbToHsv(argb: Int): Triple<Float, Float, Float> {
+        val r = ((argb shr 16) and 0xFF) / 255f
+        val g = ((argb shr 8) and 0xFF) / 255f
+        val b = (argb and 0xFF) / 255f
+
+        val maxC = max(r, max(g, b))
+        val minC = min(r, min(g, b))
+        val delta = maxC - minC
+
+        val hue = when {
+            delta < 1e-6f -> 0f
+            maxC == r -> 60f * (((g - b) / delta) % 6f)
+            maxC == g -> 60f * (((b - r) / delta) + 2f)
+            else -> 60f * (((r - g) / delta) + 4f)
+        }.let { if (it < 0f) it + 360f else it }
+
+        val sat = if (maxC < 1e-6f) 0f else delta / maxC
+        return Triple(hue.coerceIn(0f, 360f), sat.coerceIn(0f, 1f), maxC.coerceIn(0f, 1f))
+    }
+
+    /**
+     * Konvertiert HSV (hue [0..360], saturation [0..1], value [0..1]) in einen voll deckenden ARGB-Int.
+     */
+    fun hsvToArgb(hue: Float, saturation: Float, value: Float): Int {
+        val h = ((hue % 360f) + 360f) % 360f
+        val s = saturation.coerceIn(0f, 1f)
+        val v = value.coerceIn(0f, 1f)
+
+        val c = v * s
+        val x = c * (1f - abs(((h / 60f) % 2f) - 1f))
+        val m = v - c
+
+        val (r1, g1, b1) = when {
+            h < 60f -> Triple(c, x, 0f)
+            h < 120f -> Triple(x, c, 0f)
+            h < 180f -> Triple(0f, c, x)
+            h < 240f -> Triple(0f, x, c)
+            h < 300f -> Triple(x, 0f, c)
+            else -> Triple(c, 0f, x)
+        }
+
+        val r = ((r1 + m) * 255f).roundToInt().coerceIn(0, 255)
+        val g = ((g1 + m) * 255f).roundToInt().coerceIn(0, 255)
+        val b = ((b1 + m) * 255f).roundToInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
     }
 }

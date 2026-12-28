@@ -25,3 +25,12 @@
 - [x] Schritt 19: Dauerauftrag-Feinschliff (`Add_Order` / `Edit_Order` / `Edit_Item_With_Order`) – Enddatum (`Option = 3`) in Erstellen & Bearbeiten, `Balance_Visibility`-Schalter, `Revive_Switch` (EditID = 2) & Entfernen verbleibender Platzhalter-Dateien
 - [x] Schritt 20: Benachrichtigungen (`NotificationEntity`, `NotificationService`, lokale Android-Notifications & Verwaltung in Einstellungen) & detaillierter Metadaten-Dialog (`MetaData_Popup`)
 - [x] Schritt 21: Stylingprofile (`StylingprofileEntity`, `StylingService` mit `key=value+`-Serialisierung & Live-Theme in Compose), Backup-Vorschau (`Show_Content_of_Backup`) & Backup-Teilen (`FileProvider`) + finaler Gesamt-Testlauf
+
+## Phase 3: UI/UX-Feinschliff-Sprint
+
+- [x] UX 1: Kompakter, aufgeräumter Home-Screen – Fokus auf Stand, Zeitraum, Budget & Transaktionsliste; Suche einklappbar & sekundäre Filter/Werkzeuge platzsparend im TopAppBar-Menü
+- [x] UX 2: Standard-Zeitraum auf aktuellen Monat (`HomeViewPeriod.currentMonth()`) & automatischer Fokus/Scroll aller Jahres-/Monats-Auswahllisten (Home, Bilanz, Vergleichen) auf das aktuelle bzw. ausgewählte Jahr
+- [x] UX 3: Vergleichen-Screen (`CompareScreen`) Drilldown – Kategorien & einzelne Zweck-Chips öffnen ein `ModalBottomSheet` mit allen zugehörigen Einzeltransaktionen (Zeitraum 1 vs. 2)
+- [x] UX 4: Doppeltes „+“ in der Zweck-Auswahlliste (`EditTransactionBottomSheet` & `AddOrderScreen`) auf sauberes `Neuer Zweck` mit einzelnem Plus-Icon bereinigt
+- [x] UX 5: Stylingprofile – interaktiver visueller HSV-Farbpicker (2D-Sättigungs-/Helligkeitsfläche + Farbton-Regler + Swatches) live synchronisiert mit Hex-Texteingabe
+- [x] UX 6: Stylingprofile – 8 harmonische, kontrastgeprüfte Schnell-Vorlagen (Hell & Dunkel) mit vollständiger Material-3-Kontrast-Ableitung in `EasyLifeTheme`

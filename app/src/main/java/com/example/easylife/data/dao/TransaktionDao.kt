@@ -225,6 +225,20 @@ interface TransaktionDao {
     ): List<TransaktionEntity>
 
     @Query("""
+        SELECT * FROM Transaktion
+        WHERE (Content_Visibility = 1 OR Content_Visibility IS NULL)
+          AND (Balance_Visibility = 1 OR Balance_Visibility IS NULL)
+          AND Datum >= :startTicks
+          AND Datum <= :endTicks
+          AND Zweck IS NOT NULL
+        ORDER BY Datum DESC
+    """)
+    suspend fun getBalanceTransactionsInRange(
+        startTicks: Long,
+        endTicks: Long
+    ): List<TransaktionEntity>
+
+    @Query("""
         SELECT MIN(Datum) AS minTicks, MAX(Datum) AS maxTicks
         FROM Transaktion
         WHERE (Content_Visibility = 1 OR Content_Visibility IS NULL)

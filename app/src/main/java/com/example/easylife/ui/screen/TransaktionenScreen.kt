@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -42,12 +45,15 @@ import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -97,6 +103,7 @@ import com.example.easylife.ui.viewmodel.AccountFilter
 import com.example.easylife.ui.viewmodel.SaldoUiState
 import com.example.easylife.ui.viewmodel.TransaktionViewModel
 import kotlinx.coroutines.launch
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -133,9 +140,16 @@ fun TransaktionenScreen(
     var showSearchFilterDialog by remember { mutableStateOf(false) }
     var showCalculatorListDialog by remember { mutableStateOf(false) }
     var showBudgetDialog by remember { mutableStateOf(false) }
+    var isSearchExpanded by remember { mutableStateOf(false) }
+    var showOptionsMenu by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    val hasActiveFilterOrOption = selectedAccountFilter != AccountFilter.ALL ||
+        groupingMode == GroupingMode.BY_ZWECK ||
+        searchFilterConfig.isFilterActive ||
+        calculatorState.isEnabled ||
+        showMoreDetails
 
     LaunchedEffect(Unit) {
         viewModel.reloadPreferences()
@@ -146,62 +160,121 @@ fun TransaktionenScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
-                            text = "EasyLife Haushaltsbuch",
-                            style = MaterialTheme.typography.titleLarge
+                            text = "EasyLife",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "${viewPeriod.displayLabel()} · ${lazyPagingItems.itemCount} Einträge",
+                            text = "· ${lazyPagingItems.itemCount} Einträge",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         )
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showBudgetDialog = true }) {
+                    IconButton(onClick = { isSearchExpanded = !isSearchExpanded }) {
                         Icon(
-                            imageVector = Icons.Default.AccountBalanceWallet,
-                            contentDescription = "Budgets verwalten",
-                            tint = if (budgets.isNotEmpty()) {
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Suche ein-/ausblenden",
+                            tint = if (isSearchExpanded || searchQuery.isNotBlank()) {
                                 MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.onPrimaryContainer
                             }
                         )
                     }
-                    IconButton(onClick = { viewModel.toggleCalculatorMode() }) {
-                        Icon(
-                            imageVector = Icons.Default.Calculate,
-                            contentDescription = "Summenrechner umschalten",
-                            tint = if (calculatorState.isEnabled) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onPrimaryContainer
+
+                    Box {
+                        IconButton(onClick = { showOptionsMenu = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Tune,
+                                contentDescription = "Filter & Werkzeuge",
+                                tint = if (hasActiveFilterOrOption) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                }
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showOptionsMenu,
+                            onDismissRequest = { showOptionsMenu = false }
+                        ) {
+                            Text(
+                                text = "Konto filtern",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                            )
+                            AccountFilter.entries.forEach { filter ->
+                                DropdownMenuItem(
+                                    text = { Text(filter.label) },
+                                    trailingIcon = if (selectedAccountFilter == filter) {
+                                        { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                                    } else null,
+                                    onClick = {
+                                        viewModel.onAccountFilterSelected(filter)
+                                        showOptionsMenu = false
+                                    }
+                                )
                             }
-                        )
-                    }
-                    IconButton(onClick = { viewModel.toggleGroupingMode() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Sort,
-                            contentDescription = "Gruppierung wechseln (${groupingMode.label})",
-                            tint = if (groupingMode == GroupingMode.BY_ZWECK) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            }
-                        )
-                    }
-                    IconButton(onClick = { viewModel.toggleMoreDetails() }) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = "Mehr Details umschalten",
-                            tint = if (showMoreDetails) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            }
-                        )
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                            DropdownMenuItem(
+                                text = { Text("Gruppierung: ${groupingMode.label}") },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null) },
+                                onClick = {
+                                    viewModel.toggleGroupingMode()
+                                    showOptionsMenu = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Budgets verwalten") },
+                                leadingIcon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null) },
+                                onClick = {
+                                    showOptionsMenu = false
+                                    showBudgetDialog = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (calculatorState.isEnabled) "Summenrechner ausblenden" else "Summenrechner aktivieren"
+                                    )
+                                },
+                                leadingIcon = { Icon(Icons.Default.Calculate, contentDescription = null) },
+                                onClick = {
+                                    viewModel.toggleCalculatorMode()
+                                    showOptionsMenu = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Suchfilter (7 Schalter)") },
+                                leadingIcon = { Icon(Icons.Default.FilterList, contentDescription = null) },
+                                onClick = {
+                                    showOptionsMenu = false
+                                    showSearchFilterDialog = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(if (showMoreDetails) "Weniger Details anzeigen" else "Mehr Details anzeigen")
+                                },
+                                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
+                                onClick = {
+                                    viewModel.toggleMoreDetails()
+                                    showOptionsMenu = false
+                                }
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -226,152 +299,14 @@ fun TransaktionenScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // 1. Suche, Zeitraum & Filter-Kapsel
+            // Kompakter Kopfbereich: Stand, Zeitraum & Budget (Suche & Rechner einklappbar)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { viewModel.onSearchQueryChanged(it) },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = {
-                        Text(
-                            if (searchFilterConfig.quersuche) {
-                                "Quersuche über alle Zeiträume..."
-                            } else {
-                                "Suche nach Zweck, Notiz, Betrag..."
-                            }
-                        )
-                    },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Suchen") },
-                    trailingIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (searchQuery.isNotBlank()) {
-                                IconButton(onClick = { viewModel.saveSearchSuggestion(searchQuery) }) {
-                                    Icon(
-                                        imageVector = Icons.Default.BookmarkAdd,
-                                        contentDescription = "Suchbegriff merken"
-                                    )
-                                }
-                                IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
-                                    Icon(Icons.Default.Clear, contentDescription = "Löschen")
-                                }
-                            }
-                            IconButton(onClick = { showSearchFilterDialog = true }) {
-                                Icon(
-                                    imageVector = Icons.Default.FilterList,
-                                    contentDescription = "Suchfilter",
-                                    tint = if (searchFilterConfig.isFilterActive) {
-                                        Color(0xFF2E7D32)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
-                                )
-                            }
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(
-                        onSearch = { viewModel.saveSearchSuggestion(searchQuery) }
-                    ),
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.medium
-                )
-
-                // Suchvorschläge (1:1 SearchSuggestionService)
-                val matchingSuggestions = remember(suggestions, searchQuery) {
-                    if (searchQuery.isBlank()) {
-                        suggestions.take(8)
-                    } else {
-                        suggestions.filter {
-                            it.suggestionValue?.contains(searchQuery.trim(), ignoreCase = true) == true
-                        }.take(8)
-                    }
-                }
-                if (matchingSuggestions.isNotEmpty()) {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(matchingSuggestions, key = { it.id }) { suggestion ->
-                            val label = suggestion.suggestionValue ?: ""
-                            if (label.isNotBlank()) {
-                                InputChip(
-                                    selected = searchQuery.equals(label, ignoreCase = true),
-                                    onClick = { viewModel.onSearchQueryChanged(label) },
-                                    label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                                    trailingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = "Vorschlag entfernen",
-                                            modifier = Modifier
-                                                .size(14.dp)
-                                                .clickable { viewModel.deleteSearchSuggestion(suggestion.id) }
-                                        )
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Zeitraum-Leiste (Monat / Jahr / Alle) + Gruppierungs-Anzeige
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    if (viewPeriod !is HomeViewPeriod.All) {
-                        IconButton(
-                            onClick = { viewModel.shiftPeriod(-1) },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Vorheriger Zeitraum")
-                        }
-                    }
-
-                    FilterChip(
-                        selected = viewPeriod !is HomeViewPeriod.All,
-                        onClick = { showPeriodPickerDialog = true },
-                        label = { Text(viewPeriod.displayLabel()) }
-                    )
-
-                    if (viewPeriod !is HomeViewPeriod.All) {
-                        IconButton(
-                            onClick = { viewModel.shiftPeriod(1) },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Nächster Zeitraum")
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    FilterChip(
-                        selected = groupingMode == GroupingMode.BY_ZWECK,
-                        onClick = { viewModel.toggleGroupingMode() },
-                        label = { Text("Gruppe: ${groupingMode.label}") }
-                    )
-                }
-
-                // 2. Konten-Filter Chips
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AccountFilter.entries.forEach { filter ->
-                        FilterChip(
-                            selected = selectedAccountFilter == filter,
-                            onClick = { viewModel.onAccountFilterSelected(filter) },
-                            label = { Text(filter.label) }
-                        )
-                    }
-                }
-
-                // 3. Saldo-Kapsel (Kontostand inkl. klickbarem Stichtag)
+                // 1. Kompakter Stand (Kontostand + Briefumschlag auf Tipp + Stichtag)
                 SaldoHeaderCard(
                     saldoUiState = saldoUiState,
                     onToggleLetterSaldo = { viewModel.toggleLetterSaldoVisibility() },
@@ -379,7 +314,97 @@ fun TransaktionenScreen(
                     onResetSaldoDate = { viewModel.resetSaldoDateToToday() }
                 )
 
-                // 3a. Live Budget-Fortschrittsbalken (sobald mindestens ein Budget existiert)
+                // 2. Kompakte Zeitraum-Leiste (< Dezember 2026 > + Heute-Sprung)
+                val currentMonthPeriod = remember { HomeViewPeriod.currentMonth() }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (viewPeriod !is HomeViewPeriod.All) {
+                            IconButton(
+                                onClick = { viewModel.shiftPeriod(-1) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Vorheriger Zeitraum")
+                            }
+                        }
+
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                            modifier = Modifier.clickable { showPeriodPickerDialog = true }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CalendarToday,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = viewPeriod.displayLabel(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                        }
+
+                        if (viewPeriod !is HomeViewPeriod.All) {
+                            IconButton(
+                                onClick = { viewModel.shiftPeriod(1) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Nächster Zeitraum")
+                            }
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (viewPeriod != currentMonthPeriod) {
+                            TextButton(
+                                onClick = { viewModel.selectCurrentMonth() },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.height(30.dp)
+                            ) {
+                                Text("Heute", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                        if (selectedAccountFilter != AccountFilter.ALL) {
+                            InputChip(
+                                selected = true,
+                                onClick = { viewModel.onAccountFilterSelected(AccountFilter.ALL) },
+                                label = { Text(selectedAccountFilter.label, style = MaterialTheme.typography.labelSmall) },
+                                trailingIcon = {
+                                    Icon(Icons.Default.Close, contentDescription = "Filter entfernen", modifier = Modifier.size(14.dp))
+                                },
+                                modifier = Modifier.height(28.dp)
+                            )
+                        }
+                        if (groupingMode == GroupingMode.BY_ZWECK) {
+                            InputChip(
+                                selected = true,
+                                onClick = { viewModel.toggleGroupingMode() },
+                                label = { Text("Zweck", style = MaterialTheme.typography.labelSmall) },
+                                trailingIcon = {
+                                    Icon(Icons.Default.Close, contentDescription = "Gruppierung zurücksetzen", modifier = Modifier.size(14.dp))
+                                },
+                                modifier = Modifier.height(28.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 3. Budget-Fortschrittsbalken (sobald mindestens ein Budget existiert)
                 budgets.firstOrNull()?.let { primaryBudget ->
                     BudgetProgressStripCard(
                         primaryBudget = primaryBudget,
@@ -389,7 +414,96 @@ fun TransaktionenScreen(
                     )
                 }
 
-                // 3b. Summenrechner-Leiste (1:1 Port von Calculator in Home_Page)
+                // 4. Einklappbare Suche + Suchvorschläge (nur bei Bedarf sichtbar)
+                AnimatedVisibility(visible = isSearchExpanded || searchQuery.isNotBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { viewModel.onSearchQueryChanged(it) },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = {
+                                Text(
+                                    if (searchFilterConfig.quersuche) {
+                                        "Quersuche über alle Zeiträume..."
+                                    } else {
+                                        "Suche nach Zweck, Notiz, Betrag..."
+                                    }
+                                )
+                            },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Suchen") },
+                            trailingIcon = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (searchQuery.isNotBlank()) {
+                                        IconButton(onClick = { viewModel.saveSearchSuggestion(searchQuery) }) {
+                                            Icon(
+                                                imageVector = Icons.Default.BookmarkAdd,
+                                                contentDescription = "Suchbegriff merken"
+                                            )
+                                        }
+                                        IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
+                                            Icon(Icons.Default.Clear, contentDescription = "Löschen")
+                                        }
+                                    }
+                                    IconButton(onClick = { showSearchFilterDialog = true }) {
+                                        Icon(
+                                            imageVector = Icons.Default.FilterList,
+                                            contentDescription = "Suchfilter",
+                                            tint = if (searchFilterConfig.isFilterActive) {
+                                                Color(0xFF2E7D32)
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                        )
+                                    }
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(
+                                onSearch = { viewModel.saveSearchSuggestion(searchQuery) }
+                            ),
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.medium
+                        )
+
+                        val matchingSuggestions = remember(suggestions, searchQuery) {
+                            if (searchQuery.isBlank()) {
+                                suggestions.take(8)
+                            } else {
+                                suggestions.filter {
+                                    it.suggestionValue?.contains(searchQuery.trim(), ignoreCase = true) == true
+                                }.take(8)
+                            }
+                        }
+                        if (matchingSuggestions.isNotEmpty()) {
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(matchingSuggestions, key = { it.id }) { suggestion ->
+                                    val label = suggestion.suggestionValue ?: ""
+                                    if (label.isNotBlank()) {
+                                        InputChip(
+                                            selected = searchQuery.equals(label, ignoreCase = true),
+                                            onClick = { viewModel.onSearchQueryChanged(label) },
+                                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                                            trailingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Default.Close,
+                                                    contentDescription = "Vorschlag entfernen",
+                                                    modifier = Modifier
+                                                        .size(14.dp)
+                                                        .clickable { viewModel.deleteSearchSuggestion(suggestion.id) }
+                                                )
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 5. Summenrechner-Leiste (nur wenn über Menü aktiviert)
                 AnimatedVisibility(visible = calculatorState.isEnabled) {
                     val calcColor = when {
                         calculatorState.totalSum > 0.0 -> Color(0xFF2E7D32)
@@ -403,7 +517,7 @@ fun TransaktionenScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(
@@ -888,7 +1002,7 @@ fun SaldoHeaderCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -897,8 +1011,8 @@ fun SaldoHeaderCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Aktueller Kontostand (Stand)",
-                        style = MaterialTheme.typography.titleMedium,
+                        text = "Stand",
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Row(
@@ -907,7 +1021,7 @@ fun SaldoHeaderCard(
                     ) {
                         Text(
                             text = saldoUiState.saldoDateText,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelSmall,
                             color = if (saldoUiState.isCustomSaldoDate) {
                                 MaterialTheme.colorScheme.primary
                             } else {
@@ -918,12 +1032,12 @@ fun SaldoHeaderCard(
                         )
                         IconButton(
                             onClick = onChangeSaldoDateClick,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(20.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.CalendarToday,
                                 contentDescription = "Saldo-Stichtag ändern",
-                                modifier = Modifier.size(14.dp),
+                                modifier = Modifier.size(13.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -941,7 +1055,7 @@ fun SaldoHeaderCard(
 
                 Text(
                     text = String.format(Locale.GERMANY, "%.2f €", saldoUiState.mainSaldo),
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = mainSaldoColor
                 )
@@ -1156,26 +1270,47 @@ private fun HomePeriodPickerDialog(
     onDismiss: () -> Unit,
     onSelect: (HomeViewPeriod) -> Unit
 ) {
+    val currentYear = remember { Calendar.getInstance().get(Calendar.YEAR) }
     val defaultYear = when (currentPeriod) {
         is HomeViewPeriod.Year -> currentPeriod.year
         is HomeViewPeriod.Month -> currentPeriod.year
-        HomeViewPeriod.All -> availableYears.firstOrNull() ?: java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+        HomeViewPeriod.All -> currentYear
     }
     var selectedYear by remember { mutableIntStateOf(defaultYear) }
+    val yearListState = rememberLazyListState()
+
+    LaunchedEffect(availableYears, selectedYear) {
+        val targetIndex = availableYears.indexOf(selectedYear)
+            .takeIf { it >= 0 }
+            ?: availableYears.indexOf(currentYear).takeIf { it >= 0 }
+            ?: 0
+        yearListState.scrollToItem((targetIndex - 1).coerceAtLeast(0))
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Zeitraum wählen") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilterChip(
-                    selected = currentPeriod is HomeViewPeriod.All,
-                    onClick = { onSelect(HomeViewPeriod.All) },
-                    label = { Text("Alle Zeiträume anzeigen") }
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val thisMonth = remember { HomeViewPeriod.currentMonth() }
+                    FilterChip(
+                        selected = currentPeriod == thisMonth,
+                        onClick = { onSelect(thisMonth) },
+                        label = { Text("Aktueller Monat") }
+                    )
+                    FilterChip(
+                        selected = currentPeriod is HomeViewPeriod.All,
+                        onClick = { onSelect(HomeViewPeriod.All) },
+                        label = { Text("Alle Zeiträume") }
+                    )
+                }
 
                 Text("Jahr", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyRow(
+                    state = yearListState,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     items(availableYears) { y ->
                         FilterChip(
                             selected = y == selectedYear,

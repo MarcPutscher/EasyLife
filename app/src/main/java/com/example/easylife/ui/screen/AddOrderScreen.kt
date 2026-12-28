@@ -207,7 +207,7 @@ fun AddOrderScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("+ Neuer Zweck hinzufügen", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                    Text("Neuer Zweck", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                 }
                             },
                             onClick = {

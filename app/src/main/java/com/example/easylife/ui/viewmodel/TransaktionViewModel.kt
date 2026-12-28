@@ -53,7 +53,7 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
 
     val searchQuery = MutableStateFlow("")
     val selectedAccountFilter = MutableStateFlow(AccountFilter.ALL)
-    val viewPeriod = MutableStateFlow<HomeViewPeriod>(HomeViewPeriod.All)
+    val viewPeriod = MutableStateFlow<HomeViewPeriod>(HomeViewPeriod.currentMonth())
     val groupingMode = MutableStateFlow(GroupingMode.BY_DATE)
     val searchFilterConfig = MutableStateFlow(com.example.easylife.data.util.SearchFilterConfig.loadFrom(prefs))
     val showMoreDetails = MutableStateFlow(prefs.getBoolean(DatabaseBackupHelper.KEY_MORE_DETAIL_TRANSAKTION, false))
@@ -198,6 +198,10 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
     fun selectPeriod(period: HomeViewPeriod) {
         viewPeriod.value = period
         viewModelScope.launch { refreshBudgets() }
+    }
+
+    fun selectCurrentMonth() {
+        selectPeriod(HomeViewPeriod.currentMonth())
     }
 
     fun shiftPeriod(delta: Int) {
