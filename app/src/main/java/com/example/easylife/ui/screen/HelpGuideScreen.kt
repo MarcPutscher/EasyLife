@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
@@ -733,6 +734,7 @@ private fun InteractiveDemoContainer(demoType: HelpDemoType) {
                 HelpDemoType.HOME_PERIOD_SWITCH -> DemoHomePeriodSwitch()
                 HelpDemoType.HOME_BUDGET_SWIPE -> DemoBudgetSwipePager()
                 HelpDemoType.BOOKING_CREATE_SINGLE -> DemoSingleBookingCreate()
+                HelpDemoType.BOOKING_RECEIPT_SCANNER -> DemoBookingReceiptScanner()
                 HelpDemoType.BOOKING_ZWECK_SAFETY -> DemoZweckSafetySwitch()
                 HelpDemoType.BOOKING_COMPLEMENTARY -> DemoComplementaryBooking()
                 HelpDemoType.HOME_FILTERS_SORT_DETAILS -> DemoHomeFiltersSortDetails()
@@ -2375,6 +2377,73 @@ private fun DemoTipMultiProfilesSwitch() {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoBookingReceiptScanner() {
+    var scanned by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedButton(
+            onClick = { scanned = !scanned },
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(vertical = 6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = if (scanned) "Vorschau zurücksetzen" else "Beispiel-Kassenzettel scannen (REWE)",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (!scanned) {
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PulsingTapDot()
+                    Text(
+                        text = "Tippen Sie oben auf den Knopf, um zu sehen, wie Betrag, Datum und Notiz offline aus einem Bon übernommen werden.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Erkannter Betrag:", style = MaterialTheme.typography.labelSmall)
+                        Text("34,89 €", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color(0xFFD32F2F))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Erkanntes Datum:", style = MaterialTheme.typography.labelSmall)
+                        Text("14.03.2026", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text(
+                        text = "Notiz: Einkauf bei REWE: Vollmilch, Bauernbrot, Gouda",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
     }

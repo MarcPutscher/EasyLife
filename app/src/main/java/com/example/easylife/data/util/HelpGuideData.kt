@@ -29,6 +29,7 @@ enum class HelpDemoType {
     HOME_PERIOD_SWITCH,
     HOME_BUDGET_SWIPE,
     BOOKING_CREATE_SINGLE,
+    BOOKING_RECEIPT_SCANNER,
     BOOKING_ZWECK_SAFETY,
     BOOKING_COMPLEMENTARY,
     HOME_FILTERS_SORT_DETAILS,
@@ -79,13 +80,14 @@ data class HelpArticle(
 )
 
 /**
- * Vollständiger Einsteiger-Katalog (34 Themen über alle App-Funktionen inkl. Tipps & Workflows)
+ * Vollständiger Einsteiger-Katalog (35 Themen über alle App-Funktionen inkl. Kassenzettel-Scanner & Tipps)
  * sowie wischbare Praxis-Tipps und Echtzeit-Suchindex inkl. Alltagsbegriffen & Synonymen.
  */
 object HelpGuideRepository {
 
     val quickChips: List<String> = listOf(
         "Erste Schritte",
+        "Kassenzettel",
         "Quersuche",
         "Wischen",
         "Fehlerhilfe",
@@ -148,6 +150,12 @@ object HelpGuideRepository {
             title = "Sicherungen erst gefahrlos prüfen",
             text = "Mit 'Backup einsehen' prüfen Sie Kontostand und Buchungszahl einer älteren Datei, bevor Sie Ihre aktuellen Daten überschreiben.",
             linkedArticleId = "backup_export_inspect_share"
+        ),
+        QuickTip(
+            id = "tip_9",
+            title = "Kassenzettel einfach abfotografieren",
+            text = "Tippen Sie beim Anlegen einer Buchung oben auf 'Kassenzettel scannen' – Betrag, Datum und Einkaufs-Notiz werden komplett offline erkannt.",
+            linkedArticleId = "booking_receipt_scanner"
         )
     )
 
@@ -490,6 +498,29 @@ object HelpGuideRepository {
                 "einnahme", "betrag", "notiz", "plus", "speichern", "bearbeiten", "transaktion"
             ),
             demoType = HelpDemoType.BOOKING_CREATE_SINGLE
+        ),
+        HelpArticle(
+            id = "booking_receipt_scanner",
+            category = HelpCategory.BOOKINGS_REASONS,
+            title = "Kassenzettel abfotografieren & automatisch ausfüllen",
+            summary = "Sparen Sie sich das Abtippen von Einkaufsbons: Fotografieren Sie einen Kassenzettel ab oder wählen Sie ein Bild aus Ihrer Galerie. EasyLife erkennt Betrag, Datum, Geschäft und Artikel komplett offline direkt auf Ihrem Handy.",
+            steps = listOf(
+                "Tippen Sie auf der Startseite unten rechts auf den runden '+'-Knopf für eine neue Buchung.",
+                "Tippen Sie ganz oben im Eingabefenster auf den Knopf 'Kassenzettel scannen'.",
+                "Wählen Sie 'Foto aufnehmen' (Kamera) oder 'Aus Galerie wählen' (z. B. für digitale Kassenbons oder Bildschirmfotos).",
+                "Prüfen und bearbeiten Sie im Vorschau-Fenster den erkannten Betrag, das Datum und die Notiz, tippen Sie auf 'Übernehmen' und wählen Sie im Formular nur noch Ihren Zweck aus."
+            ),
+            gestureTip = "Tipp zur Bedienung: Legen Sie den Kassenzettel möglichst glatt auf eine dunkle Fläche und achten Sie auf gutes Licht – die Auswertung passiert zu 100 % offline ohne Internetverbindung.",
+            example = "Nach dem Einkauf bei REWE tippen Sie auf '+' → 'Kassenzettel scannen' → 'Foto aufnehmen'. EasyLife liest automatisch 34,89 €, das Bon-Datum und 'Einkauf bei REWE: Vollmilch, Bauernbrot, Käse' aus.",
+            navigationPath = "Startseite → '+'-Knopf → 'Kassenzettel scannen'",
+            targetRoute = "home",
+            targetButtonLabel = "Zur Startseite",
+            keywords = listOf(
+                "kassenzettel", "bon", "kassenbon", "quittung", "scannen", "scanner", "kamera",
+                "foto", "abfotografieren", "galerie", "beleg", "ocr", "texterkennung",
+                "automatisch ausfüllen", "offline", "supermarkt", "rewe", "lidl", "edeka", "aldi"
+            ),
+            demoType = HelpDemoType.BOOKING_RECEIPT_SCANNER
         ),
         HelpArticle(
             id = "booking_zweck_safety",

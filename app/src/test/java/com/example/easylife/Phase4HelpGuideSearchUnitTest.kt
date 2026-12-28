@@ -51,7 +51,11 @@ class Phase4HelpGuideSearchUnitTest {
             "menüleiste" to "tip_floating_menu_guide",
             "profi-trick" to "tip_combo_search_calc",
             "durchlaufposten" to "tip_hide_single_from_balance",
-            "p2" to "tip_multi_profiles_switch"
+            "p2" to "tip_multi_profiles_switch",
+            "kassenzettel" to "booking_receipt_scanner",
+            "bon" to "booking_receipt_scanner",
+            "quittung" to "booking_receipt_scanner",
+            "kamera" to "booking_receipt_scanner"
         )
 
         for ((term, expectedId) in everydayTerms) {

@@ -53,3 +53,7 @@
 - [x] Bugfix: Absturz (`IllegalStateException: Database is closed`) nach Backup-Import beim Öffnen von Papierkorb, Home, Bilanz oder Vergleich beheben (dynamische DB-Referenzen in allen ViewModels + automatischer Reload via `databaseVersion`)
 - [x] UX 18: Original App-Icon aus der alten App (`_legacy_maui`) in die Android-App übernehmen (inkl. Mipmap-Auflösungen, Adaptive Icon & `AndroidManifest.xml`)
 - [x] Phase 4.3: Mehr Praxistipps & Themen in der interaktiven Hilfe – neuer Bereich „Tipps, Tricks & Erste Schritte“, 10 zusätzliche Alltags- & Fehlerhilfe-Karten (insgesamt 34 Themen mit je eigener interaktiver Mini-Demo), wischbares Tipps-Karussell oben in `HelpGuideScreen.kt` & erweiterte Unit-Tests
+
+## Phase 5: Neue Komfort-Funktionen
+
+- [x] Phase 5.1: Offline Kassenzettel-Scanner (OCR) für Betrag, Datum & Notiz – ML Kit Text Recognition (`16.0.1`), Kamera- & Galerie-Import im Hinzufügen-Screen (`EditTransactionBottomSheet.kt`), deutscher `ReceiptParser.kt` (Betrag, Händler, Artikel-Notiz & Datum), editierbarer Vorschau-Dialog, neue Hilfe-Karte + Mini-Demo & `ReceiptParserUnitTest.kt`

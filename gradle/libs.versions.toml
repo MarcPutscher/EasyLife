@@ -10,6 +10,7 @@ room = "2.8.5"
 paging = "3.3.0"
 coroutines = "1.8.1"
 navigation = "2.8.0"
+mlkitTextRecognition = "16.0.1"
 junit = "4.13.2"
 androidxJunit = "1.1.5"
 espressoCore = "3.5.1"
@@ -41,6 +42,9 @@ androidx-paging-compose = { group = "androidx.paging", name = "paging-compose", 
 # Coroutines
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+
+# ML Kit On-Device OCR (Offline Latin Text Recognition v2)
+mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
 
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }

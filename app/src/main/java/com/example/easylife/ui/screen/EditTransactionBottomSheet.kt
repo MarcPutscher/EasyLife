@@ -64,6 +64,7 @@ import com.example.easylife.data.entity.TransaktionWithZweck
 import com.example.easylife.data.entity.ZweckEntity
 import com.example.easylife.data.util.DateTimeUtils
 import com.example.easylife.data.util.SeriesDirtyFieldUpdater
+import com.example.easylife.ui.components.ReceiptScannerButton
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -353,6 +354,23 @@ fun EditTransactionBottomSheet(
                     )
                 }
             }
+
+            // Kompakter Offline-Kassenzettel-Scanner direkt oben im Hinzufügen-Formular
+            ReceiptScannerButton(
+                onApplyScanResult = { scannedAmount, scannedDate, scannedNote ->
+                    if (!scannedAmount.isNullOrBlank()) {
+                        amountText = scannedAmount
+                        amountError = null
+                    }
+                    if (scannedDate != null) {
+                        selectedDate = scannedDate
+                    }
+                    if (!scannedNote.isNullOrBlank()) {
+                        notizText = scannedNote
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
 
             // 1. Betrag Field
             OutlinedTextField(
