@@ -3,6 +3,7 @@ package com.example.easylife.data.util
 import java.util.Locale
 
 enum class HelpCategory(val title: String) {
+    TIPS_AND_WORKFLOWS("Tipps, Tricks & Erste Schritte"),
     HOME_OVERVIEW("Startseite & Überblick"),
     BOOKINGS_REASONS("Buchungen & Zwecke"),
     RECURRING_ORDERS("Daueraufträge & Serien"),
@@ -13,6 +14,16 @@ enum class HelpCategory(val title: String) {
 }
 
 enum class HelpDemoType {
+    TIP_FIRST_STEPS_CHECKLIST,
+    TIP_MONTHLY_ROUTINE,
+    TIP_ENVELOPE_METHOD,
+    TIP_TROUBLESHOOT_BALANCE,
+    TIP_PLAN_FUTURE_COSTS,
+    TIP_BACKUP_GOLDEN_RULE,
+    TIP_FLOATING_MENU_GUIDE,
+    TIP_COMBO_SEARCH_CALC,
+    TIP_HIDE_SINGLE_FROM_BALANCE,
+    TIP_MULTI_PROFILES_SWITCH,
     HOME_SALDO_ENVELOPE,
     HOME_SALDO_STICHTAG,
     HOME_PERIOD_SWITCH,
@@ -39,6 +50,13 @@ enum class HelpDemoType {
     STYLING_COLOR_PICKER
 }
 
+data class QuickTip(
+    val id: String,
+    val title: String,
+    val text: String,
+    val linkedArticleId: String
+)
+
 data class HelpArticle(
     val id: String,
     val category: HelpCategory,
@@ -61,17 +79,20 @@ data class HelpArticle(
 )
 
 /**
- * Vollständiger Einsteiger-Katalog (24 Themen über alle App-Funktionen)
- * und Echtzeit-Suchindex inkl. Alltagsbegriffen & Synonymen.
+ * Vollständiger Einsteiger-Katalog (34 Themen über alle App-Funktionen inkl. Tipps & Workflows)
+ * sowie wischbare Praxis-Tipps und Echtzeit-Suchindex inkl. Alltagsbegriffen & Synonymen.
  */
 object HelpGuideRepository {
 
     val quickChips: List<String> = listOf(
+        "Erste Schritte",
         "Quersuche",
         "Wischen",
+        "Fehlerhilfe",
         "Dauerauftrag",
         "Umbuchung",
         "Budget",
+        "Briefumschlag",
         "Bilanzprofil",
         "PDF",
         "Papierkorb",
@@ -79,7 +100,282 @@ object HelpGuideRepository {
         "Farben"
     )
 
+    val dailyTips: List<QuickTip> = listOf(
+        QuickTip(
+            id = "tip_1",
+            title = "Versteckter Briefumschlag-Stand",
+            text = "Tippen Sie oben auf der Startseite direkt auf die Stand-Karte – darunter klappt sofort Ihr Briefumschlag-Stand auf.",
+            linkedArticleId = "home_saldo_envelope"
+        ),
+        QuickTip(
+            id = "tip_2",
+            title = "Durch alle Budgets blättern",
+            text = "Haben Sie mehrere Budgets? Wischen Sie mit dem Finger auf der Startseite seitlich über die Budget-Karte neben dem Datum.",
+            linkedArticleId = "home_budget_swipe"
+        ),
+        QuickTip(
+            id = "tip_3",
+            title = "Über alle Jahre suchen",
+            text = "Findet die Suche eine alte Rechnung nicht? Tippen Sie auf das Filter-Symbol im Suchfeld und schalten Sie 'Quersuche' ein.",
+            linkedArticleId = "search_quersuche"
+        ),
+        QuickTip(
+            id = "tip_4",
+            title = "Warum stimmt die Bilanz nicht?",
+            text = "Prüfen Sie bei Abweichungen zuerst, ob neue Zwecke im Bilanzprofil einem Eimer zugeordnet sind und Umbuchungen auf 'Ignorieren' stehen.",
+            linkedArticleId = "tip_troubleshoot_balance"
+        ),
+        QuickTip(
+            id = "tip_5",
+            title = "Zukunft vorausplanen",
+            text = "Legen Sie jährliche Fixkosten als Dauerauftrag an und setzen Sie den Stichtag in der Stand-Karte auf Jahresende – so sehen Sie Engpässe frühzeitig.",
+            linkedArticleId = "tip_plan_future_costs"
+        ),
+        QuickTip(
+            id = "tip_6",
+            title = "Einzelne Buchung ausblenden",
+            text = "Ausgelegtes Geld für Freunde verzerrt Ihre Monatsbilanz? Schalten Sie in der Buchung einfach 'In Bilanz anzeigen' aus.",
+            linkedArticleId = "tip_hide_single_from_balance"
+        ),
+        QuickTip(
+            id = "tip_7",
+            title = "Kassenbons im Vergleich ansehen",
+            text = "Tippen Sie im Vergleich erst auf eine Kategorie (Balken & Prozent) und danach auf einen Zweck, um alle Einzelbuchungen direkt aufzuklappen.",
+            linkedArticleId = "compare_2stage_click"
+        ),
+        QuickTip(
+            id = "tip_8",
+            title = "Sicherungen erst gefahrlos prüfen",
+            text = "Mit 'Backup einsehen' prüfen Sie Kontostand und Buchungszahl einer älteren Datei, bevor Sie Ihre aktuellen Daten überschreiben.",
+            linkedArticleId = "backup_export_inspect_share"
+        )
+    )
+
     val allArticles: List<HelpArticle> = listOf(
+        // ============================================================
+        // 0. TIPPS, TRICKS & ERSTE SCHRITTE (10 Karten)
+        // ============================================================
+        HelpArticle(
+            id = "tip_first_steps",
+            category = HelpCategory.TIPS_AND_WORKFLOWS,
+            title = "Erste Schritte: EasyLife in 3 Minuten einrichten",
+            summary = "Wenn Sie EasyLife zum ersten Mal öffnen, reichen vier kleine Schritte, damit Kontostand, Bilanz und Budgets von Anfang an exakt stimmen.",
+            steps = listOf(
+                "Prüfen Sie zuerst auf der Startseite Ihre Buchungen – falls Sie bereits eine Sicherungsdatei haben, spielen Sie diese unter Optionen → 'Datenbank-Backup importieren' ein.",
+                "Legen Sie über das '+'-Symbol Ihre wichtigsten regelmäßigen Posten (z. B. Gehalt und Miete) als Dauerauftrag an.",
+                "Öffnen Sie unten 'Bilanz' und weisen Sie im Bilanzprofil jedem Zweck den passenden Eimer (Konto, Bar, Briefumschlag oder Ignorieren) zu.",
+                "Setzen Sie sich zum Schluss über das Werkzeug-Symbol auf der Startseite ein erstes Monats-Budget (z. B. für Einkäufe)."
+            ),
+            gestureTip = "Tipp zur Bedienung: Sie können alle Einstellungen später jederzeit problemlos ändern – nichts ist endgültig festgelegt.",
+            example = "Nach nur 3 Minuten Einrichtung sehen Sie beim Start immer direkt Ihren aktuellen Monatsstand, wie viel Monats-Budget noch übrig ist und wie sich Ihre Ausgaben verteilen.",
+            navigationPath = "Startseite → '+'-Knopf → Bilanz → Optionen",
+            targetRoute = "home",
+            targetButtonLabel = "Jetzt auf der Startseite starten",
+            keywords = listOf(
+                "erste schritte", "start", "einrichten", "anfänger", "einsteiger", "beginnen",
+                "checkliste", "neu hier", "tipps", "tricks", "anleitung", "loslegen"
+            ),
+            demoType = HelpDemoType.TIP_FIRST_STEPS_CHECKLIST
+        ),
+        HelpArticle(
+            id = "tip_monthly_routine",
+            category = HelpCategory.TIPS_AND_WORKFLOWS,
+            title = "Monatsabschluss-Routine: In 2 Minuten alles im Griff",
+            summary = "Mit einer kurzen Gewohnheit am Monatsende behalten Sie dauerhaft die volle Kontrolle über Ihre Finanzen und schützen Ihre Daten zuverlässig vor Verlust.",
+            steps = listOf(
+                "Öffnen Sie am Monatsletzten den Bereich 'Bilanz' und prüfen Sie Ihr Monats-Restgeld (Rest Konto + Rest Bar).",
+                "Wechseln Sie kurz zu 'Vergleich', um den abgeschlossenen Monat mit dem Vormonat zu vergleichen und Ausreißer per Tipp auf die Kategorie zu entdecken.",
+                "Tippen Sie unter 'Optionen' einmal auf 'Backup exportieren' (oder 'Backup teilen'), damit der neue Monat sicher gesichert ist.",
+                "Wechseln Sie wieder zur Startseite – ab dem 1. des neuen Monats startet EasyLife automatisch frisch im neuen Monat."
+            ),
+            gestureTip = "Tipp zur Bedienung: In den Einstellungen zeigt EasyLife Ihnen automatisch das Datum Ihres letzten Backups sowie das nächste empfohlene Sicherungsdatum an.",
+            example = "Jeden 1. im Monat kurz Bilanz prüfen, 1x Backup speichern – in unter 2 Minuten wissen Sie genau, was übrig blieb, und haben eine frische Sicherung.",
+            navigationPath = "Bilanz → Vergleich → Optionen (Datensicherung)",
+            targetRoute = "balance",
+            targetButtonLabel = "Monatsbilanz prüfen",
+            keywords = listOf(
+                "monatsabschluss", "routine", "monatsende", "überblick", "tipps", "gewohnheit",
+                "monatswechsel", "sparen", "kontrolle", "finanzen prüfen"
+            ),
+            demoType = HelpDemoType.TIP_MONTHLY_ROUTINE
+        ),
+        HelpArticle(
+            id = "tip_envelope_method",
+            category = HelpCategory.TIPS_AND_WORKFLOWS,
+            title = "Umschlag-Methode (Briefumschlag) clever zum Sparen nutzen",
+            summary = "Viele Menschen legen Geld für Urlaub, Geschenke oder Reparaturen in eigene Umschläge beiseite. EasyLife bildet genau dieses Briefumschlag-Prinzip ab und hält dieses Geld bewusst getrennt vom alltäglichen Kontostand.",
+            steps = listOf(
+                "Legen Sie bei Bedarf einen passenden Zweck an (z. B. 'Urlaubskasse' oder 'Notgroschen').",
+                "Schalten Sie beim Erstellen einer Buchung den Schalter 'Briefumschlag' ein – die Buchung erhält ein kleines Brief-Symbol.",
+                "Ordnen Sie den Zweck im Bilanzprofil den Eimern 'Einnahmen Briefumschlag' bzw. 'Ausgaben Briefumschlag' zu.",
+                "Auf der Startseite bleibt Ihr normaler Kontostand unverfälscht; ein kurzer Tipp auf die Stand-Karte klappt jederzeit Ihr angespartes Briefumschlag-Guthaben auf."
+            ),
+            gestureTip = "Tipp zur Bedienung: Über den Konten-Filter im Werkzeug-Menü der Startseite können Sie sich auch ausschließlich alle Briefumschlag-Buchungen anzeigen lassen.",
+            example = "Sie legen jeden Monat 100 € als Dauerauftrag in Ihren Urlaubs-Briefumschlag: Ihr Alltagskonto zeigt nur das wirklich verfügbare Geld, während Ihr Urlaubsgeld separat sichtbar mitwächst.",
+            navigationPath = "Startseite → '+'-Knopf → Schalter 'Briefumschlag' (Stand: Stand-Karte antippen)",
+            targetRoute = "home",
+            targetButtonLabel = "Zur Startseite",
+            keywords = listOf(
+                "briefumschlag", "umschlag-methode", "sparen", "urlaubskasse", "notgroschen",
+                "rücklage", "getrennt", "sparziele", "tipps", "geld zurücklegen"
+            ),
+            demoType = HelpDemoType.TIP_ENVELOPE_METHOD
+        ),
+        HelpArticle(
+            id = "tip_troubleshoot_balance",
+            category = HelpCategory.TIPS_AND_WORKFLOWS,
+            title = "Fehlerhilfe: Warum stimmt meine Bilanz nicht?",
+            summary = "Wenn eine Summe in der Bilanz anders aussieht als erwartet, liegt das fast immer an einem von vier schnell prüfbaren Punkten. Mit dieser Checkliste finden Sie die Ursache in Sekunden.",
+            steps = listOf(
+                "Prüfen Sie in der Bilanz oben, ob eine gelbe Warnung 'Nicht zugeordnete Zwecke' erscheint – neue Zwecke zählen erst mit, wenn sie einem der 7 Eimer zugewiesen sind.",
+                "Prüfen Sie, ob oben rechts das richtige Bilanzprofil ('P1' / 'P2') und der richtige Zeitraum (Monat vs. Ganzes Jahr) ausgewählt sind.",
+                "Kontrollieren Sie bei internen Umbuchungen (z. B. Bargeldabhebung), ob diese im Bilanzprofil auf 'Ignorieren' stehen, damit sie nicht doppelt als Ausgabe zählen.",
+                "Öffnen Sie eine fehlende Einzelbuchung auf der Startseite und prüfen Sie, ob der Schalter 'In Bilanz anzeigen' eingeschaltet ist."
+            ),
+            gestureTip = "Tipp zur Bedienung: Tippen Sie in der Bilanz direkt auf einen Zweck, um sofort zu sehen, welche Einzelbuchungen in genau dieser Summe stecken.",
+            example = "Ihre Ausgaben erscheinen 200 € zu hoch: Ein Blick ins Bilanzprofil zeigt, dass 'Bargeldabhebung' noch in 'Ausgaben Konto' statt in 'Ignorieren' lag – nach einem Tipp stimmt die Bilanz sofort.",
+            navigationPath = "Bilanz → Warnhinweis / Profil-Knopf (P1/P2) / Regler-Symbol",
+            targetRoute = "balance",
+            targetButtonLabel = "Bilanz jetzt prüfen",
+            keywords = listOf(
+                "fehlerhilfe", "stimmt nicht", "falsch", "bilanz falsch", "abweichung", "hilfe",
+                "problem", "fehlt", "doppelt", "warum", "lösung", "checkliste", "fehler"
+            ),
+            demoType = HelpDemoType.TIP_TROUBLESHOOT_BALANCE
+        ),
+        HelpArticle(
+            id = "tip_plan_future_costs",
+            category = HelpCategory.TIPS_AND_WORKFLOWS,
+            title = "Zukünftige Fixkosten & Jahresrechnungen vorausschauend planen",
+            summary = "Große jährliche Rechnungen (KFZ-Versicherung, Steuern, Jahresbeiträge) überraschen viele erst bei der Abbuchung. Wenn Sie sie als Daueraufträge anlegen, können Sie Ihren Kontostand schon Monate im Voraus prüfen.",
+            steps = listOf(
+                "Tragen Sie bekannte kommende Ausgaben (z. B. Versicherung im Januar oder Rundfunkbeitrag vierteljährlich) als Dauerauftrag ein.",
+                "Gehen Sie auf die Startseite und tippen Sie in der Stand-Karte auf das kleine Kalender-Symbol neben 'Stand bis heute'.",
+                "Wählen Sie ein zukünftiges Datum (z. B. Ende des Quartals oder Jahresende) aus.",
+                "EasyLife berechnet sofort Ihren voraussichtlichen Kontostand inklusive aller bis dahin geplanten Daueraufträge."
+            ),
+            gestureTip = "Tipp zur Bedienung: Nach der Vorschau tippen Sie einfach auf 'Heute' in der Stand-Karte, um sofort wieder Ihren heutigen echten Kontostand zu sehen.",
+            example = "Im Januar stehen 420 € KFZ-Versicherung an: Sie stellen den Stichtag kurz auf den 31.01. und sehen sofort, ob Ihr aktuelles Polster ausreicht.",
+            navigationPath = "Startseite → '+' (Dauerauftrag) → Stand-Karte → Kalender-Symbol",
+            targetRoute = "home",
+            targetButtonLabel = "Stichtag ausprobieren",
+            keywords = listOf(
+                "fixkosten", "planen", "zukunft", "vorausschau", "jahresrechnung", "versicherung",
+                "engpass", "stichtag", "prognose", "tipps", "vorausplanen"
+            ),
+            demoType = HelpDemoType.TIP_PLAN_FUTURE_COSTS
+        ),
+        HelpArticle(
+            id = "tip_backup_golden_rule",
+            category = HelpCategory.TIPS_AND_WORKFLOWS,
+            title = "Die goldene Datensicherungs-Regel (Handywechsel & Schutz)",
+            summary = "Da EasyLife komplett offline und privat ohne fremde Server arbeitet, ist eine gelegentliche Sicherung Ihre beste Lebensversicherung für jahrelang gesammelte Finanzdaten.",
+            steps = listOf(
+                "Sichern Sie Ihre Datenbank mindestens einmal im Monat – am besten direkt nach dem Monatsabschluss – sowie immer vor größeren Aufräumaktionen.",
+                "Nutzen Sie ab und zu 'Backup teilen', um eine Kopie außerhalb des Handys abzulegen (z. B. auf dem Computer, einem USB-Stick oder in Ihrem persönlichen Cloud-Ordner).",
+                "Wenn Sie eine ältere Sicherung wiederfinden, nutzen Sie zuerst 'Backup einsehen', um Datum und Buchungsanzahl risikofrei zu prüfen.",
+                "Löschen Sie das alte Handy erst, wenn Sie die Sicherung auf dem neuen Handy importiert und kurz die Startseite geprüft haben."
+            ),
+            gestureTip = "Tipp zur Bedienung: Der Dateiname enthält automatisch das aktuelle Datum (z. B. EasyLife-Backup-28.12.2026.db), sodass Sie verschiedene Stände leicht unterscheiden können.",
+            example = "Ihr Handy geht plötzlich kaputt: Dank Ihrer monatlichen Sicherung im Cloud-Ordner sind alle Buchungen der letzten Jahre auf dem neuen Gerät in 30 Sekunden wieder komplett da.",
+            navigationPath = "Unten 'Optionen' → Datensicherung & Import",
+            targetRoute = "settings",
+            targetButtonLabel = "Zur Datensicherung",
+            keywords = listOf(
+                "datensicherheit", "handywechsel", "neues handy", "kaputt", "sichern", "backup regel",
+                "goldene regel", "cloud", "privat", "offline", "tipps", "schutz"
+            ),
+            demoType = HelpDemoType.TIP_BACKUP_GOLDEN_RULE
+        ),
+        HelpArticle(
+            id = "tip_floating_menu_guide",
+            category = HelpCategory.TIPS_AND_WORKFLOWS,
+            title = "Die untere schwebende Menüleiste richtig nutzen",
+            summary = "Über die schwebende Leiste am unteren Bildschirmrand wechseln Sie jederzeit mit einem Tipp zwischen den 5 Hauptbereichen der App. Der aktive Bereich hebt sich farbig hervor und zeigt seinen Namen an.",
+            steps = listOf(
+                "Haus-Symbol (Home): Ihre Startseite mit Kontostand, Datum, wischbaren Budgets und Buchungsliste.",
+                "Säulen-Symbol (Bilanz): Ihre Monats- und Jahresauswertung nach Konto, Bar und Briefumschlag inkl. PDF.",
+                "Pfeil-Symbol (Vergleich): Stellt zwei Zeiträume gegenüber und lässt Sie bis zu den Einzelbuchungen aufklappen.",
+                "Papierkorb & Zahnrad (Optionen): Gelöschte Buchungen wiederherstellen sowie Einstellungen, Farben, Datensicherung und diese Anleitung."
+            ),
+            gestureTip = "Tipp zur Bedienung: Die Buchungsliste läuft modern unter der schwebenden Menüleiste hindurch – scrollen Sie ganz nach unten, hebt sich das letzte Element vollständig über die Leiste und lässt sich bequem antippen.",
+            example = "Sie möchten schnell von Ihrer Monatsliste in den Vergleich wechseln: Ein einzelner Tipp auf das Doppelpfeil-Symbol unten in der Mitte genügt.",
+            navigationPath = "Schwebende Menüleiste am unteren Bildschirmrand (auf allen Hauptseiten sichtbar)",
+            targetRoute = "home",
+            targetButtonLabel = "Zur Startseite",
+            keywords = listOf(
+                "menüleiste", "unten", "navigation", "symbole", "icons", "tabs", "wechseln",
+                "scrollen", "letzter eintrag", "bedienung", "erklärung symbole"
+            ),
+            demoType = HelpDemoType.TIP_FLOATING_MENU_GUIDE
+        ),
+        HelpArticle(
+            id = "tip_combo_search_calc",
+            category = HelpCategory.TIPS_AND_WORKFLOWS,
+            title = "Profi-Trick: Quersuche + Summenrechner kombinieren",
+            summary = "Sie möchten wissen, wie viel Sie über das ganze Jahr hinweg für ein bestimmtes Stichwort in den Notizen (z. B. 'Geburtstag', 'Urlaub Italien' oder einen bestimmten Laden) ausgegeben haben? Kombinieren Sie einfach Quersuche und Summenrechner!",
+            steps = listOf(
+                "Tippen Sie auf der Startseite auf das Lupen-Symbol, öffnen Sie das Filter-Symbol im Suchfeld und schalten Sie 'Quersuche' ein.",
+                "Geben Sie Ihr Stichwort ein (z. B. 'Urlaub' oder 'Tierarzt') – nun erscheinen alle passenden Buchungen aus allen Monaten und Jahren untereinander.",
+                "Öffnen Sie oben rechts das Werkzeug-Symbol und wählen Sie 'Summenrechner aktivieren'.",
+                "Tippen Sie bei allen relevanten Treffern auf das grüne '+' – oben sehen Sie sofort die exakte Gesamtsumme über alle Jahre hinweg."
+            ),
+            gestureTip = "Tipp zur Bedienung: Vergessen Sie danach nicht, das Suchfeld wieder zu leeren und den Summenrechner über das Werkzeug-Menü auszublenden.",
+            example = "Sie möchten nach dem Sommerurlaub wissen, was alle Ausgaben mit der Notiz 'Italien' zusammen gekostet haben: Quersuche 'Italien' + Summenrechner → Gesamtsumme in 10 Sekunden.",
+            navigationPath = "Startseite → Lupe (Quersuche) + Werkzeug-Symbol (Summenrechner)",
+            targetRoute = "home",
+            targetButtonLabel = "Auf Startseite ausprobieren",
+            keywords = listOf(
+                "profi-trick", "trick", "kombination", "quersuche", "summenrechner", "notiz auswerten",
+                "urlaubskosten", "zusammenrechnen", "jahressumme", "stichwort", "tipps"
+            ),
+            demoType = HelpDemoType.TIP_COMBO_SEARCH_CALC
+        ),
+        HelpArticle(
+            id = "tip_hide_single_from_balance",
+            category = HelpCategory.TIPS_AND_WORKFLOWS,
+            title = "Einzelne Buchung aus der Bilanz ausblenden (Durchlaufposten)",
+            summary = "Manchmal bezahlen Sie etwas für Freunde mit und bekommen das Geld bar zurück, oder Sie buchen eine Kaution. Damit solche einmaligen Durchlaufposten Ihre normale Monatsbilanz nicht verzerren, können Sie jede Buchung einzeln aus der Bilanz ausblenden.",
+            steps = listOf(
+                "Tippen Sie auf der Startseite die gewünschte Buchung an (oder legen Sie über '+' eine neue an).",
+                "Scrollen Sie im Eingabefenster nach unten zum Schalter 'In Bilanz anzeigen'.",
+                "Schalten Sie diesen Schalter aus und tippen Sie auf 'Speichern'.",
+                "Die Buchung bleibt weiterhin korrekt in Ihrem Kontostand auf der Startseite, taucht aber weder in der Bilanz noch im Vergleich auf."
+            ),
+            gestureTip = "Tipp zur Bedienung: Wenn Sie in den Einstellungen 'Mehr Details bei Transaktionen' einschalten, sehen Sie direkt an jeder Buchung 'In Bilanz: Ja / Nein'.",
+            example = "Sie legen 120 € Konzerttickets für 3 Freunde aus: Schalten Sie bei dieser Buchung 'In Bilanz anzeigen' aus – Ihr Kontostand stimmt weiterhin, aber Ihre persönlichen Freizeit-Ausgaben bleiben unverfälscht.",
+            navigationPath = "Startseite → Buchung antippen → Schalter 'In Bilanz anzeigen'",
+            targetRoute = "home",
+            targetButtonLabel = "Zur Startseite",
+            keywords = listOf(
+                "in bilanz anzeigen", "ausblenden", "durchlaufposten", "ausgelegt", "kaution",
+                "freunde", "bilanz ausblenden", "verstecken", "nicht zählen", "tipps"
+            ),
+            demoType = HelpDemoType.TIP_HIDE_SINGLE_FROM_BALANCE
+        ),
+        HelpArticle(
+            id = "tip_multi_profiles_switch",
+            category = HelpCategory.TIPS_AND_WORKFLOWS,
+            title = "Mehrere Bilanzprofile clever für verschiedene Blickwinkel nutzen",
+            summary = "Sie müssen sich nicht auf eine einzige Auswertung festlegen: Mit mehreren Bilanzprofilen betrachten Sie dieselben Buchungen blitzschnell aus verschiedenen Blickwinkeln – zum Beispiel einmal komplett und einmal nur Ihre frei beeinflussbaren Alltagskosten.",
+            steps = listOf(
+                "Öffnen Sie unten 'Bilanz' und tippen Sie oben rechts auf das Regler-Symbol (oder Optionen → 'Bilanzprofile verwalten').",
+                "Tippen Sie unten rechts auf '+', um ein zweites Bilanzprofil anzulegen.",
+                "Lassen Sie in Profil 1 alle Zwecke normal zugeordnet. Setzen Sie in Profil 2 feste Posten wie 'Miete', 'Strom' oder 'Gehalt' auf 'Ignorieren'.",
+                "Auf der Bilanz- und Vergleichs-Seite schalten Sie oben rechts über 'P1 / P2' mit einem Tipp zwischen beiden Sichten hin und her."
+            ),
+            gestureTip = "Tipp zur Bedienung: Ihre Buchungen selbst werden dabei niemals verändert – ein Bilanzprofil steuert nur, wie die Zahlen zusammengerechnet werden.",
+            example = "Mit Profil 1 sehen Sie Ihr gesamtes Monats-Restgeld inkl. Gehalt & Miete; mit Profil 2 prüfen Sie auf einen Blick, wie viel Sie nur für Freizeit, Essen und Shopping ausgegeben haben.",
+            navigationPath = "Bilanz oder Vergleich → Profil-Knopf oben rechts ('P1 / P2') → Profil wählen",
+            targetRoute = "manage_categories_profiles?tab=1",
+            targetButtonLabel = "Bilanzprofile verwalten",
+            keywords = listOf(
+                "mehrere bilanzprofile", "profil wechseln", "p1", "p2", "fixkosten ausblenden",
+                "variable ausgaben", "blickwinkel", "auswertung", "tipps", "tricks"
+            ),
+            demoType = HelpDemoType.TIP_MULTI_PROFILES_SWITCH
+        ),
+
         // ============================================================
         // 1. STARTSEITE & ÜBERBLICK (4 Karten)
         // ============================================================
@@ -666,8 +962,11 @@ object HelpGuideRepository {
             val pathLower = article.navigationPath.lowercase(Locale.GERMAN)
             val categoryLower = article.category.title.lowercase(Locale.GERMAN)
 
-            // Bonus bei exaktem Phrasen-Treffer in Keywords (z. B. "gedrückt halten", "löschen rückgängig")
-            var totalScore = if (keywordsLower.any { it.contains(normalizedQuery) }) 120 else 0
+            // Bonus bei exaktem Phrasen-Treffer in Titel-Anfang oder Keywords (z. B. "Quersuche", "gedrückt halten")
+            var totalScore = 0
+            if (titleLower.startsWith(normalizedQuery)) totalScore += 60
+            if (keywordsLower.firstOrNull() == normalizedQuery) totalScore += 40
+            if (keywordsLower.any { it.contains(normalizedQuery) }) totalScore += 120
 
             for (token in tokens) {
                 val tokenScore = when {

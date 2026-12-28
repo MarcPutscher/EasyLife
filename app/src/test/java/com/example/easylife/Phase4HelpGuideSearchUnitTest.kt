@@ -42,7 +42,16 @@ class Phase4HelpGuideSearchUnitTest {
             "zeitversatz" to "recurring_shift_days",
             "356" to "recurring_create_1_356",
             "bilanzprofil" to "balance_7buckets_profiles",
-            "backup" to "backup_export_inspect_share"
+            "backup" to "backup_export_inspect_share",
+            "erste schritte" to "tip_first_steps",
+            "monatsabschluss" to "tip_monthly_routine",
+            "briefumschlag" to "tip_envelope_method",
+            "fehlerhilfe" to "tip_troubleshoot_balance",
+            "fixkosten" to "tip_plan_future_costs",
+            "menüleiste" to "tip_floating_menu_guide",
+            "profi-trick" to "tip_combo_search_calc",
+            "durchlaufposten" to "tip_hide_single_from_balance",
+            "p2" to "tip_multi_profiles_switch"
         )
 
         for ((term, expectedId) in everydayTerms) {
@@ -76,7 +85,7 @@ class Phase4HelpGuideSearchUnitTest {
     @Test
     fun allArticles_haveCompleteBeginnerMetadataUniqueDemosAndNoEnglishJargon() {
         val articles = HelpGuideRepository.allArticles
-        assertTrue("22 bis 26 Hilfe-Artikel erwartet, gefunden: ${articles.size}", articles.size in 22..26)
+        assertTrue("Mindestens 30 Hilfe-Artikel erwartet, gefunden: ${articles.size}", articles.size >= 30)
         assertEquals("Jede Artikel-ID muss eindeutig sein", articles.size, articles.map { it.id }.distinct().size)
 
         // Jede Karte besitzt eine eigene interaktive Mini-Demo
@@ -124,6 +133,30 @@ class Phase4HelpGuideSearchUnitTest {
             val match = forbiddenJargonRegex.find(visibleText)
             assertTrue(
                 "Englischer Fachbegriff '${match?.value}' gefunden im sichtbaren Text von ${article.id}",
+                match == null
+            )
+        }
+    }
+
+    @Test
+    fun dailyTips_areValidLinkedToExistingArticlesAndJargonFree() {
+        val tips = HelpGuideRepository.dailyTips
+        assertTrue("Mindestens 6 Praxis-Tipps erwartet, gefunden: ${tips.size}", tips.size >= 6)
+        assertEquals("Jede Tipp-ID muss eindeutig sein", tips.size, tips.map { it.id }.distinct().size)
+
+        val articleIds = HelpGuideRepository.allArticles.map { it.id }.toSet()
+        val forbiddenJargonRegex = Regex("\\b(swipe|toggle|long-press|drag|sheet|wal)\\b", RegexOption.IGNORE_CASE)
+
+        for (tip in tips) {
+            assertFalse("Tipp-Titel fehlt bei ${tip.id}", tip.title.isBlank())
+            assertFalse("Tipp-Text fehlt bei ${tip.id}", tip.text.isBlank())
+            assertTrue(
+                "Verknüpfter Artikel '${tip.linkedArticleId}' existiert nicht für Tipp ${tip.id}",
+                tip.linkedArticleId in articleIds
+            )
+            val match = forbiddenJargonRegex.find("${tip.title} ${tip.text}")
+            assertTrue(
+                "Englischer Fachbegriff '${match?.value}' gefunden in Praxis-Tipp ${tip.id}",
                 match == null
             )
         }

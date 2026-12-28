@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -37,17 +38,21 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Notifications
@@ -56,20 +61,24 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material.icons.filled.TableRows
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -84,6 +93,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,9 +108,11 @@ import com.example.easylife.data.util.HelpArticle
 import com.example.easylife.data.util.HelpCategory
 import com.example.easylife.data.util.HelpDemoType
 import com.example.easylife.data.util.HelpGuideRepository
+import com.example.easylife.data.util.QuickTip
 import com.example.easylife.data.util.StylingProfileConverter
 import com.example.easylife.ui.components.EasyLifeTopBar
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun HelpGuideScreen(
@@ -110,6 +122,8 @@ fun HelpGuideScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<HelpCategory?>(null) }
     var expandedArticleId by remember { mutableStateOf<String?>(null) }
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
 
     val filteredArticles = remember(searchQuery, selectedCategory) {
         HelpGuideRepository.searchArticles(
@@ -129,6 +143,8 @@ fun HelpGuideScreen(
         }
     }
 
+    val showDailyTips = searchQuery.isBlank() && selectedCategory == null
+
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
@@ -144,6 +160,7 @@ fun HelpGuideScreen(
         }
     ) { innerPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -162,6 +179,39 @@ fun HelpGuideScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+
+            // 0. Wischbare Praxis-Tipps (Tipp des Tages)
+            if (showDailyTips && HelpGuideRepository.dailyTips.isNotEmpty()) {
+                item(key = "daily_tips_carousel") {
+                    DailyTipsCarousel(
+                        tips = HelpGuideRepository.dailyTips,
+                        onOpenArticle = { articleId ->
+                            searchQuery = ""
+                            selectedCategory = null
+                            expandedArticleId = articleId
+                            // Exakten Listen-Index berechnen (5 Kopf-Items vor den Gruppen:
+                            // Intro, Karussell, Suche, Schnell-Chips, Kategorien)
+                            var targetIndex = 5
+                            var found = false
+                            for ((cat, list) in groupedArticles) {
+                                if (cat != null) targetIndex += 1
+                                val pos = list.indexOfFirst { it.id == articleId }
+                                if (pos >= 0) {
+                                    targetIndex += pos
+                                    found = true
+                                    break
+                                }
+                                targetIndex += list.size
+                            }
+                            if (found) {
+                                coroutineScope.launch {
+                                    listState.animateScrollToItem(targetIndex)
+                                }
+                            }
+                        }
                     )
                 }
             }
@@ -273,7 +323,7 @@ fun HelpGuideScreen(
                                 searchQuery = ""
                                 selectedCategory = null
                             }) {
-                                Text("Alle 24 Themen anzeigen")
+                                Text("Alle ${HelpGuideRepository.allArticles.size} Themen anzeigen")
                             }
                         }
                     }
@@ -668,6 +718,16 @@ private fun InteractiveDemoContainer(demoType: HelpDemoType) {
             }
 
             when (demoType) {
+                HelpDemoType.TIP_FIRST_STEPS_CHECKLIST -> DemoTipFirstStepsChecklist()
+                HelpDemoType.TIP_MONTHLY_ROUTINE -> DemoTipMonthlyRoutine()
+                HelpDemoType.TIP_ENVELOPE_METHOD -> DemoTipEnvelopeMethod()
+                HelpDemoType.TIP_TROUBLESHOOT_BALANCE -> DemoTipTroubleshootBalance()
+                HelpDemoType.TIP_PLAN_FUTURE_COSTS -> DemoTipPlanFutureCosts()
+                HelpDemoType.TIP_BACKUP_GOLDEN_RULE -> DemoTipBackupGoldenRule()
+                HelpDemoType.TIP_FLOATING_MENU_GUIDE -> DemoTipFloatingMenuGuide()
+                HelpDemoType.TIP_COMBO_SEARCH_CALC -> DemoTipComboSearchCalc()
+                HelpDemoType.TIP_HIDE_SINGLE_FROM_BALANCE -> DemoTipHideSingleFromBalance()
+                HelpDemoType.TIP_MULTI_PROFILES_SWITCH -> DemoTipMultiProfilesSwitch()
                 HelpDemoType.HOME_SALDO_ENVELOPE -> DemoHomeSaldoEnvelope()
                 HelpDemoType.HOME_SALDO_STICHTAG -> DemoSaldoStichtag()
                 HelpDemoType.HOME_PERIOD_SWITCH -> DemoHomePeriodSwitch()
@@ -1725,5 +1785,597 @@ private fun DemoStylingColorPicker() {
             Text(hex, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         }
         AnimatedHorizontalWipeHint("Regler mit dem Finger verschieben → Farbcode ändert sich live")
+    }
+}
+
+// =========================================================================
+// WISCHBARE PRAXIS-TIPPS (KARUSSELL) & 10 NEUE TIPP-DEMOS (PHASE 4.3)
+// =========================================================================
+
+@Composable
+private fun DailyTipsCarousel(
+    tips: List<QuickTip>,
+    onOpenArticle: (String) -> Unit
+) {
+    val pagerState = rememberPagerState(pageCount = { tips.size })
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lightbulb,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Praxis-Tipp ${pagerState.currentPage + 1}/${tips.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                AnimatedHorizontalWipeHint("Seitlich wischen")
+            }
+
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxWidth()
+            ) { page ->
+                val tip = tips[page]
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = tip.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = tip.text,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            OutlinedButton(
+                                onClick = { onOpenArticle(tip.linkedArticleId) },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                            ) {
+                                Text("Anleitung öffnen", style = MaterialTheme.typography.labelSmall)
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(tips.size) { index ->
+                    val isSelected = pagerState.currentPage == index
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 3.dp)
+                            .size(if (isSelected) 8.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isSelected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                            )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoTipFirstStepsChecklist() {
+    val itemsList = listOf(
+        "Vorhandene Sicherung prüfen oder leer starten",
+        "Gehalt & Miete als Dauerauftrag anlegen",
+        "Zwecke im Bilanzprofil den 7 Eimern zuordnen",
+        "Erstes Monats-Budget für Einkäufe setzen"
+    )
+    val checked = remember { mutableStateListOf(true, false, false, false) }
+    val doneCount = checked.count { it }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Start-Checkliste zum Abhaken",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "$doneCount / ${itemsList.size} erledigt",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        LinearProgressIndicator(
+            progress = { doneCount.toFloat() / itemsList.size.toFloat() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+        )
+        itemsList.forEachIndexed { idx, label ->
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { checked[idx] = !checked[idx] }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = checked[idx],
+                        onCheckedChange = { checked[idx] = it }
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (checked[idx]) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoTipMonthlyRoutine() {
+    val steps = listOf(
+        "1. Bilanz" to "Monats-Restgeld prüfen: Konto + Bar = +284,40 € übrig.",
+        "2. Vergleich" to "Mit dem Vormonat vergleichen: Einkäufe 35 € günstiger.",
+        "3. Backup" to "Einmal auf 'Backup exportieren' tippen – Daten sicher gesichert.",
+        "4. Neuer Monat" to "Ab dem 1. startet EasyLife automatisch frisch im neuen Monat."
+    )
+    var selected by remember { mutableIntStateOf(0) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(steps.indices.toList()) { idx ->
+                FilterChip(
+                    selected = selected == idx,
+                    onClick = { selected = idx },
+                    label = { Text(steps[idx].first, style = MaterialTheme.typography.labelSmall) }
+                )
+            }
+        }
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    tint = Color(0xFF2E7D32),
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = steps[selected].second,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoTipEnvelopeMethod() {
+    var envelopeAmount by remember { mutableIntStateOf(200) }
+    val bankBalance = 1420
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Hauptkonto (bleibt unverändert)", style = MaterialTheme.typography.labelSmall)
+                    Text("$bankBalance,00 €", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Default.Mail, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text("Briefumschlag (Urlaub)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    }
+                    Text("$envelopeAmount,00 €", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { envelopeAmount += 100 },
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(vertical = 4.dp)
+            ) {
+                Text("+100 € ansparen", style = MaterialTheme.typography.labelSmall)
+            }
+            OutlinedButton(
+                onClick = { if (envelopeAmount >= 100) envelopeAmount -= 100 },
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(vertical = 4.dp)
+            ) {
+                Text("−100 € entnehmen", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoTipTroubleshootBalance() {
+    val causes = listOf(
+        "Neuer Zweck fehlt" to "Öffnen Sie das Bilanzprofil (Optionen → Bilanzprofile) und weisen Sie den neuen Zweck dem passenden Eimer zu.",
+        "Umbuchung doppelt" to "Setzen Sie Ihren Umbuchungs-Zweck im Bilanzprofil auf 'Ignorieren', damit er nicht doppelt zählt.",
+        "Buchung ausgeblendet" to "Tippen Sie die Buchung an und prüfen Sie, ob 'In Bilanz anzeigen' eingeschaltet ist.",
+        "Falsches Profil" to "Prüfen Sie oben rechts in der Bilanz, ob Profil P1 statt P2 gewählt ist."
+    )
+    var selected by remember { mutableIntStateOf(0) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(causes.indices.toList()) { idx ->
+                FilterChip(
+                    selected = selected == idx,
+                    onClick = { selected = idx },
+                    label = { Text(causes[idx].first, style = MaterialTheme.typography.labelSmall) }
+                )
+            }
+        }
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(10.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = causes[selected].second,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoTipPlanFutureCosts() {
+    var showFuture by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(
+                selected = !showFuture,
+                onClick = { showFuture = false },
+                label = { Text("Stand bis heute", style = MaterialTheme.typography.labelSmall) }
+            )
+            FilterChip(
+                selected = showFuture,
+                onClick = { showFuture = true },
+                label = { Text("Vorschau 31.01.", style = MaterialTheme.typography.labelSmall) }
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (showFuture) "Inkl. KFZ-Versicherung (−420 €)" else "Aktueller Kontostand",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = if (showFuture) "980,00 €" else "1.400,00 €",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (showFuture) Color(0xFFE65100) else Color(0xFF2E7D32)
+                    )
+                }
+                Text(
+                    text = if (showFuture) "So sehen Sie geplante Fixkosten schon Wochen vorher." else "Tippen Sie oben auf 'Vorschau 31.01.', um künftige Kosten einzurechnen.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoTipBackupGoldenRule() {
+    val rules = listOf(
+        "1x pro Monat sichern (z. B. nach Gehaltseingang)",
+        "Sicherungsdatei per 'Backup teilen' extern ablegen",
+        "Vor dem Import erst mit 'Backup einsehen' prüfen"
+    )
+    val checked = remember { mutableStateListOf(true, true, false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        rules.forEachIndexed { idx, rule ->
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { checked[idx] = !checked[idx] }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = checked[idx],
+                        onCheckedChange = { checked[idx] = it }
+                    )
+                    Text(rule, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        Text(
+            text = if (checked.all { it }) "Perfekt geschützt – selbst bei Handywechsel geht nichts verloren!" else "Tippen Sie die dritte Regel an, um Ihre Sicherungs-Routine zu vervollständigen.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun DemoTipFloatingMenuGuide() {
+    val tabs = listOf(
+        Triple("Home", Icons.Default.Home, "Startseite: Kontostand, Datum, wischbare Budgets & Buchungsliste."),
+        Triple("Bilanz", Icons.Default.AccountBalance, "Monats- & Jahresbilanz mit Rest Konto, Rest Bar, Diagrammen & PDF."),
+        Triple("Vergleich", Icons.AutoMirrored.Filled.CompareArrows, "Zwei Zeiträume nebeneinander vergleichen & bis zur Einzelbuchung aufklappen."),
+        Triple("Papierkorb", Icons.Default.Delete, "Gelöschte Buchungen gefahrlos wiederherstellen oder endgültig leeren."),
+        Triple("Optionen", Icons.Default.Settings, "Backups, Zwecke, Bilanzprofile, Farben, Erinnerungen & diese Hilfe.")
+    )
+    var selected by remember { mutableIntStateOf(0) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.forEachIndexed { idx, (label, icon, _) ->
+                    val isSelected = selected == idx
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        modifier = Modifier.clickable { selected = idx }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = label,
+                                modifier = Modifier.size(16.dp),
+                                tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (isSelected) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Text(
+            text = tabs[selected].third,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun DemoTipComboSearchCalc() {
+    var quersucheOn by remember { mutableStateOf(true) }
+    var sumSelected by remember { mutableStateOf(true) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(
+                selected = quersucheOn,
+                onClick = { quersucheOn = !quersucheOn },
+                label = { Text("1. Quersuche: 'Urlaub'", style = MaterialTheme.typography.labelSmall) }
+            )
+            FilterChip(
+                selected = sumSelected,
+                onClick = { sumSelected = !sumSelected },
+                label = { Text("2. Zusammenrechnen", style = MaterialTheme.typography.labelSmall) }
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = if (quersucheOn) "Treffer über alle Monate: Hotel (−420 €), Zug (−145 €), Essen (−80 €)"
+                    else "Nur aktueller Monat: 1 Treffer (−80 €)",
+                    style = MaterialTheme.typography.labelSmall
+                )
+                if (sumSelected) {
+                    Text(
+                        text = if (quersucheOn) "Gesamtsumme: −645,00 € (3 Buchungen)" else "Gesamtsumme: −80,00 € (1 Buchung)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoTipHideSingleFromBalance() {
+    var showInBalance by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Auslage Konzerttickets (−120 €)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text("In Bilanz anzeigen", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = showInBalance, onCheckedChange = { showInBalance = it })
+            }
+        }
+        Text(
+            text = if (showInBalance) "Kontostand: zählt mit · Monatsbilanz: zählt als −120 € Ausgabe mit."
+            else "Kontostand: zählt weiter exakt mit · Monatsbilanz: sauber ausgeblendet!",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun DemoTipMultiProfilesSwitch() {
+    var useProfile2 by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(
+                selected = !useProfile2,
+                onClick = { useProfile2 = false },
+                label = { Text("P1: Alles komplett", style = MaterialTheme.typography.labelSmall) }
+            )
+            FilterChip(
+                selected = useProfile2,
+                onClick = { useProfile2 = true },
+                label = { Text("P2: Nur Alltagskosten", style = MaterialTheme.typography.labelSmall) }
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = if (useProfile2) "Profil P2 (ohne Miete & Strom): Alltagskosten = −340,00 €"
+                    else "Profil P1 (alle Ausgaben): Gesamtausgaben = −1.140,00 €",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Ihre echten Buchungen bleiben dabei völlig unverändert – Sie wechseln nur die Sichtweise.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
