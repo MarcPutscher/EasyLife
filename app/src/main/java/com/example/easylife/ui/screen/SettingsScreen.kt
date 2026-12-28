@@ -126,12 +126,7 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Einstellungen") },
-                actions = {
-                    IconButton(onClick = { showMetadataDialog = true }) {
-                        Icon(Icons.Default.Info, contentDescription = "Metadaten anzeigen")
-                    }
-                }
+                title = { Text("Einstellungen") }
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
