@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.easylife.data.entity.TransaktionEntity
 import com.example.easylife.data.util.BalanceCalculator
+import com.example.easylife.data.util.CompareCalculator
 import com.example.easylife.data.util.CompareMetricRow
 import com.example.easylife.data.util.ComparePeriod
 import com.example.easylife.data.util.DateTimeUtils
@@ -679,12 +680,22 @@ private fun CompareDrilldownBottomSheet(
     val filteredA = remember(drilldown.transactionsPeriodA, drilldown.selectedZweckFilter) {
         val filter = drilldown.selectedZweckFilter
         if (filter == null) drilldown.transactionsPeriodA
-        else drilldown.transactionsPeriodA.filter { it.zweck == filter }
+        else drilldown.transactionsPeriodA.filter { CompareCalculator.matchesZweck(it.zweck, filter) }
     }
     val filteredB = remember(drilldown.transactionsPeriodB, drilldown.selectedZweckFilter) {
         val filter = drilldown.selectedZweckFilter
         if (filter == null) drilldown.transactionsPeriodB
-        else drilldown.transactionsPeriodB.filter { it.zweck == filter }
+        else drilldown.transactionsPeriodB.filter { CompareCalculator.matchesZweck(it.zweck, filter) }
+    }
+
+    LaunchedEffect(drilldown.isLoading, drilldown.selectedZweckFilter, filteredA.size, filteredB.size) {
+        if (!drilldown.isLoading) {
+            if (selectedTab == 0 && filteredA.isEmpty() && filteredB.isNotEmpty()) {
+                selectedTab = 1
+            } else if (selectedTab == 1 && filteredB.isEmpty() && filteredA.isNotEmpty()) {
+                selectedTab = 0
+            }
+        }
     }
 
     val sumA = remember(filteredA) {
@@ -696,10 +707,10 @@ private fun CompareDrilldownBottomSheet(
     val displayedTransactions = if (selectedTab == 0) filteredA else filteredB
 
     val availableZwecke = remember(drilldown) {
-        val fromDetails = drilldown.row.zweckDetails.map { it.zweckName }
+        val fromDetails = drilldown.row.zweckDetails.map { CompareCalculator.normalizeZweckName(it.zweckName) }
         val fromTx = (drilldown.transactionsPeriodA + drilldown.transactionsPeriodB)
-            .mapNotNull { it.zweck }
-        (fromDetails + fromTx).distinct().sorted()
+            .map { CompareCalculator.normalizeZweckName(it.zweck) }
+        (fromDetails + fromTx).filter { it.isNotEmpty() }.distinct().sorted()
     }
 
     ModalBottomSheet(

@@ -92,4 +92,33 @@ class Step9CompareCalculatorUnitTest {
         assertEquals(750.0, point.expenseAbsTotal, 0.001)
         assertEquals(1350.0, point.restgeld, 0.001)
     }
+
+    @Test
+    fun resolveNormalizedZweckeAndMatchesZweck_stripsLegacyTypeSuffixes() {
+        val suffixedProfile = Balanceprofile(
+            id = 1,
+            outcomeAccount = listOf("Miete:Ausgaben", "Einkaufen:Ausgaben"),
+            incomeAccount = listOf("Gehalt:Einnahmen"),
+            outcomeCash = listOf("Bäcker:Ausgaben")
+        )
+        val calcA = BalanceCalculator.calculate(
+            suffixedProfile,
+            listOf(ZweckAggregateRow("Einkaufen", 2, -120.0))
+        )
+        val calcB = BalanceCalculator.calculate(suffixedProfile, emptyList())
+        val comp = CompareCalculator.compare(
+            ComparePeriod(2026, Calendar.DECEMBER),
+            calcA,
+            ComparePeriod(2026, Calendar.NOVEMBER),
+            calcB
+        )
+        val outcomeAccountRow = comp.rows.first { it.title == "Ausgaben Konto" }
+        val resolved = CompareCalculator.resolveNormalizedZweckeForRow(suffixedProfile, outcomeAccountRow)
+        assertEquals(setOf("Miete", "Einkaufen"), resolved)
+
+        org.junit.Assert.assertTrue(CompareCalculator.matchesZweck("Einkaufen", "Einkaufen:Ausgaben"))
+        org.junit.Assert.assertTrue(CompareCalculator.matchesZweck("Einkaufen:Ausgaben", "Einkaufen"))
+        org.junit.Assert.assertTrue(CompareCalculator.matchesZweck(" Einkaufen ", "einkaufen"))
+        org.junit.Assert.assertFalse(CompareCalculator.matchesZweck("Miete", "Einkaufen"))
+    }
 }

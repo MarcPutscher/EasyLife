@@ -153,13 +153,18 @@ class CompareViewModel(application: Application) : AndroidViewModel(application)
     fun openDrilldown(row: CompareMetricRow, initialZweckFilter: String? = null) {
         val state = _uiState.value
         val profile = state.activeProfile ?: return
-        val allowedZwecke = resolveZweckeForRow(profile, row)
+        val normalizedInitial = initialZweckFilter?.let { CompareCalculator.normalizeZweckName(it) }
+            ?.takeIf { it.isNotEmpty() }
+        val allowedZwecke = buildSet {
+            addAll(CompareCalculator.resolveNormalizedZweckeForRow(profile, row))
+            if (normalizedInitial != null) add(normalizedInitial)
+        }
 
         _uiState.value = state.copy(
             drilldown = CompareDrilldownState(
-                title = initialZweckFilter ?: row.title,
+                title = normalizedInitial ?: row.title,
                 row = row,
-                selectedZweckFilter = initialZweckFilter,
+                selectedZweckFilter = normalizedInitial,
                 isLoading = true
             )
         )
@@ -172,8 +177,14 @@ class CompareViewModel(application: Application) : AndroidViewModel(application)
                 val allA = transaktionDao.getBalanceTransactionsInRange(startA, endA)
                 val allB = transaktionDao.getBalanceTransactionsInRange(startB, endB)
 
-                val filteredA = allA.filter { tx -> tx.zweck != null && tx.zweck in allowedZwecke }
-                val filteredB = allB.filter { tx -> tx.zweck != null && tx.zweck in allowedZwecke }
+                val filteredA = allA.filter { tx ->
+                    val norm = CompareCalculator.normalizeZweckName(tx.zweck)
+                    norm.isNotEmpty() && allowedZwecke.any { it.equals(norm, ignoreCase = true) }
+                }
+                val filteredB = allB.filter { tx ->
+                    val norm = CompareCalculator.normalizeZweckName(tx.zweck)
+                    norm.isNotEmpty() && allowedZwecke.any { it.equals(norm, ignoreCase = true) }
+                }
                 Pair(filteredA, filteredB)
             }
 
@@ -192,34 +203,17 @@ class CompareViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectDrilldownZweckFilter(zweckName: String?) {
         val current = _uiState.value.drilldown ?: return
+        val normalized = zweckName?.let { CompareCalculator.normalizeZweckName(it) }?.takeIf { it.isNotEmpty() }
         _uiState.value = _uiState.value.copy(
             drilldown = current.copy(
-                title = zweckName ?: current.row.title,
-                selectedZweckFilter = zweckName
+                title = normalized ?: current.row.title,
+                selectedZweckFilter = normalized
             )
         )
     }
 
     fun closeDrilldown() {
         _uiState.value = _uiState.value.copy(drilldown = null)
-    }
-
-    private fun resolveZweckeForRow(profile: Balanceprofile, row: CompareMetricRow): Set<String> {
-        row.bucket?.let { bucket ->
-            return profile.reasonsForBucket(bucket).toSet()
-        }
-        return when (row.title) {
-            "Rest Konto" -> (profile.reasonsForBucket(BalanceBucket.OUTCOME_ACCOUNT) +
-                profile.reasonsForBucket(BalanceBucket.INCOME_ACCOUNT)).toSet()
-            "Rest Bar" -> (profile.reasonsForBucket(BalanceBucket.OUTCOME_CASH) +
-                profile.reasonsForBucket(BalanceBucket.INCOME_CASH)).toSet()
-            "Rest Briefumschlag" -> (profile.reasonsForBucket(BalanceBucket.LETTER_OUTCOME) +
-                profile.reasonsForBucket(BalanceBucket.LETTER_INCOME)).toSet()
-            else -> (profile.reasonsForBucket(BalanceBucket.OUTCOME_ACCOUNT) +
-                profile.reasonsForBucket(BalanceBucket.INCOME_ACCOUNT) +
-                profile.reasonsForBucket(BalanceBucket.OUTCOME_CASH) +
-                profile.reasonsForBucket(BalanceBucket.INCOME_CASH)).toSet()
-        }
     }
 
     fun setPeriodA(period: ComparePeriod) {

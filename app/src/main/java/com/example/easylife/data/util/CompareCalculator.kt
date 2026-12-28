@@ -65,6 +65,37 @@ data class CompareResult(
  */
 object CompareCalculator {
 
+    fun normalizeZweckName(raw: String?): String {
+        return raw?.substringBefore(':')?.trim().orEmpty()
+    }
+
+    fun matchesZweck(txZweck: String?, targetZweck: String): Boolean {
+        val left = normalizeZweckName(txZweck)
+        val right = normalizeZweckName(targetZweck)
+        return left.isNotEmpty() && left.equals(right, ignoreCase = true)
+    }
+
+    fun resolveNormalizedZweckeForRow(profile: Balanceprofile, row: CompareMetricRow): Set<String> {
+        val rawReasons = row.bucket?.let { bucket ->
+            profile.reasonsForBucket(bucket)
+        } ?: when (row.title) {
+            "Rest Konto" -> profile.reasonsForBucket(BalanceBucket.OUTCOME_ACCOUNT) +
+                profile.reasonsForBucket(BalanceBucket.INCOME_ACCOUNT)
+            "Rest Bar" -> profile.reasonsForBucket(BalanceBucket.OUTCOME_CASH) +
+                profile.reasonsForBucket(BalanceBucket.INCOME_CASH)
+            "Rest Briefumschlag" -> profile.reasonsForBucket(BalanceBucket.LETTER_OUTCOME) +
+                profile.reasonsForBucket(BalanceBucket.LETTER_INCOME)
+            else -> profile.reasonsForBucket(BalanceBucket.OUTCOME_ACCOUNT) +
+                profile.reasonsForBucket(BalanceBucket.INCOME_ACCOUNT) +
+                profile.reasonsForBucket(BalanceBucket.OUTCOME_CASH) +
+                profile.reasonsForBucket(BalanceBucket.INCOME_CASH)
+        }
+        return rawReasons
+            .map { normalizeZweckName(it) }
+            .filter { it.isNotEmpty() }
+            .toSet()
+    }
+
     private fun round2(v: Double): Double {
         val r = (v * 100.0).roundToLong() / 100.0
         return if (abs(r) < 0.0001) 0.0 else r
