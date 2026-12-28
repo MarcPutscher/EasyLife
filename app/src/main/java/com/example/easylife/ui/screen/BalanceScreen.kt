@@ -2,6 +2,7 @@ package com.example.easylife.ui.screen
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -24,6 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.TableRows
 import androidx.compose.material.icons.filled.Tune
@@ -567,19 +572,24 @@ private fun PeriodSelectorCard(
     onSelectYear: (Int) -> Unit,
     onSelectMonth: (Int?) -> Unit
 ) {
+    var expanded by remember { mutableStateOf(false) }
     val yearListState = rememberLazyListState()
     val monthListState = rememberLazyListState()
 
-    LaunchedEffect(availableYears, selectedYear) {
-        val idx = availableYears.indexOf(selectedYear)
-        if (idx >= 0) {
-            yearListState.scrollToItem((idx - 1).coerceAtLeast(0))
+    LaunchedEffect(expanded, availableYears, selectedYear) {
+        if (expanded) {
+            val idx = availableYears.indexOf(selectedYear)
+            if (idx >= 0) {
+                yearListState.scrollToItem((idx - 1).coerceAtLeast(0))
+            }
         }
     }
 
-    LaunchedEffect(selectedMonthZeroBased) {
-        val target = if (selectedMonthZeroBased != null) selectedMonthZeroBased + 1 else 0
-        monthListState.scrollToItem((target - 1).coerceAtLeast(0))
+    LaunchedEffect(expanded, selectedMonthZeroBased) {
+        if (expanded) {
+            val target = if (selectedMonthZeroBased != null) selectedMonthZeroBased + 1 else 0
+            monthListState.scrollToItem((target - 1).coerceAtLeast(0))
+        }
     }
 
     Card(
@@ -587,7 +597,7 @@ private fun PeriodSelectorCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -595,53 +605,94 @@ private fun PeriodSelectorCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { onShiftPeriod(-1) }) {
+                IconButton(
+                    onClick = { onShiftPeriod(-1) },
+                    modifier = Modifier.size(34.dp)
+                ) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Vorheriger Zeitraum")
                 }
-                Text(
-                    text = if (selectedMonthZeroBased != null) {
-                        "${DateTimeUtils.GERMAN_MONTH_NAMES[selectedMonthZeroBased]} $selectedYear"
-                    } else {
-                        "Gesamtjahr $selectedYear"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                IconButton(onClick = { onShiftPeriod(1) }) {
+
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { expanded = !expanded }
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CalendarToday,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (selectedMonthZeroBased != null) {
+                            "${DateTimeUtils.GERMAN_MONTH_NAMES[selectedMonthZeroBased]} $selectedYear"
+                        } else {
+                            "Gesamtjahr $selectedYear"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = if (expanded) "Einklappen" else "Ausklappen",
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                IconButton(
+                    onClick = { onShiftPeriod(1) },
+                    modifier = Modifier.size(34.dp)
+                ) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Nächster Zeitraum")
                 }
             }
 
-            LazyRow(
-                state = yearListState,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(availableYears) { year ->
-                    FilterChip(
-                        selected = year == selectedYear,
-                        onClick = { onSelectYear(year) },
-                        label = { Text(year.toString()) }
-                    )
-                }
-            }
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HorizontalDivider()
+                    LazyRow(
+                        state = yearListState,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(availableYears) { year ->
+                            FilterChip(
+                                selected = year == selectedYear,
+                                onClick = { onSelectYear(year) },
+                                label = { Text(year.toString()) }
+                            )
+                        }
+                    }
 
-            LazyRow(
-                state = monthListState,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                item {
-                    FilterChip(
-                        selected = selectedMonthZeroBased == null,
-                        onClick = { onSelectMonth(null) },
-                        label = { Text("Ganzes Jahr") }
-                    )
-                }
-                items(DateTimeUtils.GERMAN_MONTH_NAMES.indices.toList()) { idx ->
-                    FilterChip(
-                        selected = selectedMonthZeroBased == idx,
-                        onClick = { onSelectMonth(idx) },
-                        label = { Text(DateTimeUtils.GERMAN_MONTH_NAMES[idx].take(3)) }
-                    )
+                    LazyRow(
+                        state = monthListState,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        item {
+                            FilterChip(
+                                selected = selectedMonthZeroBased == null,
+                                onClick = { onSelectMonth(null) },
+                                label = { Text("Ganzes Jahr") }
+                            )
+                        }
+                        items(DateTimeUtils.GERMAN_MONTH_NAMES.indices.toList()) { idx ->
+                            FilterChip(
+                                selected = selectedMonthZeroBased == idx,
+                                onClick = { onSelectMonth(idx) },
+                                label = { Text(DateTimeUtils.GERMAN_MONTH_NAMES[idx].take(3)) }
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -39,7 +39,7 @@
 - [x] UX 9: Eintrag „Mehr Details anzeigen“ aus dem Home-Optionenmenü entfernen
 - [x] UX 10: Einstellung „Diagramme bei den Bilanzen“ unter Erweiterte Einstellungen entfernen
 - [x] UX 11: Info-Icon (i) oben rechts in der TopAppBar der Einstellungen entfernen
-- [ ] UX 12: Bilanz-Screen – Datums-/Zeitraumauswahl als standardmäßig eingeklappte ausklappbare Karte (Accordion) gestalten
+- [x] UX 12: Bilanz-Screen – Datums-/Zeitraumauswahl als standardmäßig eingeklappte ausklappbare Karte (Accordion) gestalten
 - [ ] UX 13: Vergleichs-Screen (`CompareScreen`) – Bugfix bei Zweck-Klick (Transaktionen zuverlässig anzeigen inkl. Suffix-Normalisierung)
 - [ ] UX 14: Vergleichs-Screen (`CompareScreen`) – 2-stufiger visueller Drilldown (Kategorie → visueller Zweck-Vergleich mit Balken & Prozent → Einzeltransaktionen)
 - [ ] UX 15: Moderne, schwebende Bottom-Navigationsleiste (Floating Pill BottomBar) mit flüssigen Tab-Wechsel-Animationen
