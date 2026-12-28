@@ -177,7 +177,12 @@ fun CompareScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = FloatingBottomBarListPadding
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // 1. Zeitraum-Auswahl & Richtungs-Toggle (1:1 Compare_Page.xaml)

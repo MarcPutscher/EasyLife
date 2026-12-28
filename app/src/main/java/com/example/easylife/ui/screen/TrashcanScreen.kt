@@ -155,7 +155,12 @@ fun TrashcanScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = FloatingBottomBarListPadding
+                    ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     // Group 1: Einzelne Transaktionen

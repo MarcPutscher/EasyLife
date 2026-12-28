@@ -18,10 +18,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,7 +34,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -54,6 +56,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+
+/** Unteres ContentPadding für scrollbare Listen, damit das letzte Item vollständig über die schwebende BottomBar gescrollt & angetippt werden kann. */
+val FloatingBottomBarListPadding = 108.dp
+
+/** Unterer Abstand für FABs & Snackbars direkt oberhalb der schwebenden BottomBar. */
+val FloatingBottomBarOverlayOffset = 84.dp
 
 sealed class BottomNavItem(val route: String, val title: String, val icon: ImageVector) {
     object Home : BottomNavItem("home", "Home", Icons.Default.Home)
@@ -79,29 +87,17 @@ fun MasterFinancialBookScreen() {
 
     val showBottomBar = bottomNavItems.any { it.route == currentRoute }
 
-    Scaffold(
-        bottomBar = {
-            if (showBottomBar) {
-                FloatingPillBottomBar(
-                    items = bottomNavItems,
-                    currentRoute = currentRoute,
-                    onSelect = { item ->
-                        navController.navigate(item.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    }
-                )
-            }
-        }
-    ) { innerPadding ->
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+    ) {
+        // Volle Bildschirmhöhe bis ganz nach unten – Listen laufen nahtlos hinter der schwebenden Pill-Bar durch
         NavHost(
             navController = navController,
             startDestination = BottomNavItem.Home.route,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier.fillMaxSize()
         ) {
             composable("home") {
                 TransaktionenScreen()
@@ -176,6 +172,24 @@ fun MasterFinancialBookScreen() {
                 )
             }
         }
+
+        // Schwebende Pill-Navigationsleiste als nahtloses Overlay am unteren Rand
+        if (showBottomBar) {
+            FloatingPillBottomBar(
+                items = bottomNavItems,
+                currentRoute = currentRoute,
+                onSelect = { item ->
+                    navController.navigate(item.route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
     }
 }
 
@@ -183,19 +197,31 @@ fun MasterFinancialBookScreen() {
 private fun FloatingPillBottomBar(
     items: List<BottomNavItem>,
     currentRoute: String?,
-    onSelect: (BottomNavItem) -> Unit
+    onSelect: (BottomNavItem) -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val bgColor = MaterialTheme.colorScheme.background
+
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        bgColor.copy(alpha = 0.55f),
+                        bgColor.copy(alpha = 0.92f)
+                    )
+                )
+            )
             .navigationBarsPadding()
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shadowElevation = 8.dp,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+            shadowElevation = 10.dp,
             tonalElevation = 4.dp,
             border = BorderStroke(
                 width = 1.dp,

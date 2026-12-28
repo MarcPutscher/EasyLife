@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -158,7 +159,14 @@ fun TransaktionenScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(bottom = FloatingBottomBarOverlayOffset)
+            )
+        },
         topBar = {
             EasyLifeTopBar(
                 title = "EasyLife",
@@ -267,7 +275,10 @@ fun TransaktionenScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { viewModel.openCreateBottomSheet() },
-                containerColor = MaterialTheme.colorScheme.primary
+                containerColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(bottom = FloatingBottomBarOverlayOffset)
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
@@ -573,7 +584,12 @@ fun TransaktionenScreen(
             // 4. Transaktionsliste mit Gruppen-Überschriften (Datum oder Zweck)
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 8.dp,
+                    bottom = FloatingBottomBarListPadding + 72.dp
+                ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(
