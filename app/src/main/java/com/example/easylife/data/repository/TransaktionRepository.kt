@@ -41,6 +41,7 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
     private val auftragDao = database.auftragDao()
     private val zweckDao = database.zweckDao()
     private val helperBalanceDao = database.helperBalanceDao()
+    private val suggestionDao = database.suggestionDao()
 
     val activeTransaktionenWithZweckPager: Flow<PagingData<TransaktionWithZweck>> = Pager(
         config = PagingConfig(
@@ -56,8 +57,14 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
         accountFilter: Int,
         startTicks: Long? = null,
         endTicks: Long? = null,
-        sortByZweck: Boolean = false
+        sortByZweck: Boolean = false,
+        filterConfig: com.example.easylife.data.util.SearchFilterConfig = com.example.easylife.data.util.SearchFilterConfig()
     ): Flow<PagingData<TransaktionWithZweck>> {
+        val hasQuery = !searchQuery.isNullOrBlank()
+        // Quersuche: wenn aktiv und ein Suchbegriff eingegeben ist, über alle Zeiträume suchen!
+        val effectiveStart = if (hasQuery && filterConfig.quersuche) null else startTicks
+        val effectiveEnd = if (hasQuery && filterConfig.quersuche) null else endTicks
+
         return Pager(
             config = PagingConfig(
                 pageSize = 50,
@@ -68,12 +75,34 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
                 transaktionDao.pagingSourceFiltered(
                     searchQuery = searchQuery,
                     accountFilter = accountFilter,
-                    startTicks = startTicks,
-                    endTicks = endTicks,
-                    sortByZweck = sortByZweck
+                    startTicks = effectiveStart,
+                    endTicks = effectiveEnd,
+                    sortByZweck = sortByZweck,
+                    searchZweck = filterConfig.effectiveSearchZweck(),
+                    searchNotiz = filterConfig.effectiveSearchNotiz(),
+                    searchBetrag = filterConfig.effectiveSearchBetrag(),
+                    searchDatum = filterConfig.effectiveSearchDatum(),
+                    searchTxId = filterConfig.effectiveSearchTransaktionId(),
+                    searchAuftragsId = filterConfig.effectiveSearchAuftragsId()
                 )
             }
         ).flow
+    }
+
+    fun observeSuggestions(): Flow<List<com.example.easylife.data.entity.SuggestionEntity>> {
+        return suggestionDao.observeAll()
+    }
+
+    suspend fun addSuggestion(raw: String): Boolean = withContext(Dispatchers.IO) {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return@withContext false
+        val existing = suggestionDao.findByValueIgnoreCase(trimmed)
+        if (existing != null) return@withContext false
+        suggestionDao.insert(com.example.easylife.data.entity.SuggestionEntity(suggestionValue = trimmed)) > 0
+    }
+
+    suspend fun deleteSuggestion(id: Int) = withContext(Dispatchers.IO) {
+        suggestionDao.deleteById(id)
     }
 
     suspend fun getTransactionDateRange(): Pair<Date?, Date?> = withContext(Dispatchers.IO) {

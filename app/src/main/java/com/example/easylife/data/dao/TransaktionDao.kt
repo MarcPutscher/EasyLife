@@ -47,13 +47,13 @@ interface TransaktionDao {
               (:accountFilter = 2 AND Saldo_Visibility = 0))
           AND (:startTicks IS NULL OR Datum >= :startTicks)
           AND (:endTicks IS NULL OR Datum <= :endTicks)
-          AND (:searchQuery IS NULL OR :searchQuery = '' OR 
-               Zweck LIKE '%' || :searchQuery || '%' OR 
-               Notiz LIKE '%' || :searchQuery || '%' OR 
-               Betrag LIKE '%' || :searchQuery || '%' OR 
-               Datumanzeige LIKE '%' || :searchQuery || '%' OR 
-               CAST(Id AS TEXT) LIKE '%' || :searchQuery || '%' OR 
-               Auftrags_id LIKE '%' || :searchQuery || '%')
+          AND (:searchQuery IS NULL OR :searchQuery = '' OR (
+               (:searchZweck = 1 AND Zweck LIKE '%' || :searchQuery || '%') OR 
+               (:searchNotiz = 1 AND Notiz LIKE '%' || :searchQuery || '%') OR 
+               (:searchBetrag = 1 AND Betrag LIKE '%' || :searchQuery || '%') OR 
+               (:searchDatum = 1 AND Datumanzeige LIKE '%' || :searchQuery || '%') OR 
+               (:searchTxId = 1 AND CAST(Id AS TEXT) LIKE '%' || :searchQuery || '%') OR 
+               (:searchAuftragsId = 1 AND Auftrags_id LIKE '%' || :searchQuery || '%')))
         ORDER BY 
             CASE WHEN :sortByZweck = 1 THEN LOWER(COALESCE(Zweck, '')) END ASC,
             Datum DESC,
@@ -64,7 +64,13 @@ interface TransaktionDao {
         accountFilter: Int,
         startTicks: Long? = null,
         endTicks: Long? = null,
-        sortByZweck: Boolean = false
+        sortByZweck: Boolean = false,
+        searchZweck: Boolean = true,
+        searchNotiz: Boolean = true,
+        searchBetrag: Boolean = true,
+        searchDatum: Boolean = true,
+        searchTxId: Boolean = true,
+        searchAuftragsId: Boolean = true
     ): PagingSource<Int, TransaktionWithZweck>
 
     @Query("""

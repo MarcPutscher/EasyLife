@@ -18,7 +18,7 @@
 
 - [x] Schritt 13: Bereinigung – To-Do-UI/Code/Navigation & Überminuten-Verweise aus dem Projekt streichen (DB-Backup-Kompatibilität erhalten)
 - [x] Schritt 14: Hauptliste (`Home_Page`) Feinschliff – Zeitraum-Blättern (Monat/Jahr/Alle), Gruppierung (Datum vs. Zweck), Saldo-Stichtag ändern (`Change_Saldo_Date_Popup`) & Detail-Ansicht (`More_Detail_Transaktion`)
-- [ ] Schritt 15: Erweiterte Suche – 7-Schalter-Suchfilter (`Filter_Popup` inkl. `Quersuche` & `Filter_Activity`) & persistente Suchvorschläge (`Suggestion` / `SearchSuggestionService`)
+- [x] Schritt 15: Erweiterte Suche – 7-Schalter-Suchfilter (`Filter_Popup` inkl. `Quersuche` & `Filter_Activity`) & persistente Suchvorschläge (`Suggestion` / `SearchSuggestionService`)
 - [ ] Schritt 16: Summenrechner & Rechenliste (`Calculator` + `CalculateListe_Popup`) – Transaktionen addieren/subtrahieren, letzten Schritt entfernen, Rechenliste inspizieren
 - [ ] Schritt 17: Budget-System (`BudgetEntity`, `BudgetService` mit `+`-Serialisierung, `Budget_Popup`) – Budgets anlegen/bearbeiten/löschen, Zwecke zuordnen & Fortschrittsbalken (`Load_Ratio_Methode`) auf Hauptliste
 - [ ] Schritt 18: Bilanz-Erweiterungen (`Balance_Page`) – Diagramm-Ansicht (`Chart 1` Gesamter Zeitraum & `Chart 2` Spezieller Zweck) & echter Bilanz-PDF-Export (`PdfDocument` + SAF `CreateDocument`)

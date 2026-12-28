@@ -54,6 +54,7 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
     val selectedAccountFilter = MutableStateFlow(AccountFilter.ALL)
     val viewPeriod = MutableStateFlow<HomeViewPeriod>(HomeViewPeriod.All)
     val groupingMode = MutableStateFlow(GroupingMode.BY_DATE)
+    val searchFilterConfig = MutableStateFlow(com.example.easylife.data.util.SearchFilterConfig.loadFrom(prefs))
     val showMoreDetails = MutableStateFlow(prefs.getBoolean(DatabaseBackupHelper.KEY_MORE_DETAIL_TRANSAKTION, false))
     val availableYears = MutableStateFlow(listOf(Calendar.getInstance().get(Calendar.YEAR)))
 
@@ -75,26 +76,30 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
     val editMode = MutableStateFlow(1) // 1 = Single, 2 = Entire Series, 3 = From Here Onwards
     val showTimespaneDialog = MutableStateFlow(false)
 
+    val suggestions: Flow<List<com.example.easylife.data.entity.SuggestionEntity>>
     val transaktionenPager: Flow<PagingData<TransaktionWithZweck>>
 
     private data class QueryParams(
         val query: String,
         val accountFilter: AccountFilter,
         val period: HomeViewPeriod,
-        val groupingMode: GroupingMode
+        val groupingMode: GroupingMode,
+        val filterConfig: com.example.easylife.data.util.SearchFilterConfig
     )
 
     init {
         val database = EasyLifeDatabase.getDatabase(application)
         repository = TransaktionRepository(database)
+        suggestions = repository.observeSuggestions()
 
         transaktionenPager = combine(
             searchQuery,
             selectedAccountFilter,
             viewPeriod,
-            groupingMode
-        ) { query, filter, period, grouping ->
-            QueryParams(query, filter, period, grouping)
+            groupingMode,
+            searchFilterConfig
+        ) { query, filter, period, grouping, filterCfg ->
+            QueryParams(query, filter, period, grouping, filterCfg)
         }.flatMapLatest { params ->
             val (startTicks, endTicks) = params.period.toBoundsTicks()
             repository.getFilteredTransaktionenPager(
@@ -102,7 +107,8 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
                 accountFilter = params.accountFilter.code,
                 startTicks = startTicks,
                 endTicks = endTicks,
-                sortByZweck = params.groupingMode == GroupingMode.BY_ZWECK
+                sortByZweck = params.groupingMode == GroupingMode.BY_ZWECK,
+                filterConfig = params.filterConfig
             )
         }.cachedIn(viewModelScope)
 
@@ -129,10 +135,29 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
 
     fun reloadPreferences() {
         showMoreDetails.value = prefs.getBoolean(DatabaseBackupHelper.KEY_MORE_DETAIL_TRANSAKTION, false)
+        searchFilterConfig.value = com.example.easylife.data.util.SearchFilterConfig.loadFrom(prefs)
     }
 
     fun onSearchQueryChanged(query: String) {
         searchQuery.value = query
+    }
+
+    fun updateSearchFilterConfig(config: com.example.easylife.data.util.SearchFilterConfig) {
+        searchFilterConfig.value = config
+        com.example.easylife.data.util.SearchFilterConfig.saveTo(prefs, config)
+    }
+
+    fun saveSearchSuggestion(term: String = searchQuery.value) {
+        if (term.isBlank()) return
+        viewModelScope.launch {
+            repository.addSuggestion(term)
+        }
+    }
+
+    fun deleteSearchSuggestion(id: Int) {
+        viewModelScope.launch {
+            repository.deleteSuggestion(id)
+        }
     }
 
     fun onAccountFilterSelected(filter: AccountFilter) {

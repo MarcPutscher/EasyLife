@@ -20,14 +20,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Repeat
@@ -44,6 +48,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -51,6 +56,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -69,6 +75,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,6 +86,7 @@ import com.example.easylife.data.entity.TransaktionWithZweck
 import com.example.easylife.data.util.DateTimeUtils
 import com.example.easylife.data.util.GroupingMode
 import com.example.easylife.data.util.HomeViewPeriod
+import com.example.easylife.data.util.SearchFilterConfig
 import com.example.easylife.ui.viewmodel.AccountFilter
 import com.example.easylife.ui.viewmodel.SaldoUiState
 import com.example.easylife.ui.viewmodel.TransaktionViewModel
@@ -96,6 +104,8 @@ fun TransaktionenScreen(
     val selectedAccountFilter by viewModel.selectedAccountFilter.collectAsState()
     val viewPeriod by viewModel.viewPeriod.collectAsState()
     val groupingMode by viewModel.groupingMode.collectAsState()
+    val searchFilterConfig by viewModel.searchFilterConfig.collectAsState()
+    val suggestions by viewModel.suggestions.collectAsState(initial = emptyList())
     val showMoreDetails by viewModel.showMoreDetails.collectAsState()
     val availableYears by viewModel.availableYears.collectAsState()
     val saldoUiState by viewModel.saldoUiState.collectAsState()
@@ -112,6 +122,7 @@ fun TransaktionenScreen(
 
     var showSaldoDatePicker by remember { mutableStateOf(false) }
     var showPeriodPickerDialog by remember { mutableStateOf(false) }
+    var showSearchFilterDialog by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -194,18 +205,86 @@ fun TransaktionenScreen(
                     value = searchQuery,
                     onValueChange = { viewModel.onSearchQueryChanged(it) },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Suche nach Zweck, Notiz, Betrag...") },
+                    placeholder = {
+                        Text(
+                            if (searchFilterConfig.quersuche) {
+                                "Quersuche über alle Zeiträume..."
+                            } else {
+                                "Suche nach Zweck, Notiz, Betrag..."
+                            }
+                        )
+                    },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Suchen") },
                     trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
-                                Icon(Icons.Default.Clear, contentDescription = "Löschen")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (searchQuery.isNotBlank()) {
+                                IconButton(onClick = { viewModel.saveSearchSuggestion(searchQuery) }) {
+                                    Icon(
+                                        imageVector = Icons.Default.BookmarkAdd,
+                                        contentDescription = "Suchbegriff merken"
+                                    )
+                                }
+                                IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
+                                    Icon(Icons.Default.Clear, contentDescription = "Löschen")
+                                }
+                            }
+                            IconButton(onClick = { showSearchFilterDialog = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.FilterList,
+                                    contentDescription = "Suchfilter",
+                                    tint = if (searchFilterConfig.isFilterActive) {
+                                        Color(0xFF2E7D32)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
                             }
                         }
                     },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(
+                        onSearch = { viewModel.saveSearchSuggestion(searchQuery) }
+                    ),
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium
                 )
+
+                // Suchvorschläge (1:1 SearchSuggestionService)
+                val matchingSuggestions = remember(suggestions, searchQuery) {
+                    if (searchQuery.isBlank()) {
+                        suggestions.take(8)
+                    } else {
+                        suggestions.filter {
+                            it.suggestionValue?.contains(searchQuery.trim(), ignoreCase = true) == true
+                        }.take(8)
+                    }
+                }
+                if (matchingSuggestions.isNotEmpty()) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(matchingSuggestions, key = { it.id }) { suggestion ->
+                            val label = suggestion.suggestionValue ?: ""
+                            if (label.isNotBlank()) {
+                                InputChip(
+                                    selected = searchQuery.equals(label, ignoreCase = true),
+                                    onClick = { viewModel.onSearchQueryChanged(label) },
+                                    label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Vorschlag entfernen",
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clickable { viewModel.deleteSearchSuggestion(suggestion.id) }
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
 
                 // Zeitraum-Leiste (Monat / Jahr / Alle) + Gruppierungs-Anzeige
                 Row(
@@ -364,6 +443,18 @@ fun TransaktionenScreen(
                 onSelect = { chosen ->
                     viewModel.selectPeriod(chosen)
                     showPeriodPickerDialog = false
+                }
+            )
+        }
+
+        // 7-Schalter-Suchfilter Dialog (1:1 Port von Filter_Popup.xaml)
+        if (showSearchFilterDialog) {
+            SearchFilterDialog(
+                current = searchFilterConfig,
+                onDismiss = { showSearchFilterDialog = false },
+                onApply = { updated ->
+                    viewModel.updateSearchFilterConfig(updated)
+                    showSearchFilterDialog = false
                 }
             )
         }
@@ -924,4 +1015,61 @@ private fun HomePeriodPickerDialog(
             }
         }
     )
+}
+
+@Composable
+private fun SearchFilterDialog(
+    current: SearchFilterConfig,
+    onDismiss: () -> Unit,
+    onApply: (SearchFilterConfig) -> Unit
+) {
+    var config by remember(current) { mutableStateOf(current) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Suchfilter") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FilterSwitchRow("Betrag", config.searchBetrag) { config = config.copy(searchBetrag = it) }
+                FilterSwitchRow("Notiz", config.searchNotiz) { config = config.copy(searchNotiz = it) }
+                FilterSwitchRow("Zweck", config.searchZweck) { config = config.copy(searchZweck = it) }
+                FilterSwitchRow("Datum", config.searchDatum) { config = config.copy(searchDatum = it) }
+                FilterSwitchRow("Transaktions-ID", config.searchTransaktionId) { config = config.copy(searchTransaktionId = it) }
+                FilterSwitchRow("Auftrags-ID", config.searchAuftragsId) { config = config.copy(searchAuftragsId = it) }
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                FilterSwitchRow("Quersuche (alle Zeiträume)", config.quersuche) { config = config.copy(quersuche = it) }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onApply(config) }) {
+                Text("Übernehmen")
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { onApply(SearchFilterConfig()) }) {
+                    Text("Zurücksetzen")
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Abbrechen")
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun FilterSwitchRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
 }
