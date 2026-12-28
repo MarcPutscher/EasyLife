@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -158,43 +159,50 @@ fun TransaktionenScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                tonalElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .height(42.dp)
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
                             text = "EasyLife",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
                             text = "· ${lazyPagingItems.itemCount} Einträge",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { isSearchExpanded = !isSearchExpanded }) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Suche ein-/ausblenden",
-                            tint = if (isSearchExpanded || searchQuery.isNotBlank()) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            }
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
                         )
                     }
 
-                    Box {
-                        IconButton(onClick = { showOptionsMenu = true }) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        IconButton(
+                            onClick = { isSearchExpanded = !isSearchExpanded },
+                            modifier = Modifier.size(34.dp)
+                        ) {
                             Icon(
-                                imageVector = Icons.Default.Tune,
-                                contentDescription = "Filter & Werkzeuge",
-                                tint = if (hasActiveFilterOrOption) {
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Suche ein-/ausblenden",
+                                modifier = Modifier.size(20.dp),
+                                tint = if (isSearchExpanded || searchQuery.isNotBlank()) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onPrimaryContainer
@@ -202,85 +210,100 @@ fun TransaktionenScreen(
                             )
                         }
 
-                        DropdownMenu(
-                            expanded = showOptionsMenu,
-                            onDismissRequest = { showOptionsMenu = false }
-                        ) {
-                            Text(
-                                text = "Konto filtern",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                            )
-                            AccountFilter.entries.forEach { filter ->
-                                DropdownMenuItem(
-                                    text = { Text(filter.label) },
-                                    trailingIcon = if (selectedAccountFilter == filter) {
-                                        { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                                    } else null,
-                                    onClick = {
-                                        viewModel.onAccountFilterSelected(filter)
-                                        showOptionsMenu = false
+                        Box {
+                            IconButton(
+                                onClick = { showOptionsMenu = true },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = "Filter & Werkzeuge",
+                                    modifier = Modifier.size(20.dp),
+                                    tint = if (hasActiveFilterOrOption) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
                                     }
                                 )
                             }
 
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-                            DropdownMenuItem(
-                                text = { Text("Gruppierung: ${groupingMode.label}") },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null) },
-                                onClick = {
-                                    viewModel.toggleGroupingMode()
-                                    showOptionsMenu = false
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Budgets verwalten") },
-                                leadingIcon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null) },
-                                onClick = {
-                                    showOptionsMenu = false
-                                    showBudgetDialog = true
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        if (calculatorState.isEnabled) "Summenrechner ausblenden" else "Summenrechner aktivieren"
+                            DropdownMenu(
+                                expanded = showOptionsMenu,
+                                onDismissRequest = { showOptionsMenu = false }
+                            ) {
+                                Text(
+                                    text = "Konto filtern",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                                )
+                                AccountFilter.entries.forEach { filter ->
+                                    DropdownMenuItem(
+                                        text = { Text(filter.label) },
+                                        trailingIcon = if (selectedAccountFilter == filter) {
+                                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                                        } else null,
+                                        onClick = {
+                                            viewModel.onAccountFilterSelected(filter)
+                                            showOptionsMenu = false
+                                        }
                                     )
-                                },
-                                leadingIcon = { Icon(Icons.Default.Calculate, contentDescription = null) },
-                                onClick = {
-                                    viewModel.toggleCalculatorMode()
-                                    showOptionsMenu = false
                                 }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Suchfilter (7 Schalter)") },
-                                leadingIcon = { Icon(Icons.Default.FilterList, contentDescription = null) },
-                                onClick = {
-                                    showOptionsMenu = false
-                                    showSearchFilterDialog = true
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = {
-                                    Text(if (showMoreDetails) "Weniger Details anzeigen" else "Mehr Details anzeigen")
-                                },
-                                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
-                                onClick = {
-                                    viewModel.toggleMoreDetails()
-                                    showOptionsMenu = false
-                                }
-                            )
+
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                                DropdownMenuItem(
+                                    text = { Text("Gruppierung: ${groupingMode.label}") },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null) },
+                                    onClick = {
+                                        viewModel.toggleGroupingMode()
+                                        showOptionsMenu = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Budgets verwalten") },
+                                    leadingIcon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null) },
+                                    onClick = {
+                                        showOptionsMenu = false
+                                        showBudgetDialog = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            if (calculatorState.isEnabled) "Summenrechner ausblenden" else "Summenrechner aktivieren"
+                                        )
+                                    },
+                                    leadingIcon = { Icon(Icons.Default.Calculate, contentDescription = null) },
+                                    onClick = {
+                                        viewModel.toggleCalculatorMode()
+                                        showOptionsMenu = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Suchfilter (7 Schalter)") },
+                                    leadingIcon = { Icon(Icons.Default.FilterList, contentDescription = null) },
+                                    onClick = {
+                                        showOptionsMenu = false
+                                        showSearchFilterDialog = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(if (showMoreDetails) "Weniger Details anzeigen" else "Mehr Details anzeigen")
+                                    },
+                                    leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
+                                    onClick = {
+                                        viewModel.toggleMoreDetails()
+                                        showOptionsMenu = false
+                                    }
+                                )
+                            }
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                )
-            )
+                }
+            }
         },
         floatingActionButton = {
             FloatingActionButton(

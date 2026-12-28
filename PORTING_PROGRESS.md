@@ -34,3 +34,12 @@
 - [x] UX 4: Doppeltes „+“ in der Zweck-Auswahlliste (`EditTransactionBottomSheet` & `AddOrderScreen`) auf sauberes `Neuer Zweck` mit einzelnem Plus-Icon bereinigt
 - [x] UX 5: Stylingprofile – interaktiver visueller HSV-Farbpicker (2D-Sättigungs-/Helligkeitsfläche + Farbton-Regler + Swatches) live synchronisiert mit Hex-Texteingabe
 - [x] UX 6: Stylingprofile – 8 harmonische, kontrastgeprüfte Schnell-Vorlagen (Hell & Dunkel) mit vollständiger Material-3-Kontrast-Ableitung in `EasyLifeTheme`
+- [x] UX 7: TopBar auf dem Home-Screen deutlich kompakter machen (geringere Höhe & Paddings für mehr Listenplatz)
+- [ ] UX 8: Datum & wischbare Budgets (`HorizontalPager` inkl. Seitenindikator-Punkten) nebeneinander in einer Zeile auf dem Home-Screen
+- [ ] UX 9: Eintrag „Mehr Details anzeigen“ aus dem Home-Optionenmenü entfernen
+- [ ] UX 10: Einstellung „Diagramme bei den Bilanzen“ unter Erweiterte Einstellungen entfernen
+- [ ] UX 11: Info-Icon (i) oben rechts in der TopAppBar der Einstellungen entfernen
+- [ ] UX 12: Bilanz-Screen – Datums-/Zeitraumauswahl als standardmäßig eingeklappte ausklappbare Karte (Accordion) gestalten
+- [ ] UX 13: Vergleichs-Screen (`CompareScreen`) – Bugfix bei Zweck-Klick (Transaktionen zuverlässig anzeigen inkl. Suffix-Normalisierung)
+- [ ] UX 14: Vergleichs-Screen (`CompareScreen`) – 2-stufiger visueller Drilldown (Kategorie → visueller Zweck-Vergleich mit Balken & Prozent → Einzeltransaktionen)
+- [ ] UX 15: Moderne, schwebende Bottom-Navigationsleiste (Floating Pill BottomBar) mit flüssigen Tab-Wechsel-Animationen
