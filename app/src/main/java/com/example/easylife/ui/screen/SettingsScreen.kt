@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CloudDownload
@@ -71,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.easylife.data.util.DatabaseBackupHelper
 import com.example.easylife.ui.components.EasyLifeTopBar
+import com.example.easylife.ui.components.ReceiptRulesManagerDialog
 import com.example.easylife.ui.viewmodel.SettingsViewModel
 import java.util.Locale
 
@@ -94,6 +96,8 @@ fun SettingsScreen(
     ) {
         viewModel.refreshMetadata()
     }
+
+    var showReceiptRulesDialog by remember { mutableStateOf(false) }
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -413,6 +417,15 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Benutzerdefinierte Farben / Stylingprofile")
                         }
+
+                        OutlinedButton(
+                            onClick = { showReceiptRulesDialog = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Gelernte Kassenzettel-Regeln verwalten")
+                        }
                     }
                 }
             }
@@ -632,6 +645,12 @@ fun SettingsScreen(
                     Text("Schließen")
                 }
             }
+        )
+    }
+
+    if (showReceiptRulesDialog) {
+        ReceiptRulesManagerDialog(
+            onDismiss = { showReceiptRulesDialog = false }
         )
     }
 }

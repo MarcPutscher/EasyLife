@@ -502,22 +502,23 @@ object HelpGuideRepository {
         HelpArticle(
             id = "booking_receipt_scanner",
             category = HelpCategory.BOOKINGS_REASONS,
-            title = "Kassenzettel & digitale Bons scannen (Kamera, Galerie, PDF & Teilen)",
-            summary = "Sparen Sie sich das Abtippen von Einkaufsbons: Fotografieren Sie Papierbons ab, laden Sie Bilder oder PDF-Kassenbons aus Ihrer Galerie bzw. Ihren Dateien – oder senden Sie digitale Kassenbons (z. B. aus der Kaufland-App) direkt über 'Teilen' an EasyLife. Alles läuft 100 % offline.",
+            title = "Split-Kassenzettel-Scanner: Bons scannen, aufteilen & Zwecke merken",
+            summary = "Scannen Sie Papierbons per Kamera, laden Sie Bilder oder PDF-Kassenbons aus Ihrer Galerie bzw. Ihren Dateien – oder senden Sie digitale Bons (z. B. aus der Kaufland-App) über 'Teilen → EasyLife'. EasyLife erkennt alle Einzelartikel mit Menge und Preis, lässt Sie einzelne Posten abhaken, teilt Misch-Bons automatisch auf verschiedene Zwecke auf und merkt sich auf Wunsch Artikel-Zuordnungen wie 'Katzenstreu → Tiere' für die Zukunft.",
             steps = listOf(
                 "Weg 1 (in EasyLife): Tippen Sie auf der Startseite auf '+' → oben auf 'Kassenzettel scannen' und wählen Sie 'Foto aufnehmen', 'Aus Galerie wählen' oder 'PDF oder Datei wählen'.",
-                "Weg 2 (direkt aus einer anderen App, z. B. Kaufland, LIDL oder Galerie): Öffnen Sie dort Ihren digitalen Kassenbon, tippen Sie auf 'Teilen' (oder 'Öffnen mit') und wählen Sie 'EasyLife'.",
-                "EasyLife liest Betrag, Datum, Geschäft und Einkaufs-Artikel automatisch offline aus und zeigt Ihnen das Ergebnis zur Prüfung.",
-                "Passen Sie bei Bedarf Betrag oder Notiz kurz an, tippen Sie auf 'Übernehmen' und wählen Sie im vorausgefüllten Formular nur noch Ihren Zweck aus."
+                "Weg 2 (aus einer anderen App, z. B. Kaufland, LIDL oder Galerie): Öffnen Sie dort Ihren digitalen Kassenbon, tippen Sie auf 'Teilen' (oder 'Öffnen mit') und wählen Sie 'EasyLife'.",
+                "Im Split-Bon-Fenster wählen Sie oben den Haupt-Zweck (z. B. 'Einkauf'), haken unerwünschte Artikel einfach ab oder tippen neben einem Artikel auf den Zweck (z. B. bei 'Katzenstreu' auf 'Tiere') – haken Sie darunter 'Für zukünftige Bons merken' an, damit EasyLife das ab sofort automatisch erkennt.",
+                "Tippen Sie auf 'Speichern' (bzw. '2 Buchungen speichern'): EasyLife legt für jeden Zweck automatisch eine eigene Buchung mit exakter Summe und sauberer Mengen-Notiz an."
             ),
-            gestureTip = "Tipp zur Bedienung: Sowohl normale Fotos aus der Galerie als auch mehrseitige PDF-Kassenbons (z. B. von Kaufland, REWE oder LIDL) werden direkt auf Ihrem Gerät erkannt – ganz ohne Internetverbindung.",
-            example = "In der Kaufland-App tippen Sie bei Ihrem digitalen Kassenbon auf 'Teilen' → 'EasyLife'. EasyLife zeigt sofort 24,98 €, das Einkaufsdatum und 'Einkauf bei Kaufland: Vollmilch, Haferflocken, Bananen' zur Übernahme an.",
+            gestureTip = "Tipp zur Bedienung: Tippen Sie auf einen Artikelnamen im Split-Bon-Fenster, um Menge oder Preis kurz nachzubessern. Über das Zahnrad-Symbol oben rechts im Fenster (oder unter Optionen → 'Gelernte Kassenzettel-Regeln verwalten') können Sie gemerkte Zuordnungen jederzeit ansehen oder löschen.",
+            example = "Auf Ihrem REWE-Bon stehen 2x Vollmilch (2,98 €), 1x Brot (2,49 €) und 1x Katzenstreu (6,99 €): Sie stellen bei Katzenstreu den Zweck auf 'Tiere' und haken 'Für zukünftige Bons merken' an. EasyLife speichert sofort zwei Buchungen: 'Einkauf' (5,47 €, Notiz: 'REWE: 2x Vollmilch, 1x Brot') und 'Tiere' (6,99 €, Notiz: 'REWE: 1x Katzenstreu') – und ordnet Katzenstreu beim nächsten Bon automatisch 'Tiere' zu.",
             navigationPath = "Startseite → '+' → 'Kassenzettel scannen' ODER aus anderer App → 'Teilen' → 'EasyLife'",
             targetRoute = "home",
             targetButtonLabel = "Zur Startseite",
             keywords = listOf(
-                "kassenzettel", "bon", "kassenbon", "digitaler kassenbon", "quittung", "scannen",
-                "scanner", "kamera", "foto", "abfotografieren", "galerie", "pdf", "datei",
+                "kassenzettel", "split-bon", "bon aufteilen", "artikel", "katzenstreu", "merken",
+                "lernregel", "zuordnung merken", "bon", "kassenbon", "digitaler kassenbon", "quittung",
+                "scannen", "scanner", "kamera", "foto", "abfotografieren", "galerie", "pdf", "datei",
                 "teilen", "andere app", "kaufland", "lidl plus", "beleg", "ocr", "texterkennung",
                 "automatisch ausfüllen", "offline", "supermarkt", "rewe", "lidl", "edeka", "aldi"
             ),

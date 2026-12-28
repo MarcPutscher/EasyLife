@@ -1,7 +1,10 @@
 package com.example.easylife
 
+import com.example.easylife.data.entity.ReceiptItemRuleEntity
 import com.example.easylife.data.util.ReceiptParser
+import com.example.easylife.data.util.SplitReceiptCalculator
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -217,6 +220,153 @@ class ReceiptParserUnitTest {
         assertNull(result.merchantName)
         assertNull(result.detectedDate)
         assertTrue(result.items.isEmpty())
+        assertTrue(result.lineItems.isEmpty())
         assertEquals("", result.suggestedNote)
+    }
+
+    @Test
+    fun parse_lineItemsWithQuantitiesDiscountsAndDeposits_extractsEveryPositionAccurately() {
+        val mixedBon = """
+            REWE Markt GmbH
+            Hauptstraße 42
+            50667 Köln
+            Vollmilch
+            2 x 1,49                     2,98 A
+            1x Brot                      2,49 A
+            3 Stk Brötchen               1,50 A
+            Katzenstreu 10L              6,99 B
+            Einwegpfand                  0,25 B
+            Aktionsrabatt               -1,00 B
+            -----------------------------------
+            SUMME EUR                   13,21
+            EC-KARTE                    13,21
+            Kassen-ID 4219
+            MwSt 7%                      0,46
+            Datum: 28.12.2026
+        """.trimIndent()
+
+        val result = ReceiptParser.parse(mixedBon)
+
+        assertEquals(13.21, result.totalAmount!!, 0.001)
+        assertEquals(6, result.lineItems.size)
+
+        val milch = result.lineItems[0]
+        assertEquals("Vollmilch", milch.name)
+        assertEquals(2, milch.quantity)
+        assertEquals(2.98, milch.totalPrice, 0.001)
+        assertFalse(milch.isDiscountOrDeposit)
+
+        val brot = result.lineItems[1]
+        assertEquals("Brot", brot.name)
+        assertEquals(1, brot.quantity)
+        assertEquals(2.49, brot.totalPrice, 0.001)
+
+        val broetchen = result.lineItems[2]
+        assertEquals("Brötchen", broetchen.name)
+        assertEquals(3, broetchen.quantity)
+        assertEquals(1.50, broetchen.totalPrice, 0.001)
+
+        val katzenstreu = result.lineItems[3]
+        assertEquals("Katzenstreu 10L", katzenstreu.name)
+        assertEquals(1, katzenstreu.quantity)
+        assertEquals(6.99, katzenstreu.totalPrice, 0.001)
+
+        val pfand = result.lineItems[4]
+        assertEquals(0.25, pfand.totalPrice, 0.001)
+        assertTrue(pfand.isDiscountOrDeposit)
+
+        val rabatt = result.lineItems[5]
+        assertEquals(-1.00, rabatt.totalPrice, 0.001)
+        assertTrue(rabatt.isDiscountOrDeposit)
+    }
+
+    @Test
+    fun splitReceipt_learnedRuleKatzenstreuToTiere_autoAssignsAndSplitsIntoTwoTransactions() {
+        val bon = """
+            REWE Markt GmbH
+            Vollmilch
+            2 x 1,49                     2,98 A
+            Brot                         2,49 A
+            JA! Katzenstreu 10L          6,99 B
+            Schokolade                   1,79 A
+            SUMME EUR                   14,25
+            28.12.2026
+        """.trimIndent()
+
+        val parsed = ReceiptParser.parse(bon)
+        val savedRules = listOf(
+            ReceiptItemRuleEntity(keyword = "katzenstreu", zweckName = "Tiere")
+        )
+        val availableZwecke = listOf("Einkauf", "Tiere", "Sonstiges")
+
+        val initialSelections = SplitReceiptCalculator.buildInitialSelections(
+            lineItems = parsed.lineItems,
+            defaultZweck = "Einkauf",
+            rules = savedRules,
+            availableZweckNames = availableZwecke
+        )
+
+        assertEquals(4, initialSelections.size)
+        // Katzenstreu wurde automatisch über gelernte Regel "Tiere" zugeordnet!
+        val streuSelection = initialSelections.first { it.name.contains("Katzenstreu") }
+        assertEquals("Tiere", streuSelection.assignedZweck)
+        assertEquals("katzenstreu", streuSelection.matchedRuleKeyword)
+        assertTrue(streuSelection.isCustomZweck)
+
+        // Nutzer wählt Schokolade ab (soll nicht gebucht werden)
+        val updatedSelections = initialSelections.map { item ->
+            if (item.name.contains("Schokolade")) item.copy(isSelected = false) else item
+        }
+
+        // Live-Gesamtsumme ohne Schokolade: 2,98 + 2,49 + 6,99 = 12,46
+        assertEquals(12.46, SplitReceiptCalculator.calculateSelectedTotal(updatedSelections), 0.001)
+
+        val groups = SplitReceiptCalculator.groupSelectedItemsByZweck(updatedSelections, parsed.merchantName)
+        assertEquals(2, groups.size)
+
+        val einkaufGroup = groups.first { it.zweckName == "Einkauf" }
+        assertEquals(5.47, einkaufGroup.totalAmount, 0.001)
+        assertEquals("5,47", einkaufGroup.formattedAmount)
+        assertEquals("REWE: 2x Vollmilch, 1x Brot", einkaufGroup.generatedNote)
+
+        val tiereGroup = groups.first { it.zweckName == "Tiere" }
+        assertEquals(6.99, tiereGroup.totalAmount, 0.001)
+        assertEquals("6,99", tiereGroup.formattedAmount)
+        assertEquals("REWE: 1x JA! Katzenstreu 10L", tiereGroup.generatedNote)
+    }
+
+    @Test
+    fun splitReceipt_manualZweckChange_enablesRememberRuleAndExtractsCleanKeyword() {
+        val bon = """
+            LIDL
+            Vollmilch                    1,19 A
+            Katzenstreu 10L              5,99 B
+            SUMME                        7,18
+        """.trimIndent()
+
+        val parsed = ReceiptParser.parse(bon)
+        val selections = SplitReceiptCalculator.buildInitialSelections(
+            lineItems = parsed.lineItems,
+            defaultZweck = "Einkauf",
+            rules = emptyList(),
+            availableZweckNames = listOf("Einkauf", "Tiere")
+        )
+
+        val modified = selections.map { item ->
+            if (item.name.contains("Katzenstreu")) {
+                SplitReceiptCalculator.assignItemZweck(item, "Tiere", "Einkauf")
+            } else {
+                item
+            }
+        }
+
+        val streu = modified.first { it.name.contains("Katzenstreu") }
+        assertEquals("Tiere", streu.assignedZweck)
+        assertTrue("Bei abweichendem Zweck muss 'Für zukünftige Bons merken' standardmäßig aktiv sein", streu.rememberRule)
+
+        val rulesToSave = SplitReceiptCalculator.collectRulesToRemember(modified)
+        assertEquals(1, rulesToSave.size)
+        assertEquals("katzenstreu", rulesToSave.first().keyword)
+        assertEquals("Tiere", rulesToSave.first().zweckName)
     }
 }

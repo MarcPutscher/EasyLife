@@ -599,6 +599,14 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun refreshAfterExternalChange() {
+        viewModelScope.launch {
+            loadZwecke()
+            loadAvailableYears()
+            refreshSaldo()
+        }
+    }
+
     private suspend fun loadZwecke() {
         _zweckeList.value = repository.getAllZwecke()
     }

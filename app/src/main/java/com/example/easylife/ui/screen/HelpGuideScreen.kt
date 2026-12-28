@@ -2384,64 +2384,115 @@ private fun DemoTipMultiProfilesSwitch() {
 
 @Composable
 private fun DemoBookingReceiptScanner() {
-    var scanned by remember { mutableStateOf(false) }
+    var milkSelected by remember { mutableStateOf(true) }
+    var breadSelected by remember { mutableStateOf(true) }
+    var litterSelected by remember { mutableStateOf(true) }
+    var litterAsTiere by remember { mutableStateOf(true) }
+    var rememberRule by remember { mutableStateOf(true) }
+
+    val einkaufSum = (if (milkSelected) 2.98 else 0.0) +
+        (if (breadSelected) 2.49 else 0.0) +
+        (if (litterSelected && !litterAsTiere) 6.99 else 0.0)
+    val tiereSum = if (litterSelected && litterAsTiere) 6.99 else 0.0
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedButton(
-            onClick = { scanned = !scanned },
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(vertical = 6.dp)
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = if (scanned) "Vorschau zurücksetzen" else "Beispiel-Kassenzettel scannen (REWE)",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold
-            )
-        }
+        Text(
+            text = "Beispiel-Bon (REWE) – Artikel abhaken & Katzenstreu aufteilen:",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold
+        )
         Surface(
             shape = RoundedCornerShape(8.dp),
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth()
         ) {
-            if (!scanned) {
+            Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
-                    modifier = Modifier.padding(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { milkSelected = !milkSelected },
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    PulsingTapDot()
-                    Text(
-                        text = "Tippen Sie oben auf den Knopf, um zu sehen, wie Betrag, Datum und Notiz offline aus einem Bon übernommen werden.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = milkSelected, onCheckedChange = { milkSelected = it }, modifier = Modifier.size(28.dp))
+                        Text("2x Vollmilch · 2,98 €", style = MaterialTheme.typography.labelSmall)
+                    }
+                    Text("Einkauf", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { breadSelected = !breadSelected },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = breadSelected, onCheckedChange = { breadSelected = it }, modifier = Modifier.size(28.dp))
+                        Text("1x Brot · 2,49 €", style = MaterialTheme.typography.labelSmall)
+                    }
+                    Text("Einkauf", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable { litterSelected = !litterSelected }
+                    ) {
+                        Checkbox(checked = litterSelected, onCheckedChange = { litterSelected = it }, modifier = Modifier.size(28.dp))
+                        Text("1x Katzenstreu · 6,99 €", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                    }
+                    FilterChip(
+                        selected = litterAsTiere,
+                        onClick = { litterAsTiere = !litterAsTiere },
+                        label = { Text(if (litterAsTiere) "Tiere" else "Einkauf", style = MaterialTheme.typography.labelSmall) }
                     )
                 }
-            } else {
-                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                AnimatedVisibility(visible = litterSelected && litterAsTiere) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { rememberRule = !rememberRule }
+                            .padding(start = 24.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Erkannter Betrag:", style = MaterialTheme.typography.labelSmall)
-                        Text("34,89 €", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color(0xFFD32F2F))
+                        Checkbox(checked = rememberRule, onCheckedChange = { rememberRule = it }, modifier = Modifier.size(24.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Für zukünftige Bons merken (katzenstreu → Tiere)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Erkanntes Datum:", style = MaterialTheme.typography.labelSmall)
-                        Text("14.03.2026", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-                    }
+                }
+            }
+        }
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val txCount = (if (einkaufSum > 0.0) 1 else 0) + (if (tiereSum > 0.0) 1 else 0)
+                Text(
+                    text = "Ergebnis: $txCount Buchung(en) werden erstellt",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                if (einkaufSum > 0.0) {
                     Text(
-                        text = "Notiz: Einkauf bei REWE: Vollmilch, Bauernbrot, Gouda",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        text = "• Einkauf: ${String.format(Locale.GERMAN, "%.2f", einkaufSum)} €",
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+                if (tiereSum > 0.0) {
+                    Text(
+                        text = "• Tiere: ${String.format(Locale.GERMAN, "%.2f", tiereSum)} € (REWE: 1x Katzenstreu)",
+                        style = MaterialTheme.typography.labelSmall
                     )
                 }
             }

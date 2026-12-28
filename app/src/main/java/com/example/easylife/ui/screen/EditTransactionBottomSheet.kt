@@ -376,6 +376,7 @@ fun EditTransactionBottomSheet(
 
             // Kompakter Offline-Kassenzettel-Scanner direkt oben im Hinzufügen-Formular
             ReceiptScannerButton(
+                defaultZweckHint = selectedZweck,
                 onApplyScanResult = { scannedAmount, scannedDate, scannedNote ->
                     if (!scannedAmount.isNullOrBlank()) {
                         amountText = scannedAmount
@@ -387,6 +388,9 @@ fun EditTransactionBottomSheet(
                     if (!scannedNote.isNullOrBlank()) {
                         notizText = scannedNote
                     }
+                },
+                onSplitReceiptSaved = { _, _ ->
+                    onDismiss()
                 },
                 modifier = Modifier.fillMaxWidth()
             )

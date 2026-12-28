@@ -9,12 +9,14 @@ import androidx.room.withTransaction
 import com.example.easylife.data.dao.EasyLifeDatabase
 import com.example.easylife.data.dao.SaldoResult
 import com.example.easylife.data.entity.AuftragEntity
+import com.example.easylife.data.entity.ReceiptItemRuleEntity
 import com.example.easylife.data.entity.TransaktionEntity
 import com.example.easylife.data.entity.TransaktionWithZweck
 import com.example.easylife.data.entity.ZweckEntity
 import com.example.easylife.data.util.DateTimeUtils
 import com.example.easylife.data.util.SeriesDirtyFieldUpdater
 import com.example.easylife.data.util.SeriesEditDirtyFlags
+import com.example.easylife.data.util.SplitReceiptGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -923,5 +925,60 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
         return withContext(Dispatchers.IO) {
             EasyLifeDatabase.importDatabaseFromUri(context, uri)
         }
+    }
+
+    /**
+     * Speichert einen aufgeteilten Kassenzettel (Split-Bon) atomar in einer Room-@Transaction:
+     * 1. Persistiert alle aktivierten Artikel-Zweck-Lernregeln in `receipt_item_rules`.
+     * 2. Legt pro Zweck-Gruppe eine eigene Transaktion mit passendem Vorzeichen, Datum und Notiz an.
+     */
+    suspend fun saveSplitReceipt(
+        groups: List<SplitReceiptGroup>,
+        rulesToSave: List<ReceiptItemRuleEntity>,
+        date: Date,
+        saldoVisibility: Boolean = true,
+        balanceVisibility: Boolean = true
+    ): Int = withContext(Dispatchers.IO) {
+        if (groups.isEmpty()) return@withContext 0
+
+        val ticks = DateTimeUtils.dateToTicks(date)
+        val datumanzeige = DateTimeUtils.formatDatumanzeige(date)
+        val entities = mutableListOf<TransaktionEntity>()
+
+        for (group in groups) {
+            val cleanZweck = group.zweckName.substringBefore(':').trim()
+            if (cleanZweck.isBlank()) continue
+
+            val zweckEntity = zweckDao.findZweckByName(cleanZweck)
+            val isIncome = zweckEntity?.benutzerdefinierterZweck?.endsWith(":Einnahmen", ignoreCase = true)
+                ?: group.zweckName.endsWith(":Einnahmen", ignoreCase = true)
+
+            val signedAmount = if (isIncome) kotlin.math.abs(group.totalAmount) else -kotlin.math.abs(group.totalAmount)
+            val betragStr = String.format(Locale.GERMANY, "%.2f", signedAmount)
+
+            entities.add(
+                TransaktionEntity(
+                    id = 0,
+                    zweck = cleanZweck,
+                    betrag = betragStr,
+                    datum = ticks,
+                    datumanzeige = datumanzeige,
+                    notiz = group.generatedNote,
+                    auftragsId = null,
+                    auftragsOption = 1,
+                    anzahlAnWiederholungen = null,
+                    artAnWiederholungen = null,
+                    speziell = null,
+                    orderVisibility = false,
+                    contentVisibility = true,
+                    saldoVisibility = saldoVisibility,
+                    balanceVisibility = balanceVisibility,
+                    pseudotext = null
+                )
+            )
+        }
+
+        if (entities.isEmpty()) return@withContext 0
+        database.receiptItemRuleDao().saveSplitReceiptAtomically(rulesToSave, entities).size
     }
 }

@@ -1,9 +1,22 @@
 package com.example.easylife.data.util
 
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+
+/**
+ * Einzelne erkannte Position auf einem Kassenbon inkl. Menge, Gesamtpreis dieser Zeile
+ * sowie Kennzeichnung für Rabatt-/Pfandzeilen.
+ */
+data class ReceiptLineItem(
+    val name: String,
+    val quantity: Int = 1,
+    val totalPrice: Double,
+    val isDiscountOrDeposit: Boolean = false
+)
 
 data class ReceiptParseResult(
     val totalAmount: Double?,
@@ -13,18 +26,21 @@ data class ReceiptParseResult(
     val formattedDate: String?,
     val items: List<String>,
     val suggestedNote: String,
-    val rawText: String
+    val rawText: String,
+    val lineItems: List<ReceiptLineItem> = emptyList()
 )
 
 /**
  * Isolierter, rein in Kotlin geschriebener Parser für deutsche Kassenbons
- * (z. B. REWE, EDEKA, LIDL, ALDI, dm, Rossmann, Tankstellen, Bäckereien).
+ * (z. B. REWE, EDEKA, LIDL, ALDI, dm, Rossmann, Kaufland, Tankstellen, Bäckereien).
  *
  * Extrahiert:
  * 1. Gesamtbetrag (priorisierte Schlüsselwörter + Fallback auf größten plausiblen Betrag
  *    unter Ausschluss von GEGEBEN / RÜCKGELD / MwSt-Einzelbeträgen)
- * 2. Händlernamen & kompakte Liste erkannter Artikel für die Notiz
- * 3. Deutsches Datum (dd.MM.yyyy / dd.MM.yy / yyyy-MM-dd)
+ * 2. Strukturierte Einzelartikel (`lineItems`) inkl. erkannter Mengen (`2 x 1,49`, `2x`, `3 Stk`),
+ *    Zeilenpreise sowie sauber erfasster Rabatt-/Pfandzeilen
+ * 3. Händlernamen & kompakte Notiz
+ * 4. Deutsches Datum (dd.MM.yyyy / dd.MM.yy / yyyy-MM-dd)
  */
 object ReceiptParser {
 
@@ -119,13 +135,37 @@ object ReceiptParser {
         "(?<![\\d.,])([0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+,\\s?[0-9]{2}|[0-9]+\\.[0-9]{2})(?![\\d.,%])"
     )
 
-    // Preis am Ende einer Artikelzeile (inkl. optionaler Steuerklasse A/B/1/2 oder * / EUR / €)
+    // Preis am Ende einer Artikelzeile (erfasst optionales Minus, Tausenderpunkte, EUR/€ und Steuerklasse A/B/1/2)
     private val trailingItemPriceRegex = Regex(
-        "\\s+(?:EUR|€)?\\s*-?[0-9]+(?:[.,]\\s?[0-9]{2})\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?\\s*$",
+        "\\s+(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?\\s*$",
         RegexOption.IGNORE_CASE
     )
 
-    // Erkennt Gewichts-/Mengenzeilen wie "0,500 kg x 3,98" oder "2 x 1,49" oder "1,50 L"
+    // Erkennt reine Mengen-Rechenzeilen wie "2 x 1,49   2,98 A" oder "3 Stk x 0,79" oder "2 x 1,49"
+    private val qtyMultLineWithOptionalTotalRegex = Regex(
+        "^\\s*(\\d{1,3})\\s*(?:stk\\.?|st\\.?|x|\\*)\\s*(?:x|\\*)?\\s*(?:EUR|€)?\\s*([0-9]+[.,]\\s?[0-9]{2})(?:\\s+(?:EUR|€)?\\s*(-?[0-9]+[.,]\\s?[0-9]{2})\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?)?\\s*$",
+        RegexOption.IGNORE_CASE
+    )
+
+    // Führende Menge am Zeilenanfang: "2x Vollmilch", "2 x Vollmilch", "3 Stk Brötchen"
+    private val leadingQuantityRegex = Regex(
+        "^\\s*(\\d{1,3})\\s*(?:x|\\*|stk\\.?|st\\.?)\\s+",
+        RegexOption.IGNORE_CASE
+    )
+
+    // Eingebettete Mengen-Multiplikation am Ende des Artikelnamens: "Vollmilch 2 x 1,49"
+    private val inlineQuantityMultRegex = Regex(
+        "\\s+(\\d{1,3})\\s*(?:stk\\.?|st\\.?)?\\s*[x*]\\s*[0-9]+[.,]\\s?[0-9]{2}\\s*$",
+        RegexOption.IGNORE_CASE
+    )
+
+    // Nachgestellte Stückzahl im Artikelnamen: "Brötchen 3 Stk" oder "Brötchen 3x"
+    private val trailingQuantityUnitRegex = Regex(
+        "\\s+(\\d{1,3})\\s*(?:stk\\.?|st\\.?|x)\\s*$",
+        RegexOption.IGNORE_CASE
+    )
+
+    // Erkennt Gewichts-/Mengenzeilen wie "0,500 kg x 3,98" oder "1,50 L x 1,77"
     private val unitOrCalcLineRegex = Regex(
         "\\b([0-9]+[.,][0-9]+\\s*(kg|g|mg|l|ml|cl|stk|st\\.?|x)|[0-9]+\\s*[x*]\\s*[0-9]+[.,][0-9]{2})\\b",
         RegexOption.IGNORE_CASE
@@ -155,7 +195,12 @@ object ReceiptParser {
     )
 
     private val ignoredItemNameRegex = Regex(
-        "\\b(summe|gesamt|zwischensumme|zu\\s*zahlen|total|betrag|mwst|ust|netto|brutto|steuer|gegeben|r[uü]ckgeld|wechselgeld|bar|karte|ec-?karte|girocard|visa|mastercard|rabatt|coupon|punkte|payback|leergut|pfand\\s*zur[uü]ck|artikel|menge|preis|datum|uhrzeit|filiale|kasse|bediener|bon|beleg|tse|uid|iban|tel|eur|euro|vielen\\s+dank)\\b",
+        "\\b(summe|gesamt|zwischensumme|zu\\s*zahlen|total|betrag|mwst|ust|netto|brutto|steuer|gegeben|r[uü]ckgeld|wechselgeld|bar|karte|ec-?karte|girocard|visa|mastercard|punkte|payback|artikel|menge|preis|datum|uhrzeit|filiale|kasse|kassen-?id|kassen-?nr|bediener|bon|beleg|tse|uid|iban|bic|tel|eur|euro|vielen\\s+dank)\\b",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val discountOrDepositRegex = Regex(
+        "\\b(pfand|einwegpfand|mehrwegpfand|leergut|rabatt|aktion|aktionsrabatt|coupon|gutschein|nachlass|preisnachlass|ersparnis|sofortrabatt)\\b",
         RegexOption.IGNORE_CASE
     )
 
@@ -174,8 +219,13 @@ object ReceiptParser {
         val formattedDate = detectedDate?.let {
             SimpleDateFormat("dd.MM.yyyy", Locale.GERMAN).format(it)
         }
-        val items = extractItems(lines, merchantName)
-        val suggestedNote = buildSuggestedNote(merchantName, items)
+        val lineItems = extractLineItems(lines, merchantName)
+        val compactItemNames = lineItems
+            .filter { !it.isDiscountOrDeposit && it.totalPrice > 0.0 }
+            .map { it.name }
+            .distinctBy { it.lowercase(Locale.GERMAN) }
+            .take(5)
+        val suggestedNote = buildSuggestedNote(merchantName, compactItemNames)
 
         return ReceiptParseResult(
             totalAmount = totalAmount,
@@ -183,14 +233,21 @@ object ReceiptParser {
             merchantName = merchantName,
             detectedDate = detectedDate,
             formattedDate = formattedDate,
-            items = items,
+            items = compactItemNames,
             suggestedNote = suggestedNote,
-            rawText = rawText
+            rawText = rawText,
+            lineItems = lineItems
         )
     }
 
     fun formatGermanAmount(amount: Double): String {
-        return String.format(Locale.GERMAN, "%.2f", kotlin.math.abs(amount))
+        val rounded = BigDecimal.valueOf(amount).setScale(2, RoundingMode.HALF_UP).toDouble()
+        return String.format(Locale.GERMAN, "%.2f", kotlin.math.abs(rounded))
+    }
+
+    fun formatSignedGermanAmount(amount: Double): String {
+        val rounded = BigDecimal.valueOf(amount).setScale(2, RoundingMode.HALF_UP).toDouble()
+        return String.format(Locale.GERMAN, "%.2f", rounded)
     }
 
     private fun extractTotalAmount(lines: List<String>): Double? {
@@ -257,7 +314,6 @@ object ReceiptParser {
             if (ignoredAmountLineRegex.containsMatchIn(line)) continue
             if (line.contains('%')) continue
             if (unitOrCalcLineRegex.containsMatchIn(line) && !line.contains("€") && !line.contains("EUR", ignoreCase = true)) {
-                // Bei "2 x 1,49   2,98" nehmen wir höchstens den letzten Wert, aber ignorieren Stückpreise/Gewichte
                 val amounts = extractAmountsFromLine(line)
                 val last = amounts.lastOrNull()
                 if (last != null && last in 0.01..50_000.0) {
@@ -289,7 +345,6 @@ object ReceiptParser {
     }
 
     private fun extractAmountsFromLine(line: String): List<Double> {
-        // Datumsangaben & Uhrzeiten vorher maskieren, damit "14.03" aus "14.03.2026" nicht als Betrag gelesen wird
         val sanitized = line
             .replace(germanDateRegex, " ")
             .replace(isoDateRegex, " ")
@@ -308,14 +363,19 @@ object ReceiptParser {
         return result
     }
 
-    private fun parseFlexibleAmount(raw: String): Double? {
+    internal fun parseFlexibleAmount(raw: String): Double? {
         return try {
+            val trimmed = raw.trim().replace(" ", "")
+            val isNegative = trimmed.startsWith("-")
+            val unsigned = trimmed.removePrefix("-").removePrefix("+")
             val normalized = when {
-                raw.contains('.') && raw.contains(',') -> raw.replace(".", "").replace(',', '.')
-                raw.contains(',') -> raw.replace(',', '.')
-                else -> raw
+                unsigned.contains('.') && unsigned.contains(',') -> unsigned.replace(".", "").replace(',', '.')
+                unsigned.contains(',') -> unsigned.replace(',', '.')
+                else -> unsigned
             }
-            normalized.toDoubleOrNull()
+            val value = normalized.toDoubleOrNull() ?: return null
+            val rounded = BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).toDouble()
+            if (isNegative) -rounded else rounded
         } catch (_: Exception) {
             null
         }
@@ -324,7 +384,6 @@ object ReceiptParser {
     private fun extractMerchantName(lines: List<String>): String? {
         val headerWindow = lines.take(7)
 
-        // 1. Bekannte deutsche Händler/Ketten zuerst prüfen
         for (line in headerWindow) {
             for (merchant in knownMerchants) {
                 if (merchant.pattern.containsMatchIn(line)) {
@@ -333,7 +392,6 @@ object ReceiptParser {
             }
         }
 
-        // 2. Fallback: Erste aussagekräftige Kopfzeile (kein Datum, keine Adresse/PLZ, kein reiner Betrag)
         for (line in lines.take(4)) {
             val cleaned = line.trim('*', '-', '=', '_', ' ', ':')
             if (cleaned.length < 3 || cleaned.length > 42) continue
@@ -401,9 +459,13 @@ object ReceiptParser {
         }
     }
 
-    private fun extractItems(lines: List<String>, merchantName: String?): List<String> {
-        val result = mutableListOf<String>()
-        val seenLower = mutableSetOf<String>()
+    /**
+     * Extrahiert alle einzelnen Artikel-, Rabatt- und Pfandzeilen inkl. Mengen (`2 x 1,49`, `2x`, `3 Stk`)
+     * und Zeilenpreisen vor dem Summen-/Steuer-Footer.
+     */
+    private fun extractLineItems(lines: List<String>, merchantName: String?): List<ReceiptLineItem> {
+        val result = mutableListOf<ReceiptLineItem>()
+        var pendingNameOnly: String? = null
 
         for (i in lines.indices) {
             val line = lines[i]
@@ -413,32 +475,123 @@ object ReceiptParser {
                 break
             }
 
-            // Adresszeilen, Datum/Uhrzeit und reine Rechenzeilen ("2 x 1,49") überspringen
-            if (addressOrPlzRegex.containsMatchIn(line)) continue
-            if (germanDateRegex.containsMatchIn(line) || isoDateRegex.containsMatchIn(line)) continue
-            if (unitOrCalcLineRegex.containsMatchIn(line) && line.count { it.isLetter() } < 4) continue
-
-            // Artikelzeilen enthalten typischerweise einen positiven Preis am Ende
-            val priceMatch = trailingItemPriceRegex.find(line) ?: continue
-            if (priceMatch.value.contains('-')) continue
-
-            val rawName = line
-                .replace(trailingItemPriceRegex, "")
-                .replace(Regex("^\\d+\\s*[xX*]\\s*"), "")
-                .replace(Regex("\\s+EUR$", RegexOption.IGNORE_CASE), "")
-                .trim(' ', '-', '*', ':', '.')
-
-            if (rawName.length < 2) continue
-            if (rawName.count { it.isLetter() } < 2) continue
-            if (ignoredItemNameRegex.containsMatchIn(rawName)) continue
-            if (merchantName != null && rawName.equals(merchantName, ignoreCase = true)) continue
-
-            val compactName = if (rawName.length > 28) rawName.take(28).trimEnd() else rawName
-            val key = compactName.lowercase(Locale.GERMAN)
-            if (seenLower.add(key)) {
-                result.add(compactName)
-                if (result.size >= 5) break
+            // Adresszeilen, Datum/Uhrzeit überspringen
+            if (addressOrPlzRegex.containsMatchIn(line)) {
+                pendingNameOnly = null
+                continue
             }
+            if (germanDateRegex.containsMatchIn(line) || isoDateRegex.containsMatchIn(line)) {
+                pendingNameOnly = null
+                continue
+            }
+
+            // Fall 1: Reine Mengen-Multiplikationszeile ("2 x 1,49   2,98 A" oder "2 x 1,49")
+            val qtyMultMatch = qtyMultLineWithOptionalTotalRegex.matchEntire(line)
+            if (qtyMultMatch != null) {
+                val qty = qtyMultMatch.groupValues[1].toIntOrNull()?.coerceIn(1, 999) ?: 1
+                val unitPrice = parseFlexibleAmount(qtyMultMatch.groupValues[2])
+                val explicitTotal = qtyMultMatch.groupValues[3].takeIf { it.isNotBlank() }?.let { parseFlexibleAmount(it) }
+
+                val computedTotal = explicitTotal ?: unitPrice?.let {
+                    BigDecimal.valueOf(it).multiply(BigDecimal.valueOf(qty.toLong()))
+                        .setScale(2, RoundingMode.HALF_UP).toDouble()
+                }
+
+                if (pendingNameOnly != null && computedTotal != null) {
+                    val isDiscOrDep = discountOrDepositRegex.containsMatchIn(pendingNameOnly) || computedTotal < 0.0
+                    result.add(
+                        ReceiptLineItem(
+                            name = pendingNameOnly,
+                            quantity = qty,
+                            totalPrice = computedTotal,
+                            isDiscountOrDeposit = isDiscOrDep
+                        )
+                    )
+                    pendingNameOnly = null
+                } else if (result.isNotEmpty() && explicitTotal == null) {
+                    // Manche Kassenbons (REWE/Kaufland) drucken erst "Vollmilch  2,98 A" und darunter "2 x 1,49"
+                    val last = result.last()
+                    if (last.quantity == 1) {
+                        result[result.lastIndex] = last.copy(quantity = qty)
+                    }
+                }
+                continue
+            }
+
+            // Gewichts-Unterzeilen ohne Produktnamen überspringen (z. B. "0,500 kg x 3,98")
+            if (unitOrCalcLineRegex.containsMatchIn(line) && line.count { it.isLetter() } < 4) {
+                continue
+            }
+
+            // Fall 2: Standardzeile mit Preis am Ende (Artikel, Pfand oder Rabatt)
+            val priceMatch = trailingItemPriceRegex.find(line)
+            if (priceMatch != null) {
+                val parsedPrice = parseFlexibleAmount(priceMatch.groupValues[1])
+                if (parsedPrice == null || kotlin.math.abs(parsedPrice) < 0.01 || kotlin.math.abs(parsedPrice) > 50_000.0) {
+                    pendingNameOnly = null
+                    continue
+                }
+
+                var rawName = line.substring(0, priceMatch.range.first).trim()
+                var qty = 1
+
+                // Führende Menge ("2x Vollmilch", "2 x Vollmilch", "3 Stk Brötchen")
+                val leadMatch = leadingQuantityRegex.find(rawName)
+                if (leadMatch != null) {
+                    qty = leadMatch.groupValues[1].toIntOrNull()?.coerceIn(1, 999) ?: 1
+                    rawName = rawName.removeRange(leadMatch.range).trim()
+                }
+
+                // Eingebettete Multiplikation ("Vollmilch 2 x 1,49")
+                val inlineMult = inlineQuantityMultRegex.find(rawName)
+                if (inlineMult != null) {
+                    qty = inlineMult.groupValues[1].toIntOrNull()?.coerceIn(1, 999) ?: qty
+                    rawName = rawName.removeRange(inlineMult.range).trim()
+                }
+
+                // Nachgestellte Stückzahl ("Brötchen 3 Stk" / "Brötchen 3x")
+                val trailQty = trailingQuantityUnitRegex.find(rawName)
+                if (trailQty != null) {
+                    qty = trailQty.groupValues[1].toIntOrNull()?.coerceIn(1, 999) ?: qty
+                    rawName = rawName.removeRange(trailQty.range).trim()
+                }
+
+                val cleanName = rawName
+                    .replace(Regex("\\s+EUR$", RegexOption.IGNORE_CASE), "")
+                    .trim(' ', '-', '*', ':', '.')
+
+                val isValidName = cleanName.length >= 2 &&
+                    cleanName.count { it.isLetter() } >= 2 &&
+                    !ignoredItemNameRegex.containsMatchIn(cleanName) &&
+                    !(merchantName != null && cleanName.equals(merchantName, ignoreCase = true))
+
+                if (isValidName) {
+                    val compactName = if (cleanName.length > 34) cleanName.take(34).trimEnd() else cleanName
+                    val isDiscOrDep = discountOrDepositRegex.containsMatchIn(compactName) || parsedPrice < 0.0
+                    result.add(
+                        ReceiptLineItem(
+                            name = compactName,
+                            quantity = qty,
+                            totalPrice = parsedPrice,
+                            isDiscountOrDeposit = isDiscOrDep
+                        )
+                    )
+                }
+                pendingNameOnly = null
+                continue
+            }
+
+            // Fall 3: Artikelname steht auf eigener Zeile vor "2 x 1,49   2,98 A"
+            val candidateName = line.trim(' ', '-', '*', ':', '.')
+            val looksLikeStandaloneProduct = i >= 1 &&
+                candidateName.length in 3..38 &&
+                candidateName.count { it.isLetter() } >= 3 &&
+                !headerSkipForMerchantRegex.matches(candidateName) &&
+                !ignoredItemNameRegex.containsMatchIn(candidateName) &&
+                !(merchantName != null && candidateName.equals(merchantName, ignoreCase = true)) &&
+                !knownMerchants.any { it.pattern.containsMatchIn(candidateName) }
+
+            pendingNameOnly = if (looksLikeStandaloneProduct) candidateName else null
         }
 
         return result

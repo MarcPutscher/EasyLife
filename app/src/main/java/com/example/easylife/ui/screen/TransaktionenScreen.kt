@@ -133,6 +133,7 @@ fun TransaktionenScreen(
     val isBottomSheetOpen by viewModel.isBottomSheetOpen.collectAsState()
     val editingTransaction by viewModel.editingTransaction.collectAsState()
     val pendingReceiptDraft by SharedReceiptBridge.pendingDraft.collectAsState()
+    val splitSavedMessage by SharedReceiptBridge.splitSavedMessage.collectAsState()
 
     LaunchedEffect(pendingReceiptDraft) {
         if (pendingReceiptDraft != null) {
@@ -156,6 +157,15 @@ fun TransaktionenScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(splitSavedMessage) {
+        val msg = splitSavedMessage
+        if (msg != null) {
+            SharedReceiptBridge.consumeSplitSavedMessage()
+            viewModel.refreshAfterExternalChange()
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
     val hasActiveFilterOrOption = selectedAccountFilter != AccountFilter.ALL ||
         groupingMode == GroupingMode.BY_ZWECK ||
         searchFilterConfig.isFilterActive ||

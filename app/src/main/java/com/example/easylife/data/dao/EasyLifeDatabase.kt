@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.easylife.data.entity.*
 import com.example.easylife.data.util.BackupPreviewInfo
 import com.example.easylife.data.util.DatabaseBackupHelper
@@ -30,9 +32,10 @@ import java.io.FileOutputStream
         HelperBalanceprofileEntity::class,
         SuggestionEntity::class,
         StylingprofileEntity::class,
-        AppPreferencesEntity::class
+        AppPreferencesEntity::class,
+        ReceiptItemRuleEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class EasyLifeDatabase : RoomDatabase() {
@@ -46,9 +49,28 @@ abstract class EasyLifeDatabase : RoomDatabase() {
     abstract fun budgetDao(): BudgetDao
     abstract fun notificationDao(): NotificationDao
     abstract fun stylingprofileDao(): StylingprofileDao
+    abstract fun receiptItemRuleDao(): ReceiptItemRuleDao
 
     companion object {
         const val DATABASE_NAME = "EasyLife.db"
+
+        /**
+         * Verlustfreie Migration von Datenbank-Version 1 auf Version 2:
+         * Legt die neue Tabelle `receipt_item_rules` für lernbare Artikel-Zweck-Zuordnungen an.
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `receipt_item_rules` (
+                        `keyword` TEXT NOT NULL,
+                        `zweckName` TEXT NOT NULL,
+                        PRIMARY KEY(`keyword`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
 
         @Volatile
         private var INSTANCE: EasyLifeDatabase? = null
@@ -70,6 +92,7 @@ abstract class EasyLifeDatabase : RoomDatabase() {
                         DATABASE_NAME
                     )
                         .createFromAsset("database/EasyLife-Backup-26.12.2026.db")
+                        .addMigrations(MIGRATION_1_2)
                         .build()
                     INSTANCE = instance
                     instance
