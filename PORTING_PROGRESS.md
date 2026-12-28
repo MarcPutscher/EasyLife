@@ -42,4 +42,4 @@
 - [x] UX 12: Bilanz-Screen – Datums-/Zeitraumauswahl als standardmäßig eingeklappte ausklappbare Karte (Accordion) gestalten
 - [x] UX 13: Vergleichs-Screen (`CompareScreen`) – Bugfix bei Zweck-Klick (Transaktionen zuverlässig anzeigen inkl. Suffix-Normalisierung)
 - [x] UX 14: Vergleichs-Screen (`CompareScreen`) – 2-stufiger visueller Drilldown (Kategorie → visueller Zweck-Vergleich mit Balken & Prozent → Einzeltransaktionen)
-- [ ] UX 15: Moderne, schwebende Bottom-Navigationsleiste (Floating Pill BottomBar) mit flüssigen Tab-Wechsel-Animationen
+- [x] UX 15: Moderne, schwebende Bottom-Navigationsleiste (Floating Pill BottomBar) mit flüssigen Tab-Wechsel-Animationen
