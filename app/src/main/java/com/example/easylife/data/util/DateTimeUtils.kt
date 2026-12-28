@@ -44,6 +44,24 @@ object DateTimeUtils {
         return epochMsToTicks(calendar.timeInMillis)
     }
 
+    fun dateEndOfDayTicks(date: Date): Long {
+        val calendar = Calendar.getInstance().apply {
+            time = date
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59)
+            set(Calendar.MILLISECOND, 999)
+        }
+        return epochMsToTicks(calendar.timeInMillis)
+    }
+
+    fun isSameCalendarDay(a: Date, b: Date): Boolean {
+        val calA = Calendar.getInstance().apply { time = a }
+        val calB = Calendar.getInstance().apply { time = b }
+        return calA.get(Calendar.YEAR) == calB.get(Calendar.YEAR) &&
+            calA.get(Calendar.DAY_OF_YEAR) == calB.get(Calendar.DAY_OF_YEAR)
+    }
+
     fun ticksToDate(ticks: Long): Date {
         return Date(ticksToEpochMs(ticks))
     }

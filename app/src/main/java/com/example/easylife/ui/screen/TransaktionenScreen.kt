@@ -18,10 +18,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
@@ -29,6 +36,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -46,10 +55,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -65,6 +77,8 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.example.easylife.data.entity.TransaktionWithZweck
 import com.example.easylife.data.util.DateTimeUtils
+import com.example.easylife.data.util.GroupingMode
+import com.example.easylife.data.util.HomeViewPeriod
 import com.example.easylife.ui.viewmodel.AccountFilter
 import com.example.easylife.ui.viewmodel.SaldoUiState
 import com.example.easylife.ui.viewmodel.TransaktionViewModel
@@ -80,6 +94,10 @@ fun TransaktionenScreen(
     val lazyPagingItems = viewModel.transaktionenPager.collectAsLazyPagingItems()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val selectedAccountFilter by viewModel.selectedAccountFilter.collectAsState()
+    val viewPeriod by viewModel.viewPeriod.collectAsState()
+    val groupingMode by viewModel.groupingMode.collectAsState()
+    val showMoreDetails by viewModel.showMoreDetails.collectAsState()
+    val availableYears by viewModel.availableYears.collectAsState()
     val saldoUiState by viewModel.saldoUiState.collectAsState()
     val zweckeList by viewModel.zweckeList.collectAsState()
 
@@ -92,8 +110,15 @@ fun TransaktionenScreen(
     val editMode by viewModel.editMode.collectAsState()
     val selectedSeriesItem by viewModel.selectedSeriesItem.collectAsState()
 
+    var showSaldoDatePicker by remember { mutableStateOf(false) }
+    var showPeriodPickerDialog by remember { mutableStateOf(false) }
+
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        viewModel.reloadPreferences()
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -106,9 +131,33 @@ fun TransaktionenScreen(
                             style = MaterialTheme.typography.titleLarge
                         )
                         Text(
-                            text = "Geladene Einträge: ${lazyPagingItems.itemCount}",
+                            text = "${viewPeriod.displayLabel()} · ${lazyPagingItems.itemCount} Einträge",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { viewModel.toggleGroupingMode() }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Sort,
+                            contentDescription = "Gruppierung wechseln (${groupingMode.label})",
+                            tint = if (groupingMode == GroupingMode.BY_ZWECK) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            }
+                        )
+                    }
+                    IconButton(onClick = { viewModel.toggleMoreDetails() }) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = "Mehr Details umschalten",
+                            tint = if (showMoreDetails) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            }
                         )
                     }
                 },
@@ -134,7 +183,7 @@ fun TransaktionenScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // 1. Suche & Filter-Kapsel
+            // 1. Suche, Zeitraum & Filter-Kapsel
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -158,6 +207,45 @@ fun TransaktionenScreen(
                     shape = MaterialTheme.shapes.medium
                 )
 
+                // Zeitraum-Leiste (Monat / Jahr / Alle) + Gruppierungs-Anzeige
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    if (viewPeriod !is HomeViewPeriod.All) {
+                        IconButton(
+                            onClick = { viewModel.shiftPeriod(-1) },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Vorheriger Zeitraum")
+                        }
+                    }
+
+                    FilterChip(
+                        selected = viewPeriod !is HomeViewPeriod.All,
+                        onClick = { showPeriodPickerDialog = true },
+                        label = { Text(viewPeriod.displayLabel()) }
+                    )
+
+                    if (viewPeriod !is HomeViewPeriod.All) {
+                        IconButton(
+                            onClick = { viewModel.shiftPeriod(1) },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Nächster Zeitraum")
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    FilterChip(
+                        selected = groupingMode == GroupingMode.BY_ZWECK,
+                        onClick = { viewModel.toggleGroupingMode() },
+                        label = { Text("Gruppe: ${groupingMode.label}") }
+                    )
+                }
+
                 // 2. Konten-Filter Chips
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -172,14 +260,16 @@ fun TransaktionenScreen(
                     }
                 }
 
-                // 3. Saldo-Kapsel (Kontostand)
+                // 3. Saldo-Kapsel (Kontostand inkl. klickbarem Stichtag)
                 SaldoHeaderCard(
                     saldoUiState = saldoUiState,
-                    onToggleLetterSaldo = { viewModel.toggleLetterSaldoVisibility() }
+                    onToggleLetterSaldo = { viewModel.toggleLetterSaldoVisibility() },
+                    onChangeSaldoDateClick = { showSaldoDatePicker = true },
+                    onResetSaldoDate = { viewModel.resetSaldoDateToToday() }
                 )
             }
 
-            // 4. Transaktionsliste
+            // 4. Transaktionsliste mit Gruppen-Überschriften (Datum oder Zweck)
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -191,13 +281,91 @@ fun TransaktionenScreen(
                 ) { index ->
                     val item = lazyPagingItems[index]
                     if (item != null) {
-                        TransaktionRow(
-                            item = item,
-                            onClick = { viewModel.onTransactionClicked(item) }
-                        )
+                        val currentGroupKey = if (groupingMode == GroupingMode.BY_ZWECK) {
+                            item.transaktion.zweck ?: "Ohne Zweck"
+                        } else {
+                            item.transaktion.datumanzeige ?: DateTimeUtils.ticksToFormattedString(item.transaktion.datum)
+                        }
+                        val prevItem = if (index > 0) lazyPagingItems.peek(index - 1) else null
+                        val prevGroupKey = if (prevItem != null) {
+                            if (groupingMode == GroupingMode.BY_ZWECK) {
+                                prevItem.transaktion.zweck ?: "Ohne Zweck"
+                            } else {
+                                prevItem.transaktion.datumanzeige ?: DateTimeUtils.ticksToFormattedString(prevItem.transaktion.datum)
+                            }
+                        } else null
+
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (currentGroupKey.isNotBlank() && currentGroupKey != prevGroupKey) {
+                                Text(
+                                    text = currentGroupKey,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = if (index > 0) 6.dp else 0.dp, start = 4.dp)
+                                )
+                            }
+                            TransaktionRow(
+                                item = item,
+                                showMoreDetails = showMoreDetails,
+                                onClick = { viewModel.onTransactionClicked(item) }
+                            )
+                        }
                     }
                 }
             }
+        }
+
+        // Saldo-Stichtag DatePickerDialog (Port von Change_Saldo_Date_Popup)
+        if (showSaldoDatePicker) {
+            val pickerState = rememberDatePickerState(
+                initialSelectedDateMillis = saldoUiState.saldoDateMillis
+            )
+            DatePickerDialog(
+                onDismissRequest = { showSaldoDatePicker = false },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pickerState.selectedDateMillis?.let { millis ->
+                                viewModel.setSaldoDate(Date(millis))
+                            }
+                            showSaldoDatePicker = false
+                        }
+                    ) {
+                        Text("Übernehmen")
+                    }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(
+                            onClick = {
+                                viewModel.resetSaldoDateToToday()
+                                showSaldoDatePicker = false
+                            }
+                        ) {
+                            Text("Heute")
+                        }
+                        TextButton(onClick = { showSaldoDatePicker = false }) {
+                            Text("Abbrechen")
+                        }
+                    }
+                }
+            ) {
+                DatePicker(state = pickerState)
+            }
+        }
+
+        // Zeitraum-Auswahl Dialog (Port von New_Viewtime_Popup)
+        if (showPeriodPickerDialog) {
+            HomePeriodPickerDialog(
+                currentPeriod = viewPeriod,
+                availableYears = availableYears,
+                onDismiss = { showPeriodPickerDialog = false },
+                onSelect = { chosen ->
+                    viewModel.selectPeriod(chosen)
+                    showPeriodPickerDialog = false
+                }
+            )
         }
 
         // 5. ActionSheet Dialog for Recurring Order Options
@@ -429,7 +597,9 @@ fun TransaktionenScreen(
 @Composable
 fun SaldoHeaderCard(
     saldoUiState: SaldoUiState,
-    onToggleLetterSaldo: () -> Unit
+    onToggleLetterSaldo: () -> Unit,
+    onChangeSaldoDateClick: () -> Unit = {},
+    onResetSaldoDate: () -> Unit = {}
 ) {
     val mainSaldoColor = if (saldoUiState.mainSaldo < 0) Color(0xFFD32F2F) else Color(0xFF2E7D32)
 
@@ -452,17 +622,48 @@ fun SaldoHeaderCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Aktueller Kontostand (Stand)",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        text = saldoUiState.saldoDateText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = saldoUiState.saldoDateText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (saldoUiState.isCustomSaldoDate) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            fontWeight = if (saldoUiState.isCustomSaldoDate) FontWeight.SemiBold else FontWeight.Normal,
+                            modifier = Modifier.clickable { onChangeSaldoDateClick() }
+                        )
+                        IconButton(
+                            onClick = onChangeSaldoDateClick,
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CalendarToday,
+                                contentDescription = "Saldo-Stichtag ändern",
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (saldoUiState.isCustomSaldoDate) {
+                            Text(
+                                text = "Heute",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable { onResetSaldoDate() }
+                            )
+                        }
+                    }
                 }
 
                 Text(
@@ -522,6 +723,7 @@ fun SaldoHeaderCard(
 @Composable
 fun TransaktionRow(
     item: TransaktionWithZweck,
+    showMoreDetails: Boolean = false,
     onClick: () -> Unit
 ) {
     val transaktion = item.transaktion
@@ -544,79 +746,182 @@ fun TransaktionRow(
             containerColor = MaterialTheme.colorScheme.surface
         )
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(16.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = transaktion.zweck ?: "Ohne Zweck",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        if (isLinked) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Default.Repeat,
+                                contentDescription = "Dauerauftrag / Verknüpft",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        if (isBriefumschlag) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Default.Mail,
+                                contentDescription = "Briefumschlag",
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
                     Text(
-                        text = transaktion.zweck ?: "Ohne Zweck",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = categoryText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    if (isLinked) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.Default.Repeat,
-                            contentDescription = "Dauerauftrag / Verknüpft",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
+                    if (!transaktion.notiz.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Notiz: ${transaktion.notiz}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                            maxLines = if (showMoreDetails) 4 else 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    if (isBriefumschlag) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.Default.Mail,
-                            contentDescription = "Briefumschlag",
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(16.dp)
+
+                    if (!transaktion.datumanzeige.isNullOrEmpty()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = transaktion.datumanzeige!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = categoryText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "$betragStr €",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = amountColor
                 )
-
-                if (!transaktion.notiz.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Notiz: ${transaktion.notiz}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                if (!transaktion.datumanzeige.isNullOrEmpty()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = transaktion.datumanzeige!!,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                }
             }
 
-            Text(
-                text = "$betragStr €",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = amountColor
-            )
+            if (showMoreDetails) {
+                Spacer(modifier = Modifier.height(8.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(modifier = Modifier.height(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val saldoLabel = if (isBriefumschlag) "Briefumschlag" else "Hauptkonto"
+                    val bilanzLabel = if (transaktion.balanceVisibility == false) "Nein" else "Ja"
+                    Text(
+                        text = "ID: #${transaktion.id} · Konto: $saldoLabel · In Bilanz: $bilanzLabel",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (!transaktion.auftragsId.isNullOrBlank()) {
+                        val intervalInfo = listOfNotNull(
+                            transaktion.artAnWiederholungen?.takeIf { it.isNotBlank() },
+                            transaktion.speziell?.takeIf { it.isNotBlank() },
+                            transaktion.anzahlAnWiederholungen?.takeIf { it.isNotBlank() }?.let { "Wdh: $it" }
+                        ).joinToString(" · ")
+                        Text(
+                            text = "Auftrag: ${transaktion.auftragsId}" + if (intervalInfo.isNotBlank()) " ($intervalInfo)" else "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun HomePeriodPickerDialog(
+    currentPeriod: HomeViewPeriod,
+    availableYears: List<Int>,
+    onDismiss: () -> Unit,
+    onSelect: (HomeViewPeriod) -> Unit
+) {
+    val defaultYear = when (currentPeriod) {
+        is HomeViewPeriod.Year -> currentPeriod.year
+        is HomeViewPeriod.Month -> currentPeriod.year
+        HomeViewPeriod.All -> availableYears.firstOrNull() ?: java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    }
+    var selectedYear by remember { mutableIntStateOf(defaultYear) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Zeitraum wählen") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FilterChip(
+                    selected = currentPeriod is HomeViewPeriod.All,
+                    onClick = { onSelect(HomeViewPeriod.All) },
+                    label = { Text("Alle Zeiträume anzeigen") }
+                )
+
+                Text("Jahr", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(availableYears) { y ->
+                        FilterChip(
+                            selected = y == selectedYear,
+                            onClick = { selectedYear = y },
+                            label = { Text(y.toString()) }
+                        )
+                    }
+                }
+
+                FilterChip(
+                    selected = currentPeriod is HomeViewPeriod.Year && currentPeriod.year == selectedYear,
+                    onClick = { onSelect(HomeViewPeriod.Year(selectedYear)) },
+                    label = { Text("Ganzes Jahr $selectedYear") }
+                )
+
+                Text("Monat in $selectedYear", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                DateTimeUtils.GERMAN_MONTH_NAMES.indices.chunked(3).forEach { chunk ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        chunk.forEach { mIdx ->
+                            val isSelected = currentPeriod is HomeViewPeriod.Month &&
+                                currentPeriod.year == selectedYear &&
+                                currentPeriod.monthZeroBased == mIdx
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { onSelect(HomeViewPeriod.Month(selectedYear, mIdx)) },
+                                label = { Text(DateTimeUtils.GERMAN_MONTH_NAMES[mIdx].take(3)) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Schließen")
+            }
+        }
+    )
 }

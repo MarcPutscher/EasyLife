@@ -45,6 +45,8 @@ interface TransaktionDao {
           AND (:accountFilter = 0 OR 
               (:accountFilter = 1 AND (Saldo_Visibility = 1 OR Saldo_Visibility IS NULL)) OR 
               (:accountFilter = 2 AND Saldo_Visibility = 0))
+          AND (:startTicks IS NULL OR Datum >= :startTicks)
+          AND (:endTicks IS NULL OR Datum <= :endTicks)
           AND (:searchQuery IS NULL OR :searchQuery = '' OR 
                Zweck LIKE '%' || :searchQuery || '%' OR 
                Notiz LIKE '%' || :searchQuery || '%' OR 
@@ -52,9 +54,18 @@ interface TransaktionDao {
                Datumanzeige LIKE '%' || :searchQuery || '%' OR 
                CAST(Id AS TEXT) LIKE '%' || :searchQuery || '%' OR 
                Auftrags_id LIKE '%' || :searchQuery || '%')
-        ORDER BY Datum DESC
+        ORDER BY 
+            CASE WHEN :sortByZweck = 1 THEN LOWER(COALESCE(Zweck, '')) END ASC,
+            Datum DESC,
+            Id DESC
     """)
-    fun pagingSourceFiltered(searchQuery: String?, accountFilter: Int): PagingSource<Int, TransaktionWithZweck>
+    fun pagingSourceFiltered(
+        searchQuery: String?,
+        accountFilter: Int,
+        startTicks: Long? = null,
+        endTicks: Long? = null,
+        sortByZweck: Boolean = false
+    ): PagingSource<Int, TransaktionWithZweck>
 
     @Query("""
         SELECT 

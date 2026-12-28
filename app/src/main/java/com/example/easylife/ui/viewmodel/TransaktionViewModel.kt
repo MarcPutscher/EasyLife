@@ -1,6 +1,7 @@
 package com.example.easylife.ui.viewmodel
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
@@ -9,8 +10,12 @@ import com.example.easylife.data.dao.EasyLifeDatabase
 import com.example.easylife.data.entity.TransaktionWithZweck
 import com.example.easylife.data.entity.ZweckEntity
 import com.example.easylife.data.repository.TransaktionRepository
+import com.example.easylife.data.util.BalanceProfilePreferences
+import com.example.easylife.data.util.DatabaseBackupHelper
 import com.example.easylife.data.util.DatabaseDataChecker
 import com.example.easylife.data.util.DateTimeUtils
+import com.example.easylife.data.util.GroupingMode
+import com.example.easylife.data.util.HomeViewPeriod
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +24,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
+import java.util.Locale
 
 enum class AccountFilter(val code: Int, val label: String) {
     ALL(0, "Alle"),
@@ -31,17 +39,26 @@ data class SaldoUiState(
     val mainSaldo: Double = 0.0,
     val letterSaldo: Double = 0.0,
     val isLetterSaldoVisible: Boolean = false,
-    val saldoDateText: String = ""
+    val saldoDateText: String = "Stand bis heute",
+    val isCustomSaldoDate: Boolean = false,
+    val saldoDateMillis: Long = System.currentTimeMillis()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TransaktionViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: TransaktionRepository
+    private val prefs = application.getSharedPreferences(BalanceProfilePreferences.PREFS_NAME, Context.MODE_PRIVATE)
 
     val searchQuery = MutableStateFlow("")
     val selectedAccountFilter = MutableStateFlow(AccountFilter.ALL)
+    val viewPeriod = MutableStateFlow<HomeViewPeriod>(HomeViewPeriod.All)
+    val groupingMode = MutableStateFlow(GroupingMode.BY_DATE)
+    val showMoreDetails = MutableStateFlow(prefs.getBoolean(DatabaseBackupHelper.KEY_MORE_DETAIL_TRANSAKTION, false))
+    val availableYears = MutableStateFlow(listOf(Calendar.getInstance().get(Calendar.YEAR)))
+
     private val isLetterSaldoVisible = MutableStateFlow(false)
+    private val selectedSaldoDate = MutableStateFlow(loadInitialSaldoDate())
 
     private val _saldoUiState = MutableStateFlow(SaldoUiState())
     val saldoUiState: StateFlow<SaldoUiState> = _saldoUiState.asStateFlow()
@@ -60,19 +77,32 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
 
     val transaktionenPager: Flow<PagingData<TransaktionWithZweck>>
 
+    private data class QueryParams(
+        val query: String,
+        val accountFilter: AccountFilter,
+        val period: HomeViewPeriod,
+        val groupingMode: GroupingMode
+    )
+
     init {
         val database = EasyLifeDatabase.getDatabase(application)
         repository = TransaktionRepository(database)
 
         transaktionenPager = combine(
             searchQuery,
-            selectedAccountFilter
-        ) { query, filter ->
-            Pair(query, filter)
-        }.flatMapLatest { (query, filter) ->
+            selectedAccountFilter,
+            viewPeriod,
+            groupingMode
+        ) { query, filter, period, grouping ->
+            QueryParams(query, filter, period, grouping)
+        }.flatMapLatest { params ->
+            val (startTicks, endTicks) = params.period.toBoundsTicks()
             repository.getFilteredTransaktionenPager(
-                searchQuery = if (query.isBlank()) null else query,
-                accountFilter = filter.code
+                searchQuery = if (params.query.isBlank()) null else params.query,
+                accountFilter = params.accountFilter.code,
+                startTicks = startTicks,
+                endTicks = endTicks,
+                sortByZweck = params.groupingMode == GroupingMode.BY_ZWECK
             )
         }.cachedIn(viewModelScope)
 
@@ -80,7 +110,25 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
             DatabaseDataChecker.runCheck(database)
             refreshSaldo()
             loadZwecke()
+            loadAvailableYears()
         }
+    }
+
+    private fun loadInitialSaldoDate(): Date {
+        val isChanged = prefs.getBoolean(KEY_IS_SALDO_DATE_CHANGED, false)
+        val savedStr = prefs.getString(KEY_SALDO_DATE, null)
+        if (isChanged && !savedStr.isNullOrBlank()) {
+            try {
+                val parsed = SimpleDateFormat("EEEE, d.M.yyyy", Locale.GERMAN).parse(savedStr)
+                if (parsed != null) return parsed
+            } catch (_: Exception) {
+            }
+        }
+        return Date()
+    }
+
+    fun reloadPreferences() {
+        showMoreDetails.value = prefs.getBoolean(DatabaseBackupHelper.KEY_MORE_DETAIL_TRANSAKTION, false)
     }
 
     fun onSearchQueryChanged(query: String) {
@@ -89,6 +137,47 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
 
     fun onAccountFilterSelected(filter: AccountFilter) {
         selectedAccountFilter.value = filter
+    }
+
+    fun selectPeriod(period: HomeViewPeriod) {
+        viewPeriod.value = period
+    }
+
+    fun shiftPeriod(delta: Int) {
+        viewPeriod.value = viewPeriod.value.shift(delta)
+    }
+
+    fun setGroupingMode(mode: GroupingMode) {
+        groupingMode.value = mode
+    }
+
+    fun toggleGroupingMode() {
+        groupingMode.value = if (groupingMode.value == GroupingMode.BY_DATE) {
+            GroupingMode.BY_ZWECK
+        } else {
+            GroupingMode.BY_DATE
+        }
+    }
+
+    fun toggleMoreDetails() {
+        val next = !showMoreDetails.value
+        showMoreDetails.value = next
+        prefs.edit().putBoolean(DatabaseBackupHelper.KEY_MORE_DETAIL_TRANSAKTION, next).apply()
+    }
+
+    fun setSaldoDate(date: Date) {
+        selectedSaldoDate.value = date
+        val formatted = DateTimeUtils.formatDatumanzeige(date)
+        val isChanged = !DateTimeUtils.isSameCalendarDay(date, Date())
+        prefs.edit()
+            .putString(KEY_SALDO_DATE, formatted)
+            .putBoolean(KEY_IS_SALDO_DATE_CHANGED, isChanged)
+            .apply()
+        viewModelScope.launch { refreshSaldo() }
+    }
+
+    fun resetSaldoDateToToday() {
+        setSaldoDate(Date())
     }
 
     fun toggleLetterSaldoVisibility() {
@@ -364,14 +453,38 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
         _zweckeList.value = repository.getAllZwecke()
     }
 
+    private suspend fun loadAvailableYears() {
+        val (oldest, newest) = repository.getTransactionDateRange()
+        val nowYear = Calendar.getInstance().get(Calendar.YEAR)
+        val minY = oldest?.let { Calendar.getInstance().apply { time = it }.get(Calendar.YEAR) } ?: nowYear
+        val maxY = newest?.let { Calendar.getInstance().apply { time = it }.get(Calendar.YEAR) } ?: nowYear
+        val low = minOf(minY, nowYear)
+        val high = maxOf(maxY, nowYear)
+        availableYears.value = (low..high).toList().reversed()
+    }
+
     private suspend fun refreshSaldo() {
-        val cutoffTicks = DateTimeUtils.getTodayEndTicks()
+        val targetDate = selectedSaldoDate.value
+        val cutoffTicks = DateTimeUtils.dateEndOfDayTicks(targetDate)
         val saldoResult = repository.getSaldoValues(cutoffTicks)
+        val isToday = DateTimeUtils.isSameCalendarDay(targetDate, Date())
+        val label = if (isToday) {
+            "Stand bis heute"
+        } else {
+            "Stand bis ${DateTimeUtils.formatDatumanzeige(targetDate)}"
+        }
         _saldoUiState.value = SaldoUiState(
             mainSaldo = saldoResult.mainSaldo ?: 0.0,
             letterSaldo = saldoResult.letterSaldo ?: 0.0,
             isLetterSaldoVisible = isLetterSaldoVisible.value,
-            saldoDateText = "Stand bis heute"
+            saldoDateText = label,
+            isCustomSaldoDate = !isToday,
+            saldoDateMillis = targetDate.time
         )
+    }
+
+    companion object {
+        const val KEY_SALDO_DATE = "Saldo_Date"
+        const val KEY_IS_SALDO_DATE_CHANGED = "Is_Saldo_Date_Changed"
     }
 }

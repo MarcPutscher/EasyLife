@@ -51,15 +51,38 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
         pagingSourceFactory = { transaktionDao.pagingSourceAllActiveWithZweck() }
     ).flow
 
-    fun getFilteredTransaktionenPager(searchQuery: String?, accountFilter: Int): Flow<PagingData<TransaktionWithZweck>> {
+    fun getFilteredTransaktionenPager(
+        searchQuery: String?,
+        accountFilter: Int,
+        startTicks: Long? = null,
+        endTicks: Long? = null,
+        sortByZweck: Boolean = false
+    ): Flow<PagingData<TransaktionWithZweck>> {
         return Pager(
             config = PagingConfig(
                 pageSize = 50,
                 enablePlaceholders = false,
                 prefetchDistance = 15
             ),
-            pagingSourceFactory = { transaktionDao.pagingSourceFiltered(searchQuery, accountFilter) }
+            pagingSourceFactory = {
+                transaktionDao.pagingSourceFiltered(
+                    searchQuery = searchQuery,
+                    accountFilter = accountFilter,
+                    startTicks = startTicks,
+                    endTicks = endTicks,
+                    sortByZweck = sortByZweck
+                )
+            }
         ).flow
+    }
+
+    suspend fun getTransactionDateRange(): Pair<Date?, Date?> = withContext(Dispatchers.IO) {
+        val oldest = transaktionDao.getOldestTransaktion()?.datum
+        val newest = transaktionDao.getNewestTransaktion()?.datum
+        Pair(
+            if (oldest != null && oldest > 0L) DateTimeUtils.ticksToDate(oldest) else null,
+            if (newest != null && newest > 0L) DateTimeUtils.ticksToDate(newest) else null
+        )
     }
 
     suspend fun getSaldoValues(cutoffTicks: Long): SaldoResult {
