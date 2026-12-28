@@ -898,6 +898,7 @@ class TransaktionRepository(private val database: EasyLifeDatabase) {
             if (!orderId.isNullOrBlank()) {
                 val prefix = orderId.substringBefore('.')
                 transaktionDao.permanentDeleteOrderSeries(prefix)
+                prefix.toIntOrNull()?.let { database.notificationDao().deleteByAuftragsId(it) }
             } else {
                 transaktionDao.permanentDeleteById(id)
             }

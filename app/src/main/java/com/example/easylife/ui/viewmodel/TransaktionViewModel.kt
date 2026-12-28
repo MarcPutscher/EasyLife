@@ -507,7 +507,7 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
                     endDate = endDate
                 )
             } else if (isRecurring && id == 0) {
-                repository.createRecurringOrder(
+                val newOrderId = repository.createRecurringOrder(
                     zweck = zweck,
                     amount = amount,
                     startDate = date,
@@ -519,6 +519,23 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
                     saldoVisibility = !isBriefumschlag,
                     balanceVisibility = balanceVisibility
                 )
+                runCatching {
+                    val db = EasyLifeDatabase.getDatabase(getApplication())
+                    val series = db.transaktionDao().getActiveTransaktionenForOrder(newOrderId.toString())
+                    val lastTicks = series.maxOfOrNull { it.datum ?: 0L }
+                    val lastDate = if (lastTicks != null && lastTicks > 0L) {
+                        DateTimeUtils.ticksToDate(lastTicks)
+                    } else {
+                        date
+                    }
+                    com.example.easylife.data.repository.NotificationRepository(getApplication(), db)
+                        .registerAndScheduleForOrder(
+                            orderId = newOrderId.toInt(),
+                            zweck = zweck,
+                            lastOccurrenceDate = lastDate,
+                            amountStr = String.format(java.util.Locale.GERMANY, "%.2f", amount)
+                        )
+                }
             } else {
                 val oldZweck = currentItem?.transaktion?.zweck
                 repository.saveSingleTransaction(

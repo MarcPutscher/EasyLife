@@ -38,6 +38,7 @@ abstract class EasyLifeDatabase : RoomDatabase() {
     abstract fun auftragDao(): AuftragDao
     abstract fun suggestionDao(): SuggestionDao
     abstract fun budgetDao(): BudgetDao
+    abstract fun notificationDao(): NotificationDao
 
     companion object {
         const val DATABASE_NAME = "EasyLife.db"

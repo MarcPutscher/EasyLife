@@ -1,5 +1,7 @@
 package com.example.easylife.ui.screen
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -10,15 +12,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -28,6 +35,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,6 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -63,6 +72,14 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showImportConfirmDialog by remember { mutableStateOf(false) }
+    var showNotificationsDialog by remember { mutableStateOf(false) }
+    var showMetadataDialog by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {
+        viewModel.refreshMetadata()
+    }
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -94,7 +111,12 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Einstellungen") }
+                title = { Text("Einstellungen") },
+                actions = {
+                    IconButton(onClick = { showMetadataDialog = true }) {
+                        Icon(Icons.Default.Info, contentDescription = "Metadaten anzeigen")
+                    }
+                }
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -112,7 +134,60 @@ fun SettingsScreen(
                 }
             }
 
-            // 1. Datensicherung & Datenbank-Import (SAF CreateDocument + OpenDocument)
+            // 1. Benachrichtigungen (1:1 Settings_Page.xaml)
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Benachrichtigungen",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Benachrichtigungen zugelassen:", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = if (uiState.notificationsEnabled) "Ja" else "Nein",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (uiState.notificationsEnabled) Color(0xFF2E7D32) else Color(0xFFC62828)
+                            )
+                        }
+
+                        if (!uiState.notificationsEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            OutlinedButton(
+                                onClick = {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Benachrichtigungs-Berechtigung anfragen")
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = { showNotificationsDialog = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Anstehende Benachrichtigungen (${uiState.pendingNotifications.size})")
+                        }
+                    }
+                }
+            }
+
+            // 2. Datensicherung & Datenbank-Import (SAF CreateDocument + OpenDocument)
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -165,11 +240,20 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Datenbank-Backup importieren (.db)")
                         }
+
+                        TextButton(
+                            onClick = { showMetadataDialog = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Vollständige Metadaten anzeigen")
+                        }
                     }
                 }
             }
 
-            // 2. Module & Verwaltung
+            // 3. Module & Verwaltung
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -209,13 +293,13 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Farbschema-Editor")
+                            Text("Benutzerdefinierte Farben / Stylingprofile")
                         }
                     }
                 }
             }
 
-            // 3. Erweiterte Einstellungen (1:1 Settings_Page.xaml)
+            // 4. Erweiterte Einstellungen (1:1 Settings_Page.xaml)
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -268,7 +352,7 @@ fun SettingsScreen(
             title = { Text("Datenbank wiederherstellen?") },
             text = {
                 Text(
-                    "Wenn du eine externe EasyLife-Backup-Datei (.db) importierst, werden alle aktuell gespeicherten Daten in der App durch das Backup ersetzt. Möchtest du vorher ein Backup exportieren oder direkt fortfahren?"
+                    "Wenn du eine externe EasyLife-Backup-Datei (.db) importierst, werden alle aktuell gespeicherten Daten in der App durch das Backup ersetzt."
                 )
             },
             confirmButton = {
@@ -289,6 +373,100 @@ fun SettingsScreen(
             }
         )
     }
+
+    // Dialog: Anstehende Benachrichtigungen (1:1 Settings_PageModel.Notification_Methode)
+    if (showNotificationsDialog) {
+        AlertDialog(
+            onDismissRequest = { showNotificationsDialog = false },
+            title = { Text("Anstehende Benachrichtigungen") },
+            text = {
+                if (uiState.pendingNotifications.isEmpty()) {
+                    Text("Es stehen derzeit keine gespeicherten Benachrichtigungen an.")
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(uiState.pendingNotifications, key = { it.entityId }) { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "ID:${item.notificationId} | ${item.zweck}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = item.description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { viewModel.deletePendingNotification(item) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = "Benachrichtigung entfernen",
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showNotificationsDialog = false }) {
+                    Text("Schließen")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.resyncNotifications() }) {
+                    Text("Neu synchronisieren")
+                }
+            }
+        )
+    }
+
+    // Dialog: Vollständige Metadaten (1:1 Port von MetaData_Popup.xaml)
+    if (showMetadataDialog) {
+        val m = uiState.metadata
+        AlertDialog(
+            onDismissRequest = { showMetadataDialog = false },
+            title = { Text("Datenbank-Metadaten") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MetadataRow("Transaktionen gesamt", m.totalTransactions.toString())
+                    MetadataRow("  • Aktiv", m.activeTransactions.toString())
+                    MetadataRow("  • Papierkorb", m.trashedTransactions.toString())
+                    MetadataRow("  • Dauerauftrag-Buchungen", m.linkedOrderTransactions.toString())
+                    MetadataRow("  • Einzelbuchungen", m.singleTransactions.toString())
+                    HorizontalDivider()
+                    MetadataRow("Daueraufträge (Auftrag)", m.auftragCount.toString())
+                    MetadataRow("Zwecke (Aktiv / Gelöscht)", "${m.activeZwecke} / ${m.deletedZwecke}")
+                    MetadataRow("Budgets", m.budgetCount.toString())
+                    MetadataRow("Bilanzprofile", m.balanceProfileCount.toString())
+                    MetadataRow("Suchvorschläge", m.suggestionCount.toString())
+                    MetadataRow("Benachrichtigungen", m.notificationCount.toString())
+                    HorizontalDivider()
+                    MetadataRow("Ältester Eintrag", m.oldestEntryText)
+                    MetadataRow("Neuester Eintrag", m.newestEntryText)
+                    MetadataRow("Datenbankgröße", "${m.databaseSizeKb} KB")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMetadataDialog = false }) {
+                    Text("Schließen")
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -299,12 +477,13 @@ private fun MetadataRow(label: String, value: String) {
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold
         )
     }

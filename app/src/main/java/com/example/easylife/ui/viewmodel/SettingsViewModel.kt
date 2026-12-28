@@ -6,9 +6,13 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.easylife.data.dao.EasyLifeDatabase
+import com.example.easylife.data.repository.NotificationRepository
+import com.example.easylife.data.repository.PendingOrderNotification
 import com.example.easylife.data.repository.TransaktionRepository
 import com.example.easylife.data.util.BalanceProfilePreferences
 import com.example.easylife.data.util.DatabaseBackupHelper
+import com.example.easylife.data.util.DateTimeUtils
+import com.example.easylife.data.util.NotificationScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,12 +21,33 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Date
 
+data class AppMetadataDetails(
+    val totalTransactions: Int = 0,
+    val activeTransactions: Int = 0,
+    val trashedTransactions: Int = 0,
+    val linkedOrderTransactions: Int = 0,
+    val singleTransactions: Int = 0,
+    val activeZwecke: Int = 0,
+    val deletedZwecke: Int = 0,
+    val auftragCount: Int = 0,
+    val budgetCount: Int = 0,
+    val balanceProfileCount: Int = 0,
+    val suggestionCount: Int = 0,
+    val notificationCount: Int = 0,
+    val oldestEntryText: String = "-",
+    val newestEntryText: String = "-",
+    val databaseSizeKb: Long = 0L
+)
+
 data class SettingsUiState(
     val lastBackupDate: String = "",
     val nextBackupDate: String = "",
     val restoredBackupDate: String = "",
     val moreDetailTransaction: Boolean = false,
     val moreDetailChart: Boolean = false,
+    val notificationsEnabled: Boolean = false,
+    val pendingNotifications: List<PendingOrderNotification> = emptyList(),
+    val metadata: AppMetadataDetails = AppMetadataDetails(),
     val transactionCount: Int = 0,
     val zweckCount: Int = 0,
     val balanceProfileCount: Int = 0,
@@ -45,36 +70,74 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshMetadata() {
         viewModelScope.launch {
-            val stats = withContext(Dispatchers.IO) {
+            val loaded = withContext(Dispatchers.IO) {
                 val db = EasyLifeDatabase.getDatabase(appContext)
-                val txCount = db.transaktionDao().getActiveCount()
-                val zCount = db.zweckDao().getActiveZwecke().size
+                val allTx = db.transaktionDao().getAllTransaktionen()
+                val activeTx = allTx.filter { it.contentVisibility != false }
+                val trashedTx = allTx.size - activeTx.size
+                val linkedTx = activeTx.count { !it.auftragsId.isNullOrBlank() }
+                val singleTx = activeTx.size - linkedTx
+
+                val activeZwecke = db.zweckDao().getActiveZwecke().size
+                val deletedZwecke = db.zweckDao().getDeletedZwecke().size
+                val auftragCount = db.auftragDao().getCount()
+                val budgetCount = db.budgetDao().getCount()
                 val bpCount = db.helperBalanceDao().getCount()
+                val suggestionCount = db.suggestionDao().getAll().size
+                val notificationCount = db.notificationDao().getCount()
+
+                val oldest = db.transaktionDao().getOldestTransaktion()
+                val newest = db.transaktionDao().getNewestTransaktion()
+                val oldestText = oldest?.let {
+                    "${it.datumanzeige ?: DateTimeUtils.ticksToFormattedString(it.datum)} (${it.zweck ?: "-"})"
+                } ?: "-"
+                val newestText = newest?.let {
+                    "${it.datumanzeige ?: DateTimeUtils.ticksToFormattedString(it.datum)} (${it.zweck ?: "-"})"
+                } ?: "-"
+
                 val dbFile = appContext.getDatabasePath(EasyLifeDatabase.DATABASE_NAME)
                 val sizeKb = if (dbFile.exists()) dbFile.length() / 1024L else 0L
-                DbStats(txCount, zCount, bpCount, sizeKb)
+
+                val notifRepo = NotificationRepository(appContext, db)
+                val pending = notifRepo.getAllPendingNotifications()
+
+                val meta = AppMetadataDetails(
+                    totalTransactions = allTx.size,
+                    activeTransactions = activeTx.size,
+                    trashedTransactions = trashedTx,
+                    linkedOrderTransactions = linkedTx,
+                    singleTransactions = singleTx,
+                    activeZwecke = activeZwecke,
+                    deletedZwecke = deletedZwecke,
+                    auftragCount = auftragCount,
+                    budgetCount = budgetCount,
+                    balanceProfileCount = bpCount,
+                    suggestionCount = suggestionCount,
+                    notificationCount = notificationCount,
+                    oldestEntryText = oldestText,
+                    newestEntryText = newestText,
+                    databaseSizeKb = sizeKb
+                )
+                Pair(meta, pending)
             }
 
+            val (meta, pending) = loaded
             _uiState.value = _uiState.value.copy(
                 lastBackupDate = prefs.getString(DatabaseBackupHelper.KEY_LAST_BACKUP_DATE, "") ?: "",
                 nextBackupDate = prefs.getString(DatabaseBackupHelper.KEY_NEXT_BACKUP_DATE, "") ?: "",
                 restoredBackupDate = prefs.getString(DatabaseBackupHelper.KEY_RESTORED_BACKUP_DATE, "") ?: "",
                 moreDetailTransaction = prefs.getBoolean(DatabaseBackupHelper.KEY_MORE_DETAIL_TRANSAKTION, false),
                 moreDetailChart = prefs.getBoolean(DatabaseBackupHelper.KEY_MORE_DETAIL_CHART, false),
-                transactionCount = stats.txCount,
-                zweckCount = stats.zweckCount,
-                balanceProfileCount = stats.balanceProfileCount,
-                databaseSizeKb = stats.sizeKb
+                notificationsEnabled = NotificationScheduler.areNotificationsEnabled(appContext),
+                pendingNotifications = pending,
+                metadata = meta,
+                transactionCount = meta.activeTransactions,
+                zweckCount = meta.activeZwecke,
+                balanceProfileCount = meta.balanceProfileCount,
+                databaseSizeKb = meta.databaseSizeKb
             )
         }
     }
-
-    private data class DbStats(
-        val txCount: Int,
-        val zweckCount: Int,
-        val balanceProfileCount: Int,
-        val sizeKb: Long
-    )
 
     fun clearStatusMessage() {
         _uiState.value = _uiState.value.copy(statusMessage = null)
@@ -88,6 +151,28 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setMoreDetailChart(enabled: Boolean) {
         prefs.edit().putBoolean(DatabaseBackupHelper.KEY_MORE_DETAIL_CHART, enabled).apply()
         _uiState.value = _uiState.value.copy(moreDetailChart = enabled)
+    }
+
+    fun resyncNotifications() {
+        viewModelScope.launch {
+            val db = EasyLifeDatabase.getDatabase(appContext)
+            val count = NotificationRepository(appContext, db).resyncAllActiveOrderNotifications()
+            _uiState.value = _uiState.value.copy(
+                statusMessage = "$count Dauerauftrag-Benachrichtigungen aktualisiert."
+            )
+            refreshMetadata()
+        }
+    }
+
+    fun deletePendingNotification(item: PendingOrderNotification) {
+        viewModelScope.launch {
+            val db = EasyLifeDatabase.getDatabase(appContext)
+            NotificationRepository(appContext, db).removeNotification(item.entityId, item.notificationId)
+            _uiState.value = _uiState.value.copy(
+                statusMessage = "Benachrichtigung #${item.notificationId} entfernt."
+            )
+            refreshMetadata()
+        }
     }
 
     fun exportBackup(uri: Uri) {
