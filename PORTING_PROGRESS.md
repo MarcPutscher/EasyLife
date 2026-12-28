@@ -24,4 +24,4 @@
 - [x] Schritt 18: Bilanz-Erweiterungen (`Balance_Page`) – Diagramm-Ansicht (`Chart 1` Gesamter Zeitraum & `Chart 2` Spezieller Zweck) & echter Bilanz-PDF-Export (`PdfDocument` + SAF `CreateDocument`)
 - [x] Schritt 19: Dauerauftrag-Feinschliff (`Add_Order` / `Edit_Order` / `Edit_Item_With_Order`) – Enddatum (`Option = 3`) in Erstellen & Bearbeiten, `Balance_Visibility`-Schalter, `Revive_Switch` (EditID = 2) & Entfernen verbleibender Platzhalter-Dateien
 - [x] Schritt 20: Benachrichtigungen (`NotificationEntity`, `NotificationService`, lokale Android-Notifications & Verwaltung in Einstellungen) & detaillierter Metadaten-Dialog (`MetaData_Popup`)
-- [ ] Schritt 21: Stylingprofile (`StylingprofileEntity`, `StylingService` mit `key=value+`-Serialisierung & Live-Theme in Compose), Backup-Vorschau (`Show_Content_of_Backup`) & Backup-Teilen (`FileProvider`) + finaler Gesamt-Testlauf
+- [x] Schritt 21: Stylingprofile (`StylingprofileEntity`, `StylingService` mit `key=value+`-Serialisierung & Live-Theme in Compose), Backup-Vorschau (`Show_Content_of_Backup`) & Backup-Teilen (`FileProvider`) + finaler Gesamt-Testlauf

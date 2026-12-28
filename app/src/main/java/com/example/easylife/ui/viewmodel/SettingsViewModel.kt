@@ -9,6 +9,7 @@ import com.example.easylife.data.dao.EasyLifeDatabase
 import com.example.easylife.data.repository.NotificationRepository
 import com.example.easylife.data.repository.PendingOrderNotification
 import com.example.easylife.data.repository.TransaktionRepository
+import com.example.easylife.data.util.BackupPreviewInfo
 import com.example.easylife.data.util.BalanceProfilePreferences
 import com.example.easylife.data.util.DatabaseBackupHelper
 import com.example.easylife.data.util.DateTimeUtils
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.Date
 
 data class AppMetadataDetails(
@@ -34,6 +36,7 @@ data class AppMetadataDetails(
     val balanceProfileCount: Int = 0,
     val suggestionCount: Int = 0,
     val notificationCount: Int = 0,
+    val stylingProfileCount: Int = 0,
     val oldestEntryText: String = "-",
     val newestEntryText: String = "-",
     val databaseSizeKb: Long = 0L
@@ -48,6 +51,8 @@ data class SettingsUiState(
     val notificationsEnabled: Boolean = false,
     val pendingNotifications: List<PendingOrderNotification> = emptyList(),
     val metadata: AppMetadataDetails = AppMetadataDetails(),
+    val previewedBackup: BackupPreviewInfo? = null,
+    val previewedBackupUri: Uri? = null,
     val transactionCount: Int = 0,
     val zweckCount: Int = 0,
     val balanceProfileCount: Int = 0,
@@ -85,6 +90,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 val bpCount = db.helperBalanceDao().getCount()
                 val suggestionCount = db.suggestionDao().getAll().size
                 val notificationCount = db.notificationDao().getCount()
+                val stylingProfileCount = db.stylingprofileDao().getCount()
 
                 val oldest = db.transaktionDao().getOldestTransaktion()
                 val newest = db.transaktionDao().getNewestTransaktion()
@@ -114,6 +120,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     balanceProfileCount = bpCount,
                     suggestionCount = suggestionCount,
                     notificationCount = notificationCount,
+                    stylingProfileCount = stylingProfileCount,
                     oldestEntryText = oldestText,
                     newestEntryText = newestText,
                     databaseSizeKb = sizeKb
@@ -223,6 +230,58 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 )
             }
             refreshMetadata()
+        }
+    }
+
+    fun inspectBackup(uri: Uri) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isBusy = true)
+            val info = withContext(Dispatchers.IO) {
+                EasyLifeDatabase.inspectExternalBackup(appContext, uri)
+            }
+            if (info != null) {
+                _uiState.value = _uiState.value.copy(
+                    isBusy = false,
+                    previewedBackup = info,
+                    previewedBackupUri = uri
+                )
+            } else {
+                _uiState.value = _uiState.value.copy(
+                    isBusy = false,
+                    statusMessage = "Backup konnte nicht gelesen werden: Keine gültige EasyLife SQLite-Datei."
+                )
+            }
+        }
+    }
+
+    fun clearBackupPreview() {
+        _uiState.value = _uiState.value.copy(
+            previewedBackup = null,
+            previewedBackupUri = null
+        )
+    }
+
+    fun prepareShareBackupFile(onReady: (File?) -> Unit) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isBusy = true)
+            val file = withContext(Dispatchers.IO) {
+                EasyLifeDatabase.createShareableBackupFile(appContext)
+            }
+            if (file != null) {
+                val now = Date()
+                prefs.edit()
+                    .putString(DatabaseBackupHelper.KEY_LAST_BACKUP_DATE, DatabaseBackupHelper.formatBackupDate(now))
+                    .putString(DatabaseBackupHelper.KEY_NEXT_BACKUP_DATE, DatabaseBackupHelper.formatNextBackupDate(now))
+                    .apply()
+                _uiState.value = _uiState.value.copy(isBusy = false)
+                refreshMetadata()
+            } else {
+                _uiState.value = _uiState.value.copy(
+                    isBusy = false,
+                    statusMessage = "Teilen fehlgeschlagen: Backup-Datei konnte nicht erstellt werden."
+                )
+            }
+            onReady(file)
         }
     }
 }

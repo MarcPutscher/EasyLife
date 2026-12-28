@@ -1,9 +1,11 @@
 package com.example.easylife.ui.screen
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,6 +29,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,11 +60,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.easylife.data.util.DatabaseBackupHelper
 import com.example.easylife.ui.viewmodel.SettingsViewModel
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,6 +76,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     var showImportConfirmDialog by remember { mutableStateOf(false) }
     var showNotificationsDialog by remember { mutableStateOf(false) }
@@ -94,6 +101,14 @@ fun SettingsScreen(
     ) { uri ->
         if (uri != null) {
             viewModel.importBackup(uri)
+        }
+    }
+
+    val inspectBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.inspectBackup(uri)
         }
     }
 
@@ -239,6 +254,50 @@ fun SettingsScreen(
                             Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Datenbank-Backup importieren (.db)")
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { inspectBackupLauncher.launch(arrayOf("*/*")) },
+                                enabled = !uiState.isBusy,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Backup einsehen")
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    viewModel.prepareShareBackupFile { file ->
+                                        if (file != null) {
+                                            val shareUri = FileProvider.getUriForFile(
+                                                context,
+                                                "${context.packageName}.fileprovider",
+                                                file
+                                            )
+                                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "application/octet-stream"
+                                                putExtra(Intent.EXTRA_STREAM, shareUri)
+                                                putExtra(Intent.EXTRA_SUBJECT, file.name)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            context.startActivity(
+                                                Intent.createChooser(intent, "EasyLife-Backup teilen")
+                                            )
+                                        }
+                                    }
+                                },
+                                enabled = !uiState.isBusy,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Backup teilen")
+                            }
                         }
 
                         TextButton(
@@ -452,6 +511,7 @@ fun SettingsScreen(
                     MetadataRow("Zwecke (Aktiv / Gelöscht)", "${m.activeZwecke} / ${m.deletedZwecke}")
                     MetadataRow("Budgets", m.budgetCount.toString())
                     MetadataRow("Bilanzprofile", m.balanceProfileCount.toString())
+                    MetadataRow("Stylingprofile", m.stylingProfileCount.toString())
                     MetadataRow("Suchvorschläge", m.suggestionCount.toString())
                     MetadataRow("Benachrichtigungen", m.notificationCount.toString())
                     HorizontalDivider()
@@ -462,6 +522,68 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showMetadataDialog = false }) {
+                    Text("Schließen")
+                }
+            }
+        )
+    }
+
+    // Dialog: Backup-Vorschau (1:1 Port von Show_Content_of_Backup_Methode)
+    val preview = uiState.previewedBackup
+    if (preview != null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.clearBackupPreview() },
+            title = { Text("Backup-Vorschau") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = preview.fileName,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    MetadataRow("Dateigröße", "${preview.fileSizeKb} KB")
+                    HorizontalDivider()
+                    MetadataRow(
+                        "Transaktionen (Aktiv / Papierkorb)",
+                        "${preview.activeTransactions} / ${preview.trashedTransactions}"
+                    )
+                    MetadataRow(
+                        "Saldo Konto & Bar",
+                        String.format(Locale.GERMANY, "%.2f €", preview.saldoKontoBar)
+                    )
+                    MetadataRow(
+                        "Stand Briefumschlag",
+                        String.format(Locale.GERMANY, "%.2f €", preview.saldoBriefumschlag)
+                    )
+                    HorizontalDivider()
+                    MetadataRow(
+                        "Zwecke (Aktiv / Gelöscht)",
+                        "${preview.activeZwecke} / ${preview.deletedZwecke}"
+                    )
+                    MetadataRow("Bilanzprofile", preview.balanceProfileCount.toString())
+                    MetadataRow("Budgets", preview.budgetCount.toString())
+                    MetadataRow("Stylingprofile", preview.stylingProfileCount.toString())
+                    HorizontalDivider()
+                    MetadataRow("Älteste Buchung", preview.oldestDateText)
+                    MetadataRow("Neueste Buchung", preview.newestDateText)
+                }
+            },
+            confirmButton = {
+                val previewUri = uiState.previewedBackupUri
+                if (previewUri != null) {
+                    Button(
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                        onClick = {
+                            viewModel.clearBackupPreview()
+                            viewModel.importBackup(previewUri)
+                        }
+                    ) {
+                        Text("Importieren")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.clearBackupPreview() }) {
                     Text("Schließen")
                 }
             }

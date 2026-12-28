@@ -7,6 +7,22 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+data class BackupPreviewInfo(
+    val fileName: String,
+    val fileSizeKb: Long,
+    val activeTransactions: Int,
+    val trashedTransactions: Int,
+    val saldoKontoBar: Double,
+    val saldoBriefumschlag: Double,
+    val activeZwecke: Int,
+    val deletedZwecke: Int,
+    val balanceProfileCount: Int,
+    val budgetCount: Int,
+    val stylingProfileCount: Int,
+    val oldestDateText: String,
+    val newestDateText: String
+)
+
 object DatabaseBackupHelper {
 
     private val SQLITE_MAGIC_HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
