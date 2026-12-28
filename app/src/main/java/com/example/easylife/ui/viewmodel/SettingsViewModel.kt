@@ -26,7 +26,6 @@ data class SettingsUiState(
     val transactionCount: Int = 0,
     val zweckCount: Int = 0,
     val balanceProfileCount: Int = 0,
-    val toDoCount: Int = 0,
     val databaseSizeKb: Long = 0L,
     val isBusy: Boolean = false,
     val statusMessage: String? = null
@@ -51,10 +50,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 val txCount = db.transaktionDao().getActiveCount()
                 val zCount = db.zweckDao().getActiveZwecke().size
                 val bpCount = db.helperBalanceDao().getCount()
-                val tdCount = db.toDoDao().getAllToDos().count { it.isRemoved != true }
                 val dbFile = appContext.getDatabasePath(EasyLifeDatabase.DATABASE_NAME)
                 val sizeKb = if (dbFile.exists()) dbFile.length() / 1024L else 0L
-                DbStats(txCount, zCount, bpCount, tdCount, sizeKb)
+                DbStats(txCount, zCount, bpCount, sizeKb)
             }
 
             _uiState.value = _uiState.value.copy(
@@ -66,7 +64,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 transactionCount = stats.txCount,
                 zweckCount = stats.zweckCount,
                 balanceProfileCount = stats.balanceProfileCount,
-                toDoCount = stats.toDoCount,
                 databaseSizeKb = stats.sizeKb
             )
         }
@@ -76,7 +73,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         val txCount: Int,
         val zweckCount: Int,
         val balanceProfileCount: Int,
-        val toDoCount: Int,
         val sizeKb: Long
     )
 

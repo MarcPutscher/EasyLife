@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Palette
@@ -59,7 +58,6 @@ import com.example.easylife.ui.viewmodel.SettingsViewModel
 fun SettingsScreen(
     onOpenStylingColor: () -> Unit,
     onOpenCategoriesAndProfiles: (Int) -> Unit = {},
-    onOpenToDo: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -133,7 +131,6 @@ fun SettingsScreen(
                         MetadataRow("Aktive Buchungen", uiState.transactionCount.toString())
                         MetadataRow("Aktive Kategorien (Zwecke)", uiState.zweckCount.toString())
                         MetadataRow("Bilanzprofile", uiState.balanceProfileCount.toString())
-                        MetadataRow("To-Dos", uiState.toDoCount.toString())
                         MetadataRow("Datenbankgröße", "${uiState.databaseSizeKb} KB")
                         if (uiState.lastBackupDate.isNotBlank()) {
                             MetadataRow("Letztes Backup", uiState.lastBackupDate)
@@ -187,15 +184,6 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
-
-                        OutlinedButton(
-                            onClick = onOpenToDo,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Default.Checklist, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("To-Do Liste öffnen")
-                        }
 
                         OutlinedButton(
                             onClick = { onOpenCategoriesAndProfiles(0) },
