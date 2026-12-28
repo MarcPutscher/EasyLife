@@ -337,71 +337,115 @@ fun TransaktionenScreen(
                     onResetSaldoDate = { viewModel.resetSaldoDateToToday() }
                 )
 
-                // 2. Kompakte Zeitraum-Leiste (< Dezember 2026 > + Heute-Sprung)
+                // 2. Datum & wischbare Budgets platzsparend nebeneinander in einer Row
                 val currentMonthPeriod = remember { HomeViewPeriod.currentMonth() }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (viewPeriod !is HomeViewPeriod.All) {
-                            IconButton(
-                                onClick = { viewModel.shiftPeriod(-1) },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Vorheriger Zeitraum")
-                            }
-                        }
-
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-                            modifier = Modifier.clickable { showPeriodPickerDialog = true }
+                    // Linke Seite: Kompakte Datums-/Zeitraum-Steuerung
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                        modifier = Modifier.weight(if (budgets.isNotEmpty()) 0.92f else 1f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.CalendarToday,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = viewPeriod.displayLabel(),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
-                        }
+                                if (viewPeriod !is HomeViewPeriod.All) {
+                                    IconButton(
+                                        onClick = { viewModel.shiftPeriod(-1) },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                            contentDescription = "Vorheriger Zeitraum",
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
 
-                        if (viewPeriod !is HomeViewPeriod.All) {
-                            IconButton(
-                                onClick = { viewModel.shiftPeriod(1) },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Nächster Zeitraum")
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { showPeriodPickerDialog = true }
+                                        .padding(vertical = 4.dp, horizontal = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CalendarToday,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(13.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = when (val p = viewPeriod) {
+                                            is HomeViewPeriod.Month -> "${DateTimeUtils.GERMAN_MONTH_NAMES[p.monthZeroBased].take(3)} ${p.year}"
+                                            is HomeViewPeriod.Year -> "${p.year}"
+                                            HomeViewPeriod.All -> "Alle"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                if (viewPeriod !is HomeViewPeriod.All) {
+                                    IconButton(
+                                        onClick = { viewModel.shiftPeriod(1) },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            contentDescription = "Nächster Zeitraum",
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (viewPeriod != currentMonthPeriod) {
+                                Text(
+                                    text = "Heute",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .clickable { viewModel.selectCurrentMonth() }
+                                        .padding(bottom = 2.dp)
+                                )
                             }
                         }
                     }
 
+                    // Rechte Seite: Wischbare Budgets (HorizontalPager + Seitenindikator)
+                    if (budgets.isNotEmpty()) {
+                        SwipeableBudgetPagerCard(
+                            budgets = budgets,
+                            onClick = { showBudgetDialog = true },
+                            modifier = Modifier.weight(1.08f)
+                        )
+                    }
+                }
+
+                // Aktive Filter-Chips nur einblenden, wenn ein Filter/Gruppierung aktiv ist
+                if (selectedAccountFilter != AccountFilter.ALL || groupingMode == GroupingMode.BY_ZWECK) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (viewPeriod != currentMonthPeriod) {
-                            TextButton(
-                                onClick = { viewModel.selectCurrentMonth() },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                modifier = Modifier.height(30.dp)
-                            ) {
-                                Text("Heute", style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
                         if (selectedAccountFilter != AccountFilter.ALL) {
                             InputChip(
                                 selected = true,
@@ -410,31 +454,21 @@ fun TransaktionenScreen(
                                 trailingIcon = {
                                     Icon(Icons.Default.Close, contentDescription = "Filter entfernen", modifier = Modifier.size(14.dp))
                                 },
-                                modifier = Modifier.height(28.dp)
+                                modifier = Modifier.height(26.dp)
                             )
                         }
                         if (groupingMode == GroupingMode.BY_ZWECK) {
                             InputChip(
                                 selected = true,
                                 onClick = { viewModel.toggleGroupingMode() },
-                                label = { Text("Zweck", style = MaterialTheme.typography.labelSmall) },
+                                label = { Text("Gruppe: Zweck", style = MaterialTheme.typography.labelSmall) },
                                 trailingIcon = {
                                     Icon(Icons.Default.Close, contentDescription = "Gruppierung zurücksetzen", modifier = Modifier.size(14.dp))
                                 },
-                                modifier = Modifier.height(28.dp)
+                                modifier = Modifier.height(26.dp)
                             )
                         }
                     }
-                }
-
-                // 3. Budget-Fortschrittsbalken (sobald mindestens ein Budget existiert)
-                budgets.firstOrNull()?.let { primaryBudget ->
-                    BudgetProgressStripCard(
-                        primaryBudget = primaryBudget,
-                        totalBudgetCount = budgets.size,
-                        monthLabel = viewModel.currentBudgetMonthLabel(),
-                        onClick = { showBudgetDialog = true }
-                    )
                 }
 
                 // 4. Einklappbare Suche + Suchvorschläge (nur bei Bedarf sichtbar)
