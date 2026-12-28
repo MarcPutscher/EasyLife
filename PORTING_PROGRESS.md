@@ -36,7 +36,7 @@
 - [x] UX 6: Stylingprofile – 8 harmonische, kontrastgeprüfte Schnell-Vorlagen (Hell & Dunkel) mit vollständiger Material-3-Kontrast-Ableitung in `EasyLifeTheme`
 - [x] UX 7: TopBar auf dem Home-Screen deutlich kompakter machen (geringere Höhe & Paddings für mehr Listenplatz)
 - [x] UX 8: Datum & wischbare Budgets (`HorizontalPager` inkl. Seitenindikator-Punkten) nebeneinander in einer Zeile auf dem Home-Screen
-- [ ] UX 9: Eintrag „Mehr Details anzeigen“ aus dem Home-Optionenmenü entfernen
+- [x] UX 9: Eintrag „Mehr Details anzeigen“ aus dem Home-Optionenmenü entfernen
 - [ ] UX 10: Einstellung „Diagramme bei den Bilanzen“ unter Erweiterte Einstellungen entfernen
 - [ ] UX 11: Info-Icon (i) oben rechts in der TopAppBar der Einstellungen entfernen
 - [ ] UX 12: Bilanz-Screen – Datums-/Zeitraumauswahl als standardmäßig eingeklappte ausklappbare Karte (Accordion) gestalten

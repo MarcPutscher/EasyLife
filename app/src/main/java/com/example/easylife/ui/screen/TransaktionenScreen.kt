@@ -149,8 +149,7 @@ fun TransaktionenScreen(
     val hasActiveFilterOrOption = selectedAccountFilter != AccountFilter.ALL ||
         groupingMode == GroupingMode.BY_ZWECK ||
         searchFilterConfig.isFilterActive ||
-        calculatorState.isEnabled ||
-        showMoreDetails
+        calculatorState.isEnabled
 
     LaunchedEffect(Unit) {
         viewModel.reloadPreferences()
@@ -287,16 +286,6 @@ fun TransaktionenScreen(
                                     onClick = {
                                         showOptionsMenu = false
                                         showSearchFilterDialog = true
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(if (showMoreDetails) "Weniger Details anzeigen" else "Mehr Details anzeigen")
-                                    },
-                                    leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
-                                    onClick = {
-                                        viewModel.toggleMoreDetails()
-                                        showOptionsMenu = false
                                     }
                                 )
                             }
