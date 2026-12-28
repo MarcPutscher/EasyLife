@@ -146,6 +146,29 @@ fun MasterFinancialBookScreen() {
                     onOpenStylingColor = { navController.navigate("styling_color") },
                     onOpenCategoriesAndProfiles = { tab ->
                         navController.navigate("manage_categories_profiles?tab=$tab")
+                    },
+                    onOpenHelpGuide = { navController.navigate("help_guide") }
+                )
+            }
+
+            composable("help_guide") {
+                HelpGuideScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToRoute = { targetRoute ->
+                        val isBottomTab = bottomNavItems.any { it.route == targetRoute }
+                        if (isBottomTab) {
+                            navController.navigate(targetRoute) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        } else {
+                            navController.navigate(targetRoute) {
+                                launchSingleTop = true
+                            }
+                        }
                     }
                 )
             }

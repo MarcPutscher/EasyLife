@@ -45,3 +45,7 @@
 - [x] UX 15: Moderne, schwebende Bottom-Navigationsleiste (Floating Pill BottomBar) mit flüssigen Tab-Wechsel-Animationen
 - [x] UX 16: Einheitliche, kompakte & kontraststarke TopBar (`EasyLifeTopBar`) auf allen Pages – konsistente Schriftgröße, Theme-Farben ohne Kontrastfehler (Papierkorb/Home) und ohne doppeltes StatusBar-Padding
 - [x] UX 17: Schwebende BottomBar nahtlos über dem Seiteninhalt (Listen laufen bis ganz unten durch, mit sanftem Verlauf & Bottom-ContentPadding sodass das letzte Item vollständig hochscroll- und antippbar bleibt)
+
+## Phase 4: Benutzerführung & Interaktive Anleitung
+
+- [x] Phase 4.1: Interaktive App-Anleitung & Hilfe-Center (`HelpGuideScreen.kt`) – prominenter Einstieg in den Einstellungen, Echtzeit-Suche mit Synonym-/Keyword-Index, vollständige Funktions-Karten (Erklärung, Alltags-Beispiel, Navigations-Pfad & Direkt-Sprung), interaktive Compose-Mini-Demos pro Thema & Unit-Tests
