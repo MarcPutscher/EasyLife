@@ -20,7 +20,7 @@
 - [x] Schritt 14: Hauptliste (`Home_Page`) Feinschliff – Zeitraum-Blättern (Monat/Jahr/Alle), Gruppierung (Datum vs. Zweck), Saldo-Stichtag ändern (`Change_Saldo_Date_Popup`) & Detail-Ansicht (`More_Detail_Transaktion`)
 - [x] Schritt 15: Erweiterte Suche – 7-Schalter-Suchfilter (`Filter_Popup` inkl. `Quersuche` & `Filter_Activity`) & persistente Suchvorschläge (`Suggestion` / `SearchSuggestionService`)
 - [x] Schritt 16: Summenrechner & Rechenliste (`Calculator` + `CalculateListe_Popup`) – Transaktionen addieren/subtrahieren, letzten Schritt entfernen, Rechenliste inspizieren
-- [ ] Schritt 17: Budget-System (`BudgetEntity`, `BudgetService` mit `+`-Serialisierung, `Budget_Popup`) – Budgets anlegen/bearbeiten/löschen, Zwecke zuordnen & Fortschrittsbalken (`Load_Ratio_Methode`) auf Hauptliste
+- [x] Schritt 17: Budget-System (`BudgetEntity`, `BudgetService` mit `+`-Serialisierung, `Budget_Popup`) – Budgets anlegen/bearbeiten/löschen, Zwecke zuordnen & Fortschrittsbalken (`Load_Ratio_Methode`) auf Hauptliste
 - [ ] Schritt 18: Bilanz-Erweiterungen (`Balance_Page`) – Diagramm-Ansicht (`Chart 1` Gesamter Zeitraum & `Chart 2` Spezieller Zweck) & echter Bilanz-PDF-Export (`PdfDocument` + SAF `CreateDocument`)
 - [ ] Schritt 19: Dauerauftrag-Feinschliff (`Add_Order` / `Edit_Order` / `Edit_Item_With_Order`) – Enddatum (`Option = 3`) in Erstellen & Bearbeiten, `Balance_Visibility`-Schalter, `Revive_Switch` (EditID = 2) & Entfernen verbleibender Platzhalter-Dateien
 - [ ] Schritt 20: Benachrichtigungen (`NotificationEntity`, `NotificationService`, lokale Android-Notifications & Verwaltung in Einstellungen) & detaillierter Metadaten-Dialog (`MetaData_Popup`)

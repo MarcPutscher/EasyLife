@@ -48,6 +48,7 @@ data class SaldoUiState(
 class TransaktionViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: TransaktionRepository
+    private val budgetRepository: com.example.easylife.data.repository.BudgetRepository
     private val prefs = application.getSharedPreferences(BalanceProfilePreferences.PREFS_NAME, Context.MODE_PRIVATE)
 
     val searchQuery = MutableStateFlow("")
@@ -66,6 +67,9 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
 
     private val _zweckeList = MutableStateFlow<List<ZweckEntity>>(emptyList())
     val zweckeList: StateFlow<List<ZweckEntity>> = _zweckeList.asStateFlow()
+
+    private val _budgets = MutableStateFlow<List<com.example.easylife.data.util.EvaluatedBudget>>(emptyList())
+    val budgets: StateFlow<List<com.example.easylife.data.util.EvaluatedBudget>> = _budgets.asStateFlow()
 
     private val _calculatorState = MutableStateFlow(com.example.easylife.data.util.CalculatorUiState())
     val calculatorState: StateFlow<com.example.easylife.data.util.CalculatorUiState> = _calculatorState.asStateFlow()
@@ -93,6 +97,7 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
     init {
         val database = EasyLifeDatabase.getDatabase(application)
         repository = TransaktionRepository(database)
+        budgetRepository = com.example.easylife.data.repository.BudgetRepository(database)
         suggestions = repository.observeSuggestions()
 
         transaktionenPager = combine(
@@ -120,6 +125,7 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
             refreshSaldo()
             loadZwecke()
             loadAvailableYears()
+            refreshBudgets()
         }
     }
 
@@ -191,10 +197,55 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
 
     fun selectPeriod(period: HomeViewPeriod) {
         viewPeriod.value = period
+        viewModelScope.launch { refreshBudgets() }
     }
 
     fun shiftPeriod(delta: Int) {
         viewPeriod.value = viewPeriod.value.shift(delta)
+        viewModelScope.launch { refreshBudgets() }
+    }
+
+    fun currentBudgetMonthYear(): Pair<Int, Int> {
+        return when (val p = viewPeriod.value) {
+            is HomeViewPeriod.Month -> Pair(p.year, p.monthZeroBased)
+            is HomeViewPeriod.Year -> Pair(p.year, Calendar.getInstance().get(Calendar.MONTH))
+            HomeViewPeriod.All -> {
+                val now = Calendar.getInstance()
+                Pair(now.get(Calendar.YEAR), now.get(Calendar.MONTH))
+            }
+        }
+    }
+
+    fun currentBudgetMonthLabel(): String {
+        val (y, m) = currentBudgetMonthYear()
+        return "${DateTimeUtils.GERMAN_MONTH_NAMES[m]} $y"
+    }
+
+    suspend fun refreshBudgets() {
+        val (y, m) = currentBudgetMonthYear()
+        _budgets.value = budgetRepository.getEvaluatedBudgetsForMonth(y, m)
+    }
+
+    fun createBudget(name: String, goal: Double, excludedReasons: List<String>, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val res = budgetRepository.createBudget(name, goal, excludedReasons)
+            refreshBudgets()
+            onResult(res is com.example.easylife.data.repository.BudgetSaveResult.Success)
+        }
+    }
+
+    fun updateBudget(existing: com.example.easylife.data.entity.BudgetEntity, goal: Double, excludedReasons: List<String>) {
+        viewModelScope.launch {
+            budgetRepository.updateBudget(existing, goal, excludedReasons)
+            refreshBudgets()
+        }
+    }
+
+    fun deleteBudget(id: Int) {
+        viewModelScope.launch {
+            budgetRepository.deleteBudget(id)
+            refreshBudgets()
+        }
     }
 
     fun setGroupingMode(mode: GroupingMode) {
@@ -531,6 +582,7 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
             isCustomSaldoDate = !isToday,
             saldoDateMillis = targetDate.time
         )
+        refreshBudgets()
     }
 
     companion object {

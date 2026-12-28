@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Calculate
@@ -112,6 +113,7 @@ fun TransaktionenScreen(
     val searchFilterConfig by viewModel.searchFilterConfig.collectAsState()
     val suggestions by viewModel.suggestions.collectAsState(initial = emptyList())
     val calculatorState by viewModel.calculatorState.collectAsState()
+    val budgets by viewModel.budgets.collectAsState()
     val showMoreDetails by viewModel.showMoreDetails.collectAsState()
     val availableYears by viewModel.availableYears.collectAsState()
     val saldoUiState by viewModel.saldoUiState.collectAsState()
@@ -130,6 +132,7 @@ fun TransaktionenScreen(
     var showPeriodPickerDialog by remember { mutableStateOf(false) }
     var showSearchFilterDialog by remember { mutableStateOf(false) }
     var showCalculatorListDialog by remember { mutableStateOf(false) }
+    var showBudgetDialog by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -156,6 +159,17 @@ fun TransaktionenScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showBudgetDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Default.AccountBalanceWallet,
+                            contentDescription = "Budgets verwalten",
+                            tint = if (budgets.isNotEmpty()) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            }
+                        )
+                    }
                     IconButton(onClick = { viewModel.toggleCalculatorMode() }) {
                         Icon(
                             imageVector = Icons.Default.Calculate,
@@ -364,6 +378,16 @@ fun TransaktionenScreen(
                     onChangeSaldoDateClick = { showSaldoDatePicker = true },
                     onResetSaldoDate = { viewModel.resetSaldoDateToToday() }
                 )
+
+                // 3a. Live Budget-Fortschrittsbalken (sobald mindestens ein Budget existiert)
+                budgets.firstOrNull()?.let { primaryBudget ->
+                    BudgetProgressStripCard(
+                        primaryBudget = primaryBudget,
+                        totalBudgetCount = budgets.size,
+                        monthLabel = viewModel.currentBudgetMonthLabel(),
+                        onClick = { showBudgetDialog = true }
+                    )
+                }
 
                 // 3b. Summenrechner-Leiste (1:1 Port von Calculator in Home_Page)
                 AnimatedVisibility(visible = calculatorState.isEnabled) {
@@ -584,6 +608,31 @@ fun TransaktionenScreen(
                             Text("Alle entfernen")
                         }
                     }
+                }
+            )
+        }
+
+        // Budget-Verwaltungsdialog (1:1 Port von Budget_Popup)
+        if (showBudgetDialog) {
+            BudgetManagementDialog(
+                monthLabel = viewModel.currentBudgetMonthLabel(),
+                budgets = budgets,
+                expenseZwecke = zweckeList,
+                onDismiss = { showBudgetDialog = false },
+                onCreateBudget = { name, goal, excluded ->
+                    viewModel.createBudget(name, goal, excluded) { ok ->
+                        if (!ok) {
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar("Budget '$name' existiert bereits oder Betrag ist ungültig.")
+                            }
+                        }
+                    }
+                },
+                onUpdateBudget = { entity, goal, excluded ->
+                    viewModel.updateBudget(entity, goal, excluded)
+                },
+                onDeleteBudget = { id ->
+                    viewModel.deleteBudget(id)
                 }
             )
         }

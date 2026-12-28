@@ -232,4 +232,37 @@ interface TransaktionDao {
           AND Datum IS NOT NULL AND Datum > 0
     """)
     suspend fun getBalanceDateRange(): DateRangeResult
+
+    /**
+     * Aggregiert alle Ausgaben (Hauptkonto: Saldo_Visibility = 1, negativer Betrag) im Zeitraum für das Budget-System
+     * (1:1 Home_PageModel.Budget_Methode).
+     */
+    @Query("""
+        SELECT 
+            Zweck AS zweck,
+            COUNT(*) AS count,
+            COALESCE(SUM(
+                ABS(
+                    CASE 
+                        WHEN INSTR(Betrag, ',') > 0 THEN CAST(REPLACE(REPLACE(Betrag, '.', ''), ',', '.') AS REAL)
+                        ELSE CAST(Betrag AS REAL)
+                    END
+                )
+            ), 0.0) AS totalAmount
+        FROM Transaktion
+        WHERE (Content_Visibility = 1 OR Content_Visibility IS NULL)
+          AND (Saldo_Visibility = 1 OR Saldo_Visibility IS NULL)
+          AND Datum >= :startTicks
+          AND Datum <= :endTicks
+          AND Zweck IS NOT NULL
+          AND (
+              CASE 
+                  WHEN INSTR(Betrag, ',') > 0 THEN CAST(REPLACE(REPLACE(Betrag, '.', ''), ',', '.') AS REAL)
+                  ELSE CAST(Betrag AS REAL)
+              END
+          ) < 0
+        GROUP BY Zweck
+        ORDER BY Zweck ASC
+    """)
+    suspend fun getMonthlyBudgetExpensesInRange(startTicks: Long, endTicks: Long): List<ZweckAggregateRow>
 }
