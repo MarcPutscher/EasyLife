@@ -59,6 +59,10 @@ class Step9CompareCalculatorUnitTest {
         assertEquals(150.0, outcomeAccountRow.signedDiff, 0.001)
         assertEquals(150.0, outcomeAccountRow.absDiff, 0.001)
         assertEquals(2, outcomeAccountRow.zweckDetails.size)
+        val mieteDetail = outcomeAccountRow.zweckDetails.first { it.zweckName == "Miete" }
+        val supermarktDetail = outcomeAccountRow.zweckDetails.first { it.zweckName == "Supermarkt" }
+        assertEquals(80.0f, mieteDetail.sharePercentA, 0.1f)
+        assertEquals(20.0f, supermarktDetail.sharePercentA, 0.1f)
         assertTrue(outcomeAccountRow.barFractionB > outcomeAccountRow.barFractionA)
 
         // Gesamt-Restgeld: A = (2500 - 1000) + (-20) = 1480; B = (2200 - 1150) + (-50) = 1000 -> Diff = +480

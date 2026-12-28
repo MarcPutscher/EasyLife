@@ -1,5 +1,7 @@
 package com.example.easylife.ui.screen
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,6 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
@@ -38,13 +42,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -70,10 +72,13 @@ import com.example.easylife.data.util.BalanceCalculator
 import com.example.easylife.data.util.CompareCalculator
 import com.example.easylife.data.util.CompareMetricRow
 import com.example.easylife.data.util.ComparePeriod
+import com.example.easylife.data.util.CompareZweckDiffItem
 import com.example.easylife.data.util.DateTimeUtils
 import com.example.easylife.data.util.MonthlyTrendPoint
-import com.example.easylife.ui.viewmodel.CompareDrilldownState
+import com.example.easylife.ui.viewmodel.CompareInlineDrilldownState
 import com.example.easylife.ui.viewmodel.CompareViewModel
+import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.max
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -123,6 +128,48 @@ fun CompareScreen(
             )
         }
     ) { innerPadding ->
+        if (uiState.isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+            return@Scaffold
+        }
+
+        if (uiState.needsProfileCreation) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Kein Bilanzprofil vorhanden",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Für Vergleiche und Statistiken wird zuerst mindestens ein Bilanzprofil benötigt.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center
+                    )
+                    Button(onClick = onOpenProfileManager) {
+                        Text("Bilanzprofil erstellen")
+                    }
+                }
+            }
+            return@Scaffold
+        }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -130,7 +177,7 @@ fun CompareScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Zeitraum-Header: Zeitraum 1 <-> Zeitraum 2
+            // 1. Zeitraum-Auswahl & Richtungs-Toggle (1:1 Compare_Page.xaml)
             item {
                 CompareHeaderCard(
                     periodA = uiState.periodA,
@@ -142,42 +189,7 @@ fun CompareScreen(
                 )
             }
 
-            if (uiState.needsProfileCreation) {
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("Kein Bilanzprofil gefunden", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text("Erstelle zuerst ein Bilanzprofil, um Zeiträume zu vergleichen.")
-                            Button(onClick = onOpenProfileManager) {
-                                Text("Bilanzprofil verwalten")
-                            }
-                        }
-                    }
-                }
-                return@LazyColumn
-            }
-
-            if (uiState.isLoading) {
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(32.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                }
-                return@LazyColumn
-            }
-
-            // 12-Monats-Balkendiagramm (Jahresübersicht Einnahmen vs. Ausgaben)
+            // 2. Jahresverlauf-Balkendiagramm (12 Monate Einnahmen vs. Ausgaben)
             if (uiState.monthlyTrend.isNotEmpty()) {
                 item {
                     YearlyBarChartCard(
@@ -189,26 +201,34 @@ fun CompareScreen(
                 }
             }
 
-            // Alle 10 Vergleichskennzahlen (1:1 Compare_Page.xaml + proportionale Balken)
+            // 3. Alle 10 Vergleichskennzahlen inkl. 2-stufigem visuellem Drilldown
             val result = uiState.compareResult
             if (result != null) {
                 item {
-                    Text(
-                        text = "Detailvergleich (${result.periodA.shortLabel} vs. ${result.periodB.shortLabel})",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Detailvergleich (${result.periodA.shortLabel} vs. ${result.periodB.shortLabel})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Kategorie antippen für Zweck-Anteile → Zweck antippen für Buchungen",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
-                items(result.rows) { row ->
+                items(result.rows, key = { it.title }) { row ->
+                    val inlineDrilldown = uiState.inlineDrilldown?.takeIf { it.categoryTitle == row.title }
                     CompareMetricRowCard(
                         row = row,
-                        labelA = result.periodA.shortLabel,
-                        labelB = result.periodB.shortLabel,
-                        onClick = { viewModel.openDrilldown(row) },
-                        onZweckClick = { zweckName ->
-                            viewModel.openDrilldown(row, initialZweckFilter = zweckName)
-                        }
+                        periodA = result.periodA,
+                        periodB = result.periodB,
+                        inlineDrilldown = inlineDrilldown,
+                        onToggleCategory = { viewModel.toggleCategoryExpand(row) },
+                        onToggleZweck = { zweckName -> viewModel.toggleZweckExpand(zweckName) },
+                        onSelectPeriodSlot = { slot -> viewModel.selectDrilldownPeriodSlot(slot) }
                     )
                 }
             }
@@ -227,17 +247,6 @@ fun CompareScreen(
                 if (slot == 1) viewModel.setPeriodA(chosen) else viewModel.setPeriodB(chosen)
                 pickingPeriodFor = null
             }
-        )
-    }
-
-    // Drilldown BottomSheet: Einzelne Transaktionen pro Kategorie & Zweck (Zeitraum 1 vs. 2)
-    uiState.drilldown?.let { drilldownState ->
-        CompareDrilldownBottomSheet(
-            drilldown = drilldownState,
-            periodA = uiState.periodA,
-            periodB = uiState.periodB,
-            onSelectZweck = { zweckName -> viewModel.selectDrilldownZweckFilter(zweckName) },
-            onDismiss = { viewModel.closeDrilldown() }
         )
     }
 }
@@ -347,17 +356,11 @@ private fun YearlyBarChartCard(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Jahresverlauf $trendYear (Einnahmen vs. Ausgaben)",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            Text(
+                text = "Jahresverlauf $trendYear (Einnahmen vs. Ausgaben)",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
 
             LazyRow(
                 state = yearListState,
@@ -445,11 +448,14 @@ private fun LegendDot(color: Color, label: String) {
 @Composable
 private fun CompareMetricRowCard(
     row: CompareMetricRow,
-    labelA: String,
-    labelB: String,
-    onClick: () -> Unit,
-    onZweckClick: (String) -> Unit
+    periodA: ComparePeriod,
+    periodB: ComparePeriod,
+    inlineDrilldown: CompareInlineDrilldownState?,
+    onToggleCategory: () -> Unit,
+    onToggleZweck: (String) -> Unit,
+    onSelectPeriodSlot: (Int) -> Unit
 ) {
+    val isExpanded = inlineDrilldown != null
     val diffColor = diffEvaluationColor(row.signedDiff)
     val containerColor = if (row.isSummaryRow) {
         MaterialTheme.colorScheme.secondaryContainer
@@ -458,92 +464,371 @@ private fun CompareMetricRowCard(
     }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = containerColor),
         elevation = CardDefaults.cardElevation(defaultElevation = if (row.isSummaryRow) 2.dp else 1.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Kopf der Kategorie-Karte (antippbar für Stufe 1)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggleCategory() }
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    text = row.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Buchungen →",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = BalanceCalculator.formatEuro(row.valueA),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = diffColor.copy(alpha = 0.14f)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val signPrefix = when {
-                        row.signedDiff > 0.0 -> "+"
-                        row.signedDiff < 0.0 -> "−"
-                        else -> ""
+                    Text(
+                        text = row.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = if (isExpanded) "Einklappen" else "${row.zweckDetails.size} Zwecke",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Icon(
+                            imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = if (isExpanded) "Einklappen" else "Zwecke anzeigen",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = BalanceCalculator.formatEuro(row.valueA),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = diffColor.copy(alpha = 0.14f)
+                    ) {
+                        val signPrefix = when {
+                            row.signedDiff > 0.0 -> "+"
+                            row.signedDiff < 0.0 -> "−"
+                            else -> ""
+                        }
+                        Text(
+                            text = "$signPrefix${BalanceCalculator.formatEuro(row.absDiff)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = diffColor,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
                     }
                     Text(
-                        text = "$signPrefix${BalanceCalculator.formatEuro(row.absDiff)}",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = diffColor,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        text = BalanceCalculator.formatEuro(row.valueB),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f)
                     )
                 }
+
+                // Proportionale Vergleichsbalken für Zeitraum 1 & Zeitraum 2
+                ComparisonBarRow(label = periodA.shortLabel, fraction = row.barFractionA, color = Color(0xFF1565C0))
+                ComparisonBarRow(label = periodB.shortLabel, fraction = row.barFractionB, color = Color(0xFF6A1B9A))
+            }
+
+            // STUFE 1: Visueller Zweck-Vergleich mit Anteilsbalken & Prozentanteil + STUFE 2: Einzeltransaktionen
+            AnimatedVisibility(visible = isExpanded) {
+                if (inlineDrilldown != null) {
+                    CategoryTwoStageDrilldownContent(
+                        row = row,
+                        periodA = periodA,
+                        periodB = periodB,
+                        drilldown = inlineDrilldown,
+                        onSelectPeriodSlot = onSelectPeriodSlot,
+                        onToggleZweck = onToggleZweck
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryTwoStageDrilldownContent(
+    row: CompareMetricRow,
+    periodA: ComparePeriod,
+    periodB: ComparePeriod,
+    drilldown: CompareInlineDrilldownState,
+    onSelectPeriodSlot: (Int) -> Unit,
+    onToggleZweck: (String) -> Unit
+) {
+    val activeSlot = drilldown.selectedPeriodSlot
+    val activeColor = if (activeSlot == 0) Color(0xFF1565C0) else Color(0xFF6A1B9A)
+    val sortedZwecke = remember(row.zweckDetails, activeSlot) {
+        row.zweckDetails.sortedByDescending { item ->
+            abs(if (activeSlot == 0) item.valueA else item.valueB)
+        }
+    }
+    val maxZweckAbs = remember(sortedZwecke, activeSlot) {
+        sortedZwecke.maxOfOrNull { item ->
+            abs(if (activeSlot == 0) item.valueA else item.valueB)
+        }?.coerceAtLeast(0.01) ?: 1.0
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        HorizontalDivider()
+
+        // Zeitraum-Umschalter für Balken-Anteile & aufklappbare Buchungen
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = activeSlot == 0,
+                onClick = { onSelectPeriodSlot(0) },
+                label = {
+                    Text(
+                        "${periodA.shortLabel} (${drilldown.transactionsPeriodA.size})",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                modifier = Modifier.weight(1f)
+            )
+            FilterChip(
+                selected = activeSlot == 1,
+                onClick = { onSelectPeriodSlot(1) },
+                label = {
+                    Text(
+                        "${periodB.shortLabel} (${drilldown.transactionsPeriodB.size})",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        if (sortedZwecke.isEmpty()) {
+            Text(
+                text = "Keine Zwecke mit Buchungen in diesem Zeitraum.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+        } else {
+            sortedZwecke.forEach { item ->
+                val isZweckExpanded = drilldown.selectedZweckName != null &&
+                    CompareCalculator.matchesZweck(item.zweckName, drilldown.selectedZweckName)
+                val activeTransactions = if (activeSlot == 0) {
+                    drilldown.transactionsPeriodA
+                } else {
+                    drilldown.transactionsPeriodB
+                }.filter { CompareCalculator.matchesZweck(it.zweck, item.zweckName) }
+
+                val otherPeriodCount = if (activeSlot == 0) {
+                    drilldown.transactionsPeriodB.count { CompareCalculator.matchesZweck(it.zweck, item.zweckName) }
+                } else {
+                    drilldown.transactionsPeriodA.count { CompareCalculator.matchesZweck(it.zweck, item.zweckName) }
+                }
+
+                ZweckShareDrilldownItem(
+                    item = item,
+                    activeSlot = activeSlot,
+                    maxZweckAbs = maxZweckAbs,
+                    barColor = activeColor,
+                    isExpanded = isZweckExpanded,
+                    isLoadingTx = drilldown.isLoading,
+                    transactions = activeTransactions,
+                    otherPeriodCount = otherPeriodCount,
+                    otherPeriodLabel = if (activeSlot == 0) periodB.shortLabel else periodA.shortLabel,
+                    onToggleZweck = { onToggleZweck(item.zweckName) },
+                    onSwitchToOtherPeriod = { onSelectPeriodSlot(if (activeSlot == 0) 1 else 0) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZweckShareDrilldownItem(
+    item: CompareZweckDiffItem,
+    activeSlot: Int,
+    maxZweckAbs: Double,
+    barColor: Color,
+    isExpanded: Boolean,
+    isLoadingTx: Boolean,
+    transactions: List<TransaktionEntity>,
+    otherPeriodCount: Int,
+    otherPeriodLabel: String,
+    onToggleZweck: () -> Unit,
+    onSwitchToOtherPeriod: () -> Unit
+) {
+    val activeAmount = if (activeSlot == 0) item.valueA else item.valueB
+    val activePercent = if (activeSlot == 0) item.sharePercentA else item.sharePercentB
+    val targetFraction = (abs(activeAmount) / maxZweckAbs).toFloat().coerceIn(0f, 1f)
+    val animatedFraction by animateFloatAsState(targetValue = targetFraction, label = "zweckBar")
+
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = if (isExpanded) 2.dp else 0.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Stufe 1: Zweck-Zeile mit Betrag, Prozentanteil & horizontalem Anteilsbalken
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggleZweck() }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = item.zweckName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Icon(
+                            imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = if (isExpanded) "Buchungen ausblenden" else "Buchungen anzeigen",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = BalanceCalculator.formatEuro(activeAmount),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = barColor.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = String.format(Locale.GERMANY, "%.1f %%", activePercent),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = barColor,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Horizontaler Anteilsbalken
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    if (animatedFraction > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(animatedFraction.coerceAtLeast(0.03f))
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(barColor)
+                        )
+                    }
+                }
+
+                // Kompakte Vergleichs-Differenzzeile
+                val diffSign = when {
+                    item.signedDiff > 0.0 -> "+"
+                    item.signedDiff < 0.0 -> "−"
+                    else -> ""
+                }
                 Text(
-                    text = BalanceCalculator.formatEuro(row.valueB),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1f)
+                    text = "Vergleichs-Diff: $diffSign${BalanceCalculator.formatEuro(abs(item.signedDiff))}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = diffEvaluationColor(item.signedDiff)
                 )
             }
 
-            // Proportionale Vergleichsbalken für Zeitraum 1 & Zeitraum 2
-            ComparisonBarRow(label = labelA, fraction = row.barFractionA, color = Color(0xFF1565C0))
-            ComparisonBarRow(label = labelB, fraction = row.barFractionB, color = Color(0xFF6A1B9A))
-
-            // Direkt antippbare Zweck-Chips für sofortigen Drilldown in einen einzelnen Zweck
-            if (row.zweckDetails.isNotEmpty()) {
-                LazyRow(
-                    modifier = Modifier.padding(top = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+            // STUFE 2: Direkt darunter aufklappende Einzeltransaktionen dieses Zwecks
+            AnimatedVisibility(visible = isExpanded) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    items(row.zweckDetails, key = { it.zweckName }) { detail ->
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                            modifier = Modifier.clickable { onZweckClick(detail.zweckName) }
+                    HorizontalDivider()
+                    if (isLoadingTx) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                        }
+                    } else if (transactions.isEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = detail.zweckName,
-                                style = MaterialTheme.typography.labelSmall,
+                                text = "Keine Buchungen in diesem Zeitraum.",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.weight(1f)
                             )
+                            if (otherPeriodCount > 0) {
+                                TextButton(onClick = onSwitchToOtherPeriod) {
+                                    Text("$otherPeriodLabel ($otherPeriodCount)")
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = "${transactions.size} Buchung${if (transactions.size == 1) "" else "en"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        transactions.forEach { tx ->
+                            CompareDrilldownTxRow(tx = tx)
                         }
                     }
                 }
@@ -665,180 +950,6 @@ private fun PeriodPickerDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CompareDrilldownBottomSheet(
-    drilldown: CompareDrilldownState,
-    periodA: ComparePeriod,
-    periodB: ComparePeriod,
-    onSelectZweck: (String?) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Zeitraum 1, 1 = Zeitraum 2
-
-    val filteredA = remember(drilldown.transactionsPeriodA, drilldown.selectedZweckFilter) {
-        val filter = drilldown.selectedZweckFilter
-        if (filter == null) drilldown.transactionsPeriodA
-        else drilldown.transactionsPeriodA.filter { CompareCalculator.matchesZweck(it.zweck, filter) }
-    }
-    val filteredB = remember(drilldown.transactionsPeriodB, drilldown.selectedZweckFilter) {
-        val filter = drilldown.selectedZweckFilter
-        if (filter == null) drilldown.transactionsPeriodB
-        else drilldown.transactionsPeriodB.filter { CompareCalculator.matchesZweck(it.zweck, filter) }
-    }
-
-    LaunchedEffect(drilldown.isLoading, drilldown.selectedZweckFilter, filteredA.size, filteredB.size) {
-        if (!drilldown.isLoading) {
-            if (selectedTab == 0 && filteredA.isEmpty() && filteredB.isNotEmpty()) {
-                selectedTab = 1
-            } else if (selectedTab == 1 && filteredB.isEmpty() && filteredA.isNotEmpty()) {
-                selectedTab = 0
-            }
-        }
-    }
-
-    val sumA = remember(filteredA) {
-        filteredA.sumOf { it.betrag?.replace(",", ".")?.toDoubleOrNull() ?: 0.0 }
-    }
-    val sumB = remember(filteredB) {
-        filteredB.sumOf { it.betrag?.replace(",", ".")?.toDoubleOrNull() ?: 0.0 }
-    }
-    val displayedTransactions = if (selectedTab == 0) filteredA else filteredB
-
-    val availableZwecke = remember(drilldown) {
-        val fromDetails = drilldown.row.zweckDetails.map { CompareCalculator.normalizeZweckName(it.zweckName) }
-        val fromTx = (drilldown.transactionsPeriodA + drilldown.transactionsPeriodB)
-            .map { CompareCalculator.normalizeZweckName(it.zweck) }
-        (fromDetails + fromTx).filter { it.isNotEmpty() }.distinct().sorted()
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = drilldown.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    if (drilldown.selectedZweckFilter != null) {
-                        Text(
-                            text = "Kategorie: ${drilldown.row.title}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                TextButton(onClick = onDismiss) {
-                    Text("Schließen")
-                }
-            }
-
-            // Zweck-Filter-Chips (Alle oder einzelner Zweck)
-            if (availableZwecke.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    item {
-                        FilterChip(
-                            selected = drilldown.selectedZweckFilter == null,
-                            onClick = { onSelectZweck(null) },
-                            label = { Text("Alle Zwecke") }
-                        )
-                    }
-                    items(availableZwecke) { zweckName ->
-                        FilterChip(
-                            selected = drilldown.selectedZweckFilter == zweckName,
-                            onClick = { onSelectZweck(zweckName) },
-                            label = { Text(zweckName) }
-                        )
-                    }
-                }
-            }
-
-            // Zeitraum-Umschalter mit Anzahl & Summe
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    label = {
-                        Text(
-                            "${periodA.shortLabel} (${filteredA.size}) · ${BalanceCalculator.formatEuro(sumA)}",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                FilterChip(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    label = {
-                        Text(
-                            "${periodB.shortLabel} (${filteredB.size}) · ${BalanceCalculator.formatEuro(sumB)}",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            HorizontalDivider()
-
-            if (drilldown.isLoading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-            } else if (displayedTransactions.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Keine Buchungen in diesem Zeitraum vorhanden.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(340.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    items(displayedTransactions, key = { it.id }) { tx ->
-                        CompareDrilldownTxRow(tx = tx)
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun CompareDrilldownTxRow(tx: TransaktionEntity) {
     val betragStr = tx.betrag ?: "0,00"
@@ -846,21 +957,22 @@ private fun CompareDrilldownTxRow(tx: TransaktionEntity) {
     val amountColor = if (isAusgabe) Color(0xFFC62828) else Color(0xFF2E7D32)
     val isBriefumschlag = tx.saldoVisibility == false
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = tx.zweck ?: "Ohne Zweck",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = tx.datumanzeige ?: DateTimeUtils.ticksToFormattedString(tx.datum),
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -869,21 +981,17 @@ private fun CompareDrilldownTxRow(tx: TransaktionEntity) {
                         Icon(
                             imageVector = Icons.Default.Mail,
                             contentDescription = "Briefumschlag",
-                            modifier = Modifier.size(14.dp),
+                            modifier = Modifier.size(13.dp),
                             tint = MaterialTheme.colorScheme.secondary
                         )
                     }
                 }
-                Text(
-                    text = tx.datumanzeige ?: DateTimeUtils.ticksToFormattedString(tx.datum),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (!tx.notiz.isNullOrBlank()) {
+                val note = tx.notiz
+                if (!note.isNullOrBlank()) {
                     Text(
-                        text = tx.notiz!!,
+                        text = note,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -892,7 +1000,7 @@ private fun CompareDrilldownTxRow(tx: TransaktionEntity) {
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "$betragStr €",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = amountColor
             )

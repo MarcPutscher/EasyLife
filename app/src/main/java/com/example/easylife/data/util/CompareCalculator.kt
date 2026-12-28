@@ -27,7 +27,9 @@ data class CompareZweckDiffItem(
     val zweckName: String,
     val valueA: Double,
     val valueB: Double,
-    val signedDiff: Double
+    val signedDiff: Double,
+    val sharePercentA: Float = 0f,
+    val sharePercentB: Float = 0f
 )
 
 data class CompareMetricRow(
@@ -61,7 +63,7 @@ data class CompareResult(
 /**
  * 1:1 Port der Vergleichslogik aus Compare_PageModel.cs:
  * Vergleicht alle 10 Kennzahlen (6 Eimer + Rest Konto + Rest Bar + Rest Briefumschlag + Gesamt-Restgeld)
- * inkl. umschaltbarer Differenzrichtung (isSwitched: A-B vs B-A) und Zweck-Detailvergleich.
+ * inkl. umschaltbarer Differenzrichtung (isSwitched: A-B vs B-A) und Zweck-Detailvergleich mit Anteilen.
  */
 object CompareCalculator {
 
@@ -108,14 +110,43 @@ object CompareCalculator {
         resultB: BalanceCalculationResult,
         isSwitched: Boolean = false
     ): CompareResult {
+        fun buildDetails(
+            itemsA: List<BalanceZweckItem>,
+            itemsB: List<BalanceZweckItem>
+        ): List<CompareZweckDiffItem> {
+            val mapA = itemsA.groupBy { normalizeZweckName(it.zweckName) }
+                .mapValues { (_, list) -> list.sumOf { it.sum } }
+            val mapB = itemsB.groupBy { normalizeZweckName(it.zweckName) }
+                .mapValues { (_, list) -> list.sumOf { it.sum } }
+            val allNames = (mapA.keys + mapB.keys).filter { it.isNotEmpty() }.sorted()
+            val totalAbsA = allNames.sumOf { abs(mapA[it] ?: 0.0) }
+            val totalAbsB = allNames.sumOf { abs(mapB[it] ?: 0.0) }
+
+            return allNames.map { name ->
+                val zA = round2(mapA[name] ?: 0.0)
+                val zB = round2(mapB[name] ?: 0.0)
+                val zDiff = round2(if (!isSwitched) (zA - zB) else (zB - zA))
+                val pctA = if (totalAbsA > 0.0) ((abs(zA) / totalAbsA) * 100.0).toFloat() else 0f
+                val pctB = if (totalAbsB > 0.0) ((abs(zB) / totalAbsB) * 100.0).toFloat() else 0f
+                CompareZweckDiffItem(
+                    zweckName = name,
+                    valueA = zA,
+                    valueB = zB,
+                    signedDiff = zDiff,
+                    sharePercentA = pctA,
+                    sharePercentB = pctB
+                )
+            }
+        }
+
         fun buildRow(
             title: String,
             valA: Double,
             valB: Double,
             isSummaryRow: Boolean = false,
             bucket: BalanceBucket? = null,
-            bucketA: BalanceBucketSummary? = null,
-            bucketB: BalanceBucketSummary? = null
+            itemsA: List<BalanceZweckItem> = emptyList(),
+            itemsB: List<BalanceZweckItem> = emptyList()
         ): CompareMetricRow {
             val a = round2(valA)
             val b = round2(valB)
@@ -123,25 +154,6 @@ object CompareCalculator {
             val maxAbs = max(abs(a), abs(b))
             val fracA = if (maxAbs > 0.0) (abs(a) / maxAbs).toFloat().coerceIn(0f, 1f) else 0f
             val fracB = if (maxAbs > 0.0) (abs(b) / maxAbs).toFloat().coerceIn(0f, 1f) else 0f
-
-            val details = if (bucketA != null && bucketB != null) {
-                val mapA = bucketA.items.associateBy { it.zweckName }
-                val mapB = bucketB.items.associateBy { it.zweckName }
-                val allNames = (mapA.keys + mapB.keys).sorted()
-                allNames.map { name ->
-                    val zA = round2(mapA[name]?.sum ?: 0.0)
-                    val zB = round2(mapB[name]?.sum ?: 0.0)
-                    val zDiff = round2(if (!isSwitched) (zA - zB) else (zB - zA))
-                    CompareZweckDiffItem(
-                        zweckName = name,
-                        valueA = zA,
-                        valueB = zB,
-                        signedDiff = zDiff
-                    )
-                }
-            } else {
-                emptyList()
-            }
 
             return CompareMetricRow(
                 title = title,
@@ -153,7 +165,7 @@ object CompareCalculator {
                 barFractionB = fracB,
                 isSummaryRow = isSummaryRow,
                 bucket = bucket,
-                zweckDetails = details
+                zweckDetails = buildDetails(itemsA, itemsB)
             )
         }
 
@@ -163,72 +175,82 @@ object CompareCalculator {
                 valA = resultA.outcomeAccount.total,
                 valB = resultB.outcomeAccount.total,
                 bucket = BalanceBucket.OUTCOME_ACCOUNT,
-                bucketA = resultA.outcomeAccount,
-                bucketB = resultB.outcomeAccount
+                itemsA = resultA.outcomeAccount.items,
+                itemsB = resultB.outcomeAccount.items
             ),
             buildRow(
                 title = "Einnahmen Konto",
                 valA = resultA.incomeAccount.total,
                 valB = resultB.incomeAccount.total,
                 bucket = BalanceBucket.INCOME_ACCOUNT,
-                bucketA = resultA.incomeAccount,
-                bucketB = resultB.incomeAccount
+                itemsA = resultA.incomeAccount.items,
+                itemsB = resultB.incomeAccount.items
             ),
             buildRow(
                 title = "Rest Konto",
                 valA = resultA.restKonto,
                 valB = resultB.restKonto,
-                isSummaryRow = true
+                isSummaryRow = true,
+                itemsA = resultA.outcomeAccount.items + resultA.incomeAccount.items,
+                itemsB = resultB.outcomeAccount.items + resultB.incomeAccount.items
             ),
             buildRow(
                 title = "Barausgaben",
                 valA = resultA.outcomeCash.total,
                 valB = resultB.outcomeCash.total,
                 bucket = BalanceBucket.OUTCOME_CASH,
-                bucketA = resultA.outcomeCash,
-                bucketB = resultB.outcomeCash
+                itemsA = resultA.outcomeCash.items,
+                itemsB = resultB.outcomeCash.items
             ),
             buildRow(
                 title = "Bareinnahmen",
                 valA = resultA.incomeCash.total,
                 valB = resultB.incomeCash.total,
                 bucket = BalanceBucket.INCOME_CASH,
-                bucketA = resultA.incomeCash,
-                bucketB = resultB.incomeCash
+                itemsA = resultA.incomeCash.items,
+                itemsB = resultB.incomeCash.items
             ),
             buildRow(
                 title = "Rest Bar",
                 valA = resultA.restBar,
                 valB = resultB.restBar,
-                isSummaryRow = true
+                isSummaryRow = true,
+                itemsA = resultA.outcomeCash.items + resultA.incomeCash.items,
+                itemsB = resultB.outcomeCash.items + resultB.incomeCash.items
             ),
             buildRow(
                 title = "Ausgaben Briefumschlag",
                 valA = resultA.letterOutcome.total,
                 valB = resultB.letterOutcome.total,
                 bucket = BalanceBucket.LETTER_OUTCOME,
-                bucketA = resultA.letterOutcome,
-                bucketB = resultB.letterOutcome
+                itemsA = resultA.letterOutcome.items,
+                itemsB = resultB.letterOutcome.items
             ),
             buildRow(
                 title = "Einnahmen Briefumschlag",
                 valA = resultA.letterIncome.total,
                 valB = resultB.letterIncome.total,
                 bucket = BalanceBucket.LETTER_INCOME,
-                bucketA = resultA.letterIncome,
-                bucketB = resultB.letterIncome
+                itemsA = resultA.letterIncome.items,
+                itemsB = resultB.letterIncome.items
             ),
             buildRow(
                 title = "Rest Briefumschlag",
                 valA = resultA.restBriefumschlag,
                 valB = resultB.restBriefumschlag,
-                isSummaryRow = true
+                isSummaryRow = true,
+                itemsA = resultA.letterOutcome.items + resultA.letterIncome.items,
+                itemsB = resultB.letterOutcome.items + resultB.letterIncome.items
             ),
             buildRow(
                 title = "Restgeld (Gesamt)",
                 valA = resultA.gesamtRestgeld,
                 valB = resultB.gesamtRestgeld,
-                isSummaryRow = true
+                isSummaryRow = true,
+                itemsA = resultA.outcomeAccount.items + resultA.incomeAccount.items +
+                    resultA.outcomeCash.items + resultA.incomeCash.items,
+                itemsB = resultB.outcomeAccount.items + resultB.incomeAccount.items +
+                    resultB.outcomeCash.items + resultB.incomeCash.items
             )
         )
 

@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.easylife.data.dao.EasyLifeDatabase
 import com.example.easylife.data.entity.TransaktionEntity
 import com.example.easylife.data.repository.BalanceProfileRepository
-import com.example.easylife.data.util.BalanceBucket
 import com.example.easylife.data.util.BalanceCalculator
 import com.example.easylife.data.util.Balanceprofile
 import com.example.easylife.data.util.CompareCalculator
@@ -23,10 +22,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 
-data class CompareDrilldownState(
-    val title: String,
-    val row: CompareMetricRow,
-    val selectedZweckFilter: String? = null,
+data class CompareInlineDrilldownState(
+    val categoryTitle: String,
+    val selectedZweckName: String? = null,
+    val selectedPeriodSlot: Int = 0, // 0 = Period A, 1 = Period B
     val transactionsPeriodA: List<TransaktionEntity> = emptyList(),
     val transactionsPeriodB: List<TransaktionEntity> = emptyList(),
     val isLoading: Boolean = false
@@ -44,7 +43,7 @@ data class CompareUiState(
     val unassignedReasonsCount: Int = 0,
     val compareResult: CompareResult? = null,
     val monthlyTrend: List<MonthlyTrendPoint> = emptyList(),
-    val drilldown: CompareDrilldownState? = null,
+    val inlineDrilldown: CompareInlineDrilldownState? = null,
     val isLoading: Boolean = true
 )
 
@@ -103,7 +102,7 @@ class CompareViewModel(application: Application) : AndroidViewModel(application)
                     unassignedReasonsCount = changeCheck.unassignedReasons.size,
                     compareResult = null,
                     monthlyTrend = emptyList(),
-                    drilldown = null,
+                    inlineDrilldown = null,
                     isLoading = false
                 )
                 return@launch
@@ -144,27 +143,32 @@ class CompareViewModel(application: Application) : AndroidViewModel(application)
                 unassignedReasonsCount = changeCheck.unassignedReasons.size,
                 compareResult = compResult,
                 monthlyTrend = trendList,
-                drilldown = null,
+                inlineDrilldown = null,
                 isLoading = false
             )
         }
     }
 
-    fun openDrilldown(row: CompareMetricRow, initialZweckFilter: String? = null) {
+    /**
+     * Stufe 1: Klappt den visuellen Zweck-Vergleich einer Bilanz-Kategorie auf/zu
+     * und lädt einmalig die zugehörigen Einzeltransaktionen beider Zeiträume.
+     */
+    fun toggleCategoryExpand(row: CompareMetricRow) {
         val state = _uiState.value
-        val profile = state.activeProfile ?: return
-        val normalizedInitial = initialZweckFilter?.let { CompareCalculator.normalizeZweckName(it) }
-            ?.takeIf { it.isNotEmpty() }
-        val allowedZwecke = buildSet {
-            addAll(CompareCalculator.resolveNormalizedZweckeForRow(profile, row))
-            if (normalizedInitial != null) add(normalizedInitial)
+        val current = state.inlineDrilldown
+        if (current != null && current.categoryTitle == row.title) {
+            _uiState.value = state.copy(inlineDrilldown = null)
+            return
         }
 
+        val profile = state.activeProfile ?: return
+        val allowedZwecke = CompareCalculator.resolveNormalizedZweckeForRow(profile, row)
+
         _uiState.value = state.copy(
-            drilldown = CompareDrilldownState(
-                title = normalizedInitial ?: row.title,
-                row = row,
-                selectedZweckFilter = normalizedInitial,
+            inlineDrilldown = CompareInlineDrilldownState(
+                categoryTitle = row.title,
+                selectedZweckName = null,
+                selectedPeriodSlot = 0,
                 isLoading = true
             )
         )
@@ -188,10 +192,12 @@ class CompareViewModel(application: Application) : AndroidViewModel(application)
                 Pair(filteredA, filteredB)
             }
 
-            val currentDrilldown = _uiState.value.drilldown
-            if (currentDrilldown != null && currentDrilldown.row.title == row.title) {
+            val latest = _uiState.value.inlineDrilldown
+            if (latest != null && latest.categoryTitle == row.title) {
+                val preferredSlot = if (txA.isEmpty() && txB.isNotEmpty()) 1 else latest.selectedPeriodSlot
                 _uiState.value = _uiState.value.copy(
-                    drilldown = currentDrilldown.copy(
+                    inlineDrilldown = latest.copy(
+                        selectedPeriodSlot = preferredSlot,
                         transactionsPeriodA = txA,
                         transactionsPeriodB = txB,
                         isLoading = false
@@ -201,19 +207,27 @@ class CompareViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun selectDrilldownZweckFilter(zweckName: String?) {
-        val current = _uiState.value.drilldown ?: return
-        val normalized = zweckName?.let { CompareCalculator.normalizeZweckName(it) }?.takeIf { it.isNotEmpty() }
+    /**
+     * Stufe 2: Klappt die Einzeltransaktionen für einen einzelnen Zweck direkt darunter auf/zu.
+     */
+    fun toggleZweckExpand(zweckName: String) {
+        val current = _uiState.value.inlineDrilldown ?: return
+        val normalized = CompareCalculator.normalizeZweckName(zweckName)
+        val nextZweck = if (current.selectedZweckName.equals(normalized, ignoreCase = true)) {
+            null
+        } else {
+            normalized
+        }
         _uiState.value = _uiState.value.copy(
-            drilldown = current.copy(
-                title = normalized ?: current.row.title,
-                selectedZweckFilter = normalized
-            )
+            inlineDrilldown = current.copy(selectedZweckName = nextZweck)
         )
     }
 
-    fun closeDrilldown() {
-        _uiState.value = _uiState.value.copy(drilldown = null)
+    fun selectDrilldownPeriodSlot(slot: Int) {
+        val current = _uiState.value.inlineDrilldown ?: return
+        _uiState.value = _uiState.value.copy(
+            inlineDrilldown = current.copy(selectedPeriodSlot = slot.coerceIn(0, 1))
+        )
     }
 
     fun setPeriodA(period: ComparePeriod) {
