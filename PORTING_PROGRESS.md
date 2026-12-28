@@ -49,3 +49,4 @@
 ## Phase 4: Benutzerführung & Interaktive Anleitung
 
 - [x] Phase 4.1: Interaktive App-Anleitung & Hilfe-Center (`HelpGuideScreen.kt`) – prominenter Einstieg in den Einstellungen, Echtzeit-Suche mit Synonym-/Keyword-Index, vollständige Funktions-Karten (Erklärung, Alltags-Beispiel, Navigations-Pfad & Direkt-Sprung), interaktive Compose-Mini-Demos pro Thema & Unit-Tests
+- [x] Phase 4.2: Vollständiges Hilfe-Center für Einsteiger & alle App-Features – lückenloses Audit aller Screens/Gesten, 24 leicht verständliche Karten ohne englische Fachbegriffe (Wofür ist das gut, Schritt-für-Schritt 1-2-3, Gesten-Hinweise, Alltags-Beispiel), interaktive Mini-Demos mit visuellen Finger-/Bedienhilfen für jede Karte & erweiterte Unit-Tests

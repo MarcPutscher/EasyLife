@@ -1,6 +1,7 @@
 package com.example.easylife
 
 import com.example.easylife.data.util.HelpCategory
+import com.example.easylife.data.util.HelpDemoType
 import com.example.easylife.data.util.HelpGuideRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,32 +23,50 @@ class Phase4HelpGuideSearchUnitTest {
         assertTrue("Stichwort 'Filter' muss Quersuche-Artikel finden", synonymFilter.any { it.id == "search_quersuche" })
 
         val synonymSuchen = HelpGuideRepository.searchArticles("Suchen")
-        assertTrue("Stichwort 'Suchen' muss Quersuche-Artikel finden", synonymSuchen.any { it.id == "search_quersuche" })
+        assertTrue("Stichwort 'Suchen' muss mindestens einen Such-Artikel finden", synonymSuchen.any { it.id == "search_quersuche" || it.id == "search_bar_suggestions" })
     }
 
     @Test
-    fun search_allQuickChipsAndKeySynonyms_returnRelevantArticles() {
-        for (chip in HelpGuideRepository.quickChips) {
-            val hits = HelpGuideRepository.searchArticles(chip)
-            assertTrue("Schnell-Chip '$chip' muss mindestens einen Artikel finden", hits.isNotEmpty())
+    fun search_everydayBeginnerTerms_returnImmediateRelevantHits() {
+        val everydayTerms = mapOf(
+            "wischen" to "home_budget_swipe",
+            "gedrückt halten" to "styling_color_picker",
+            "löschen rückgängig" to "trash_recover_or_delete",
+            "monat wechseln" to "home_period_switch",
+            "pdf" to "balance_charts_pdf",
+            "schriftfarbe" to "styling_theme_templates",
+            "umbuchung" to "booking_complementary",
+            "stichtag" to "home_saldo_stichtag",
+            "detailansicht" to "home_filters_sort_details",
+            "sicherheitsschalter" to "booking_zweck_safety",
+            "zeitversatz" to "recurring_shift_days",
+            "356" to "recurring_create_1_356",
+            "bilanzprofil" to "balance_7buckets_profiles",
+            "backup" to "backup_export_inspect_share"
+        )
+
+        for ((term, expectedId) in everydayTerms) {
+            val hits = HelpGuideRepository.searchArticles(term)
+            assertTrue("Alltagsbegriff '$term' muss Treffer liefern", hits.isNotEmpty())
+            assertTrue(
+                "Alltagsbegriff '$term' sollte Artikel '$expectedId' enthalten, war aber: ${hits.map { it.id }}",
+                hits.any { it.id == expectedId }
+            )
         }
 
-        assertEquals("complementary_booking", HelpGuideRepository.searchArticles("Umbuchung").first().id)
-        assertEquals("recurring_create", HelpGuideRepository.searchArticles("Abo").first().id)
-        assertEquals("home_budgets_swipe", HelpGuideRepository.searchArticles("Swipe").first().id)
-        assertEquals("backup_export_preview_share", HelpGuideRepository.searchArticles("WAL").first().id)
-        assertEquals("styling_profiles_hsv", HelpGuideRepository.searchArticles("HSV").first().id)
-        assertEquals("compare_2stage_drilldown", HelpGuideRepository.searchArticles("Drilldown").first().id)
+        for (chip in HelpGuideRepository.quickChips) {
+            val hits = HelpGuideRepository.searchArticles(chip)
+            assertTrue("Schnell-Chip '$chip' muss Treffer liefern", hits.isNotEmpty())
+        }
     }
 
     @Test
     fun search_multiWordAndCategoryFiltering_workAccurately() {
         val multiWord = HelpGuideRepository.searchArticles("Backup Vorschau")
-        assertEquals(1, multiWord.size)
-        assertEquals("backup_export_preview_share", multiWord.first().id)
+        assertTrue(multiWord.any { it.id == "backup_export_inspect_share" })
 
         val categoryOnly = HelpGuideRepository.searchArticles("", category = HelpCategory.RECURRING_ORDERS)
-        assertTrue(categoryOnly.isNotEmpty())
+        assertEquals(4, categoryOnly.size)
         assertTrue(categoryOnly.all { it.category == HelpCategory.RECURRING_ORDERS })
 
         val noMatch = HelpGuideRepository.searchArticles("xyznichtvorhanden123")
@@ -55,17 +74,58 @@ class Phase4HelpGuideSearchUnitTest {
     }
 
     @Test
-    fun allArticles_haveCompleteMetadataAndUniqueIds() {
+    fun allArticles_haveCompleteBeginnerMetadataUniqueDemosAndNoEnglishJargon() {
         val articles = HelpGuideRepository.allArticles
-        assertTrue("Mindestens 10 Hilfe-Artikel erwartet", articles.size >= 10)
-        assertEquals(articles.size, articles.map { it.id }.distinct().size)
+        assertTrue("22 bis 26 Hilfe-Artikel erwartet, gefunden: ${articles.size}", articles.size in 22..26)
+        assertEquals("Jede Artikel-ID muss eindeutig sein", articles.size, articles.map { it.id }.distinct().size)
+
+        // Jede Karte besitzt eine eigene interaktive Mini-Demo
+        assertEquals(
+            "Alle HelpDemoType-Varianten müssen genau den Hilfe-Karten entsprechen",
+            HelpDemoType.entries.toSet(),
+            articles.map { it.demoType }.toSet()
+        )
+
+        val validRoutes = setOf(
+            "home",
+            "balance",
+            "compare",
+            "trashcan",
+            "settings",
+            "styling_color",
+            "add_order",
+            "manage_categories_profiles?tab=0",
+            "manage_categories_profiles?tab=1"
+        )
+
+        val forbiddenJargonRegex = Regex("\\b(swipe|toggle|long-press|drag|sheet|wal)\\b", RegexOption.IGNORE_CASE)
 
         for (article in articles) {
             assertFalse("Titel fehlt bei ${article.id}", article.title.isBlank())
             assertFalse("Erklärung fehlt bei ${article.id}", article.summary.isBlank())
-            assertFalse("Beispiel fehlt bei ${article.id}", article.example.isBlank())
+            assertTrue("Mindestens 3 Schritte in Schritt-für-Schritt-Anleitung bei ${article.id}", article.steps.size >= 3)
+            assertTrue("Leerer Schritt bei ${article.id}", article.steps.all { it.isNotBlank() })
+            assertFalse("Alltags-Beispiel fehlt bei ${article.id}", article.example.isBlank())
             assertFalse("Navigationspfad fehlt bei ${article.id}", article.navigationPath.isBlank())
             assertTrue("Keywords fehlen bei ${article.id}", article.keywords.isNotEmpty())
+            assertTrue(
+                "Ungültige Ziel-Route '${article.targetRoute}' bei ${article.id}",
+                article.targetRoute != null && article.targetRoute in validRoutes
+            )
+
+            val visibleText = buildString {
+                append(article.title).append(' ')
+                append(article.summary).append(' ')
+                append(article.steps.joinToString(" ")).append(' ')
+                append(article.gestureTip.orEmpty()).append(' ')
+                append(article.example).append(' ')
+                append(article.navigationPath)
+            }
+            val match = forbiddenJargonRegex.find(visibleText)
+            assertTrue(
+                "Englischer Fachbegriff '${match?.value}' gefunden im sichtbaren Text von ${article.id}",
+                match == null
+            )
         }
     }
 }
