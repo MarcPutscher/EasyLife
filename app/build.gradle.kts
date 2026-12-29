@@ -1,9 +1,42 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.compose)
 }
+
+val keystoreProperties = Properties().apply {
+    val propsFile = rootProject.file("keystore.properties")
+    if (propsFile.exists()) {
+        propsFile.inputStream().use { load(it) }
+    }
+}
+
+val releaseStoreFilePath: String? = System.getenv("KEYSTORE_FILE")
+    ?.takeIf { it.isNotBlank() }
+    ?: keystoreProperties.getProperty("storeFile")?.takeIf { it.isNotBlank() }
+val releaseStorePassword: String? = System.getenv("KEY_STORE_PASSWORD")
+    ?.takeIf { it.isNotBlank() }
+    ?: keystoreProperties.getProperty("storePassword")?.takeIf { it.isNotBlank() }
+val releaseKeyAlias: String? = System.getenv("KEY_ALIAS")
+    ?.takeIf { it.isNotBlank() }
+    ?: keystoreProperties.getProperty("keyAlias")?.takeIf { it.isNotBlank() }
+val releaseKeyPassword: String? = System.getenv("KEY_PASSWORD")
+    ?.takeIf { it.isNotBlank() }
+    ?: keystoreProperties.getProperty("keyPassword")?.takeIf { it.isNotBlank() }
+
+val resolvedVersionName: String = (project.findProperty("appVersionName") as? String)
+    ?.trim()
+    ?.removePrefix("v")
+    ?.takeIf { it.isNotBlank() }
+    ?: "1.0.0"
+
+val resolvedVersionCode: Int = (project.findProperty("appVersionCode") as? String)
+    ?.trim()
+    ?.toIntOrNull()
+    ?: 10000
 
 android {
     namespace = "com.example.easylife"
@@ -13,12 +46,31 @@ android {
         applicationId = "com.example.easylife"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = resolvedVersionCode
+        versionName = resolvedVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            val keystoreFile = releaseStoreFilePath?.let { path ->
+                val direct = file(path)
+                if (direct.exists()) direct else rootProject.file(path)
+            }
+            if (keystoreFile != null && keystoreFile.exists() &&
+                !releaseStorePassword.isNullOrBlank() &&
+                !releaseKeyAlias.isNullOrBlank() &&
+                !releaseKeyPassword.isNullOrBlank()
+            ) {
+                storeFile = keystoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
@@ -29,6 +81,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            val relSigning = signingConfigs.getByName("release")
+            if (relSigning.storeFile != null) {
+                signingConfig = relSigning
+            }
         }
     }
     compileOptions {
@@ -40,6 +96,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {

@@ -56,6 +56,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.easylife.ui.components.AppStartupUpdateChecker
 import com.example.easylife.ui.components.IncomingSharedReceiptOverlay
 
 /** Unteres ContentPadding für scrollbare Listen, damit das letzte Item vollständig über die schwebende BottomBar gescrollt & angetippt werden kann. */
@@ -214,6 +215,9 @@ fun MasterFinancialBookScreen() {
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
+
+        // Automatische, lautlose Update-Prüfung einmalig beim App-Start
+        AppStartupUpdateChecker()
 
         // Eingehende digitale Kassenbons aus anderen Apps ("Teilen -> EasyLife" / "Öffnen mit")
         IncomingSharedReceiptOverlay(

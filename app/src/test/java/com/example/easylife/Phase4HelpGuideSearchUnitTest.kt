@@ -57,7 +57,9 @@ class Phase4HelpGuideSearchUnitTest {
             "quittung" to "booking_receipt_scanner",
             "kamera" to "booking_receipt_scanner",
             "kaufland" to "booking_receipt_scanner",
-            "digitaler kassenbon" to "booking_receipt_scanner"
+            "digitaler kassenbon" to "booking_receipt_scanner",
+            "update" to "app_updates_one_click",
+            "aktualisieren" to "app_updates_one_click"
         )
 
         for ((term, expectedId) in everydayTerms) {

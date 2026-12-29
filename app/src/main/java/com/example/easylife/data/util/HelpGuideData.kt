@@ -47,6 +47,7 @@ enum class HelpDemoType {
     TRASH_RECOVER_OR_DELETE,
     NOTIFICATIONS_AND_METADATA,
     BACKUP_EXPORT_INSPECT_SHARE,
+    APP_UPDATES_ONE_CLICK,
     STYLING_THEME_TEMPLATES,
     STYLING_COLOR_PICKER
 }
@@ -917,6 +918,28 @@ object HelpGuideRepository {
                 "neues handy", "umzug", "datenbank", "wal"
             ),
             demoType = HelpDemoType.BACKUP_EXPORT_INSPECT_SHARE
+        ),
+        HelpArticle(
+            id = "app_updates_one_click",
+            category = HelpCategory.TRASH_BACKUP,
+            title = "App-Updates einfach mit einem Tipp herunterladen & installieren",
+            summary = "EasyLife prüft beim Start automatisch, ob es eine neuere Version mit Verbesserungen oder neuen Funktionen gibt. Sie können neue Versionen direkt in der App herunterladen und installieren – Ihre gespeicherten Buchungen bleiben dabei vollständig erhalten.",
+            steps = listOf(
+                "Wenn eine neue Version verfügbar ist, erscheint beim Öffnen der App automatisch ein übersichtliches Hinweis-Fenster.",
+                "Sie können aber auch jederzeit selbst nachsehen: Tippen Sie unten rechts auf 'Optionen' und dort im Bereich 'App-Updates' auf 'Nach App-Updates suchen'.",
+                "Tippen Sie im Update-Fenster auf 'Jetzt herunterladen und installieren'. Ein Fortschrittsbalken zeigt Ihnen, wie schnell die neue Version geladen wird.",
+                "Falls Ihr Smartphone beim allerersten Mal nach einer Erlaubnis fragt ('Aus dieser Quelle zulassen'), schalten Sie den Schalter einmal kurz ein und tippen anschließend auf 'Installieren'."
+            ),
+            gestureTip = "Tipp zur Bedienung: Nach der Installation können Sie die App einfach wieder öffnen – alle Ihre Buchungen, Zwecke, Budgets und Farben bleiben unverändert erhalten.",
+            example = "Ihr Sohn hat eine neue Verbesserung für den Kassenzettel-Scanner veröffentlicht: Sobald Sie EasyLife öffnen, melden sich die App-Updates automatisch – ein Tipp auf 'Jetzt herunterladen und installieren' genügt.",
+            navigationPath = "Automatisch beim App-Start oder unten 'Optionen' → 'App-Updates' → 'Nach App-Updates suchen'",
+            targetRoute = "settings",
+            targetButtonLabel = "Zu den App-Updates",
+            keywords = listOf(
+                "update", "updates", "app-updates", "app update", "aktualisieren", "aktualisierung",
+                "neue version", "version", "herunterladen", "installieren", "verbesserungen", "github"
+            ),
+            demoType = HelpDemoType.APP_UPDATES_ONE_CLICK
         ),
 
         // ============================================================

@@ -43,3 +43,9 @@ app/build/
 local.properties
 .idea/caches/
 .idea/workspace.xml
+
+# Release Signing Secrets (NIEMALS ins Git committen!)
+*.jks
+*.keystore
+keystore.properties
+*.b64

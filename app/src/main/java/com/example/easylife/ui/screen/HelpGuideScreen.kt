@@ -752,6 +752,7 @@ private fun InteractiveDemoContainer(demoType: HelpDemoType) {
                 HelpDemoType.TRASH_RECOVER_OR_DELETE -> DemoTrashRecovery()
                 HelpDemoType.NOTIFICATIONS_AND_METADATA -> DemoNotificationsMetadata()
                 HelpDemoType.BACKUP_EXPORT_INSPECT_SHARE -> DemoBackupExportInspectShare()
+                HelpDemoType.APP_UPDATES_ONE_CLICK -> DemoAppUpdatesOneClick()
                 HelpDemoType.STYLING_THEME_TEMPLATES -> DemoStylingThemeTemplates()
                 HelpDemoType.STYLING_COLOR_PICKER -> DemoStylingColorPicker()
             }
@@ -2493,6 +2494,68 @@ private fun DemoBookingReceiptScanner() {
                     Text(
                         text = "• Tiere: ${String.format(Locale.GERMAN, "%.2f", tiereSum)} € (REWE: 1x Katzenstreu)",
                         style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoAppUpdatesOneClick() {
+    var step by remember { mutableIntStateOf(0) } // 0 = prüfen, 1 = verfügbar, 2 = fertig
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = when (step) {
+                            0 -> "Installiert: v1.0.0"
+                            1 -> "Neue Version v1.1.0 gefunden!"
+                            else -> "Download abgeschlossen (100 %)"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (step >= 1) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurface
+                    )
+                    if (step == 0) PulsingTapDot()
+                }
+                if (step == 2) {
+                    LinearProgressIndicator(
+                        progress = { 1f },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                    )
+                    Text(
+                        text = "Tippen Sie im System-Fenster auf 'Installieren' – alle Buchungen bleiben erhalten.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Button(
+                    onClick = { step = (step + 1) % 3 },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = when (step) {
+                            0 -> "Nach App-Updates suchen"
+                            1 -> "Jetzt herunterladen & installieren"
+                            else -> "Vorschau zurücksetzen"
+                        },
+                        style = MaterialTheme.typography.labelMedium
                     )
                 }
             }

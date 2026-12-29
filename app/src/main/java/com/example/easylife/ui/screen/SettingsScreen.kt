@@ -36,12 +36,14 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,6 +64,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,10 +73,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.easylife.BuildConfig
+import com.example.easylife.data.util.AppReleaseInfo
+import com.example.easylife.data.util.AppUpdateManager
 import com.example.easylife.data.util.DatabaseBackupHelper
+import com.example.easylife.data.util.UpdateCheckResult
+import com.example.easylife.ui.components.AppUpdateAvailableDialog
 import com.example.easylife.ui.components.EasyLifeTopBar
 import com.example.easylife.ui.components.ReceiptRulesManagerDialog
 import com.example.easylife.ui.viewmodel.SettingsViewModel
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,6 +107,10 @@ fun SettingsScreen(
     }
 
     var showReceiptRulesDialog by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var updateStatusText by remember { mutableStateOf<String?>(null) }
+    var foundRelease by remember { mutableStateOf<AppReleaseInfo?>(null) }
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -460,6 +473,81 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            // 5. App-Updates (1-Klick-Updater gegen GitHub Releases)
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "App-Updates",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Version v${BuildConfig.VERSION_NAME}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        OutlinedButton(
+                            enabled = !isCheckingUpdate,
+                            onClick = {
+                                isCheckingUpdate = true
+                                updateStatusText = null
+                                coroutineScope.launch {
+                                    val result = AppUpdateManager.checkForUpdate(BuildConfig.VERSION_NAME)
+                                    isCheckingUpdate = false
+                                    when (result) {
+                                        is UpdateCheckResult.UpdateAvailable -> {
+                                            foundRelease = result.release
+                                        }
+                                        is UpdateCheckResult.UpToDate -> {
+                                            updateStatusText = "Sie nutzen bereits die neueste Version (v${result.currentVersion})."
+                                        }
+                                        is UpdateCheckResult.Error -> {
+                                            updateStatusText = result.message
+                                        }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (isCheckingUpdate) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Suche nach Updates...")
+                            } else {
+                                Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Nach App-Updates suchen")
+                            }
+                        }
+
+                        if (!updateStatusText.isNullOrBlank()) {
+                            Text(
+                                text = updateStatusText ?: "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -651,6 +739,14 @@ fun SettingsScreen(
     if (showReceiptRulesDialog) {
         ReceiptRulesManagerDialog(
             onDismiss = { showReceiptRulesDialog = false }
+        )
+    }
+
+    val releaseToInstall = foundRelease
+    if (releaseToInstall != null) {
+        AppUpdateAvailableDialog(
+            release = releaseToInstall,
+            onDismiss = { foundRelease = null }
         )
     }
 }
