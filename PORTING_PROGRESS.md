@@ -68,3 +68,4 @@
 ## Phase 6: Release-Pipeline & In-App-Updates
 
 - [x] Phase 6.1: Vollautomatischer GitHub-Release-Pipeline & In-App-Updater – dauerhafter Release-Keystore (`easylife-release.jks` + `keystore.properties` in `.gitignore`), Gradle-Release-Signatur (`app/build.gradle.kts`), GitHub-Actions-Workflow (`.github/workflows/release.yml`), 1-Klick-In-App-Updater (`AppUpdateManager.kt`, Start-Dialog & Einstellungen-Button, `FileProvider`), Hilfe-Karte, Versionsvergleich-Unit-Tests & erster signierter `assembleRelease`-Build
+- [x] Phase 6.2: Release-Prozess dokumentieren (`RELEASE_PROCESS.md` für Entwickler & Agenten), CI-Workflow auf Java 21 (passend zu Gradle 9.6 / AGP 9.5) absichern & erstes Test-Release (`v1.0.1`) über GitHub Actions veröffentlichen

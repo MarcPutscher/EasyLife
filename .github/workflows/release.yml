@@ -17,11 +17,15 @@ jobs:
       - name: Repository auschecken
         uses: actions/checkout@v4
 
-      - name: Java 17 (Temurin) einrichten
+      - name: Java 21 (Temurin) einrichten
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
+
+      - name: Gradle Wrapper ausführbar machen
+        shell: bash
+        run: chmod +x gradlew
 
       - name: Gradle einrichten
         uses: gradle/actions/setup-gradle@v4
