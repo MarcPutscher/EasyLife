@@ -12,7 +12,7 @@
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="EasyLife"
+        android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
@@ -27,34 +27,34 @@
             </intent-filter>
 
             <!-- Digitale Kassenbons (Bilder, PDFs, Text) direkt aus anderen Apps (z. B. Kaufland, Galerie) an EasyLife teilen -->
-            <intent-filter android:label="An EasyLife scannen">
+            <intent-filter android:label="An EasyLife2 scannen">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
             </intent-filter>
-            <intent-filter android:label="An EasyLife scannen (mehrere Fotos)">
+            <intent-filter android:label="An EasyLife2 scannen (mehrere Fotos)">
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
             </intent-filter>
-            <intent-filter android:label="An EasyLife scannen">
+            <intent-filter android:label="An EasyLife2 scannen">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>
-            <intent-filter android:label="An EasyLife scannen">
+            <intent-filter android:label="An EasyLife2 scannen">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
 
             <!-- Heruntergeladene digitale Kassenbons (PDF / Bild) direkt mit EasyLife öffnen -->
-            <intent-filter android:label="Mit EasyLife scannen">
+            <intent-filter android:label="Mit EasyLife2 scannen">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>
-            <intent-filter android:label="Mit EasyLife scannen">
+            <intent-filter android:label="Mit EasyLife2 scannen">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />

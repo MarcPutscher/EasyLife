@@ -43,7 +43,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.easylife"
+        applicationId = "com.example.easylife2"
         minSdk = 26
         targetSdk = 35
         versionCode = resolvedVersionCode

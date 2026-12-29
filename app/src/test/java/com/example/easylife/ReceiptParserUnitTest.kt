@@ -512,4 +512,89 @@ class ReceiptParserUnitTest {
         assertEquals(0, queueDone.totalCount)
         assertNull(queueDone.currentEntry)
     }
+
+    @Test
+    fun addManualItem_updatesTotalGroupsAndReviewQueue() {
+        val bon = """
+            REWE Markt GmbH
+            Brot                         2,49 A
+            SUMME EUR                    5,47
+        """.trimIndent()
+
+        val parsed = ReceiptParser.parse(bon)
+        val initial = SplitReceiptCalculator.buildInitialSelections(
+            lineItems = parsed.lineItems,
+            defaultZweck = "Einkauf",
+            rules = emptyList(),
+            availableZweckNames = listOf("Einkauf", "Tiere")
+        )
+        assertEquals(2.49, SplitReceiptCalculator.calculateSelectedTotal(initial), 0.001)
+
+        // Fehlenden Artikel nachträglich hinzufügen -> Betrag & Notiz müssen sich aktualisieren
+        val withAdded = SplitReceiptCalculator.addManualItem(
+            items = initial,
+            name = "Vollmilch",
+            quantity = 2,
+            totalPrice = 2.98,
+            defaultZweck = "Einkauf",
+            availableZweckNames = listOf("Einkauf", "Tiere")
+        )
+
+        assertEquals(2, withAdded.size)
+        assertEquals(5.47, SplitReceiptCalculator.calculateSelectedTotal(withAdded), 0.001)
+        assertTrue(withAdded[0].id != withAdded[1].id)
+
+        val groups = SplitReceiptCalculator.groupSelectedItemsByZweck(withAdded, parsed.merchantName)
+        assertEquals(1, groups.size)
+        assertEquals("5,47", groups[0].formattedAmount)
+        assertEquals("REWE: 1x Brot, 2x Vollmilch", groups[0].generatedNote)
+
+        val queue = SplitReceiptCalculator.buildReviewQueue(groups, parsed.detectedDate)
+        assertEquals("5,47", queue.currentEntry?.amountText)
+    }
+
+    @Test
+    fun addManualItem_appliesLearnedRuleAndSupportsDiscount() {
+        val rules = listOf(ReceiptItemRuleEntity("katzenstreu", "Tiere"))
+        val available = listOf("Einkauf", "Tiere")
+
+        var items = SplitReceiptCalculator.addManualItem(
+            items = emptyList(),
+            name = "Brot",
+            quantity = 1,
+            totalPrice = 3.00,
+            defaultZweck = "Einkauf",
+            rules = rules,
+            availableZweckNames = available
+        )
+        items = SplitReceiptCalculator.addManualItem(
+            items = items,
+            name = "Bio Katzenstreu 10L",
+            quantity = 1,
+            totalPrice = 6.99,
+            defaultZweck = "Einkauf",
+            rules = rules,
+            availableZweckNames = available
+        )
+        items = SplitReceiptCalculator.addManualItem(
+            items = items,
+            name = "Pfand",
+            quantity = 1,
+            totalPrice = -0.50,
+            defaultZweck = "Einkauf",
+            rules = rules,
+            availableZweckNames = available
+        )
+
+        assertEquals(9.49, SplitReceiptCalculator.calculateSelectedTotal(items), 0.001)
+        assertEquals("Tiere", items[1].assignedZweck)
+        assertTrue(items[1].isCustomZweck)
+        assertEquals("katzenstreu", items[1].matchedRuleKeyword)
+        assertTrue(items[2].isDiscountOrDeposit)
+
+        val groups = SplitReceiptCalculator.groupSelectedItemsByZweck(items, "REWE")
+        assertEquals(2, groups.size)
+        assertEquals("2,50", groups.first { it.zweckName == "Einkauf" }.formattedAmount)
+        assertEquals("6,99", groups.first { it.zweckName == "Tiere" }.formattedAmount)
+    }
 }

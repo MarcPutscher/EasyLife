@@ -708,6 +708,7 @@ fun ReceiptPreviewConfirmDialog(
 
     var itemSelections by remember(result) { mutableStateOf<List<SplitReceiptItemSelection>>(emptyList()) }
     var itemBeingEdited by remember { mutableStateOf<SplitReceiptItemSelection?>(null) }
+    var showAddItemDialog by remember { mutableStateOf(false) }
 
     // Fallback-Felder für Bons ohne erkannte Einzelartikel
     var editedAmount by remember(result) { mutableStateOf(result.formattedAmount ?: "") }
@@ -762,12 +763,21 @@ fun ReceiptPreviewConfirmDialog(
         isLoaded = true
     }
 
-    val hasLineItems = result.lineItems.isNotEmpty() && itemSelections.isNotEmpty()
+    val hasLineItems = itemSelections.isNotEmpty()
     val groupedPreview = remember(itemSelections, result.merchantName) {
         SplitReceiptCalculator.groupSelectedItemsByZweck(itemSelections, result.merchantName)
     }
     val selectedTotal = remember(itemSelections) {
         SplitReceiptCalculator.calculateSelectedTotal(itemSelections)
+    }
+    val missingDiffToReceiptTotal = remember(result.totalAmount, selectedTotal, itemSelections.size) {
+        val total = result.totalAmount
+        if (total != null && itemSelections.isNotEmpty()) {
+            val diff = total - selectedTotal
+            if (kotlin.math.abs(diff) > 0.01) diff else null
+        } else {
+            null
+        }
     }
     val selectedCount = remember(itemSelections) { itemSelections.count { it.isSelected } }
     val allSelectedInNote = remember(itemSelections) {
@@ -1055,12 +1065,35 @@ fun ReceiptPreviewConfirmDialog(
                     }
 
                     // Interaktive Artikel-Liste
-                    Text(
-                        text = "Artikel auswählen, Notiz & Zweck anpassen",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Artikel auswählen, Notiz & Zweck anpassen",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = { showAddItemDialog = true },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Artikel",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         itemSelections.forEachIndexed { idx, item ->
@@ -1096,6 +1129,25 @@ fun ReceiptPreviewConfirmDialog(
                                 onEditItem = { itemBeingEdited = item }
                             )
                         }
+
+                        OutlinedButton(
+                            onClick = { showAddItemDialog = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Fehlenden Artikel hinzufügen",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 } else {
                     // Fallback-Modus für Bons ohne erkannte Einzelartikel
@@ -1127,6 +1179,25 @@ fun ReceiptPreviewConfirmDialog(
                         maxLines = 4,
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    OutlinedButton(
+                        onClick = { showAddItemDialog = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Artikel manuell hinzufügen",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
 
                 // Optionaler Roh-Text-Blick zum Gegenprüfen
@@ -1234,6 +1305,31 @@ fun ReceiptPreviewConfirmDialog(
                     }
                 }
                 itemBeingEdited = null
+            }
+        )
+    }
+
+    // Fehlenden Artikel manuell zur Liste hinzufügen (aktualisiert Betrag & Gruppen live)
+    if (showAddItemDialog) {
+        AddReceiptItemDialog(
+            defaultZweck = defaultZweck.ifBlank { "Einkauf" },
+            availableZwecke = availableZwecke,
+            learnedRules = learnedRules,
+            suggestedMissingAmount = missingDiffToReceiptTotal,
+            onDismiss = { showAddItemDialog = false },
+            onAdd = { addedName, addedQty, addedPrice, explicitlyChosenZweck ->
+                itemSelections = SplitReceiptCalculator.addManualItem(
+                    items = itemSelections,
+                    name = addedName,
+                    quantity = addedQty,
+                    totalPrice = addedPrice,
+                    defaultZweck = defaultZweck.ifBlank { "Einkauf" },
+                    selectedZweck = explicitlyChosenZweck,
+                    rules = learnedRules,
+                    availableZweckNames = availableZwecke,
+                    includeInNote = itemSelections.isEmpty() || itemSelections.any { it.includeInNote }
+                )
+                showAddItemDialog = false
             }
         )
     }
@@ -1554,6 +1650,189 @@ private fun EditReceiptItemDialog(
                 }
             ) {
                 Text("Übernehmen")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Abbrechen")
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddReceiptItemDialog(
+    defaultZweck: String,
+    availableZwecke: List<String>,
+    learnedRules: List<ReceiptItemRuleEntity>,
+    suggestedMissingAmount: Double?,
+    onDismiss: () -> Unit,
+    onAdd: (name: String, quantity: Int, totalPrice: Double, explicitlyChosenZweck: String?) -> Unit
+) {
+    var nameText by remember { mutableStateOf("") }
+    var quantity by remember { mutableStateOf(1) }
+    var priceText by remember { mutableStateOf("") }
+    var zweckExpanded by remember { mutableStateOf(false) }
+    var zweckManuallyChosen by remember { mutableStateOf(false) }
+    var manualZweck by remember(defaultZweck) { mutableStateOf(defaultZweck) }
+
+    val matchedRule = remember(nameText, learnedRules) {
+        SplitReceiptCalculator.findMatchingRule(nameText, learnedRules)
+    }
+    val resolvedRuleZweck = remember(matchedRule, availableZwecke) {
+        matchedRule?.zweckName?.let { ruleZweck ->
+            if (availableZwecke.isEmpty()) {
+                ruleZweck
+            } else {
+                availableZwecke.firstOrNull { it.equals(ruleZweck, ignoreCase = true) }
+            }
+        }
+    }
+    val displayedZweck = if (zweckManuallyChosen) {
+        manualZweck
+    } else {
+        resolvedRuleZweck ?: defaultZweck
+    }
+
+    val parsedPrice = remember(priceText) {
+        ReceiptParser.parseFlexibleAmount(priceText.replace("€", ""))
+    }
+    val isPriceInvalid = priceText.isNotBlank() && parsedPrice == null
+    val canConfirm = nameText.trim().isNotEmpty() && parsedPrice != null
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Artikel hinzufügen", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = nameText,
+                    onValueChange = { nameText = it },
+                    label = { Text("Artikelname") },
+                    placeholder = { Text("z. B. Vollmilch, Brot, Pfand") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Menge", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { if (quantity > 1) quantity-- }) {
+                            Icon(Icons.Default.Remove, contentDescription = "Weniger")
+                        }
+                        Text(
+                            text = "${quantity}x",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        IconButton(onClick = { if (quantity < 999) quantity++ }) {
+                            Icon(Icons.Default.Add, contentDescription = "Mehr")
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = priceText,
+                    onValueChange = { priceText = it },
+                    label = { Text("Gesamtpreis dieser Zeile (€)") },
+                    placeholder = { Text("z. B. 2,49 (oder -0,25 für Rabatt/Pfand)") },
+                    singleLine = true,
+                    isError = isPriceInvalid,
+                    supportingText = if (isPriceInvalid) {
+                        { Text("Bitte einen gültigen Betrag eingeben (z. B. 2,49).") }
+                    } else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (suggestedMissingAmount != null) {
+                    val formattedSuggestion = if (suggestedMissingAmount < 0.0) {
+                        ReceiptParser.formatSignedGermanAmount(suggestedMissingAmount)
+                    } else {
+                        ReceiptParser.formatGermanAmount(suggestedMissingAmount)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { priceText = formattedSuggestion }
+                    ) {
+                        Text(
+                            text = if (suggestedMissingAmount > 0.0) {
+                                "Fehlender Betrag zur Bon-Summe: $formattedSuggestion € (tippen zum Übernehmen)"
+                            } else {
+                                "Differenz zur Bon-Summe: $formattedSuggestion € (tippen zum Übernehmen)"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+                if (availableZwecke.isNotEmpty()) {
+                    ExposedDropdownMenuBox(
+                        expanded = zweckExpanded,
+                        onExpandedChange = { zweckExpanded = !zweckExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = displayedZweck,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = {
+                                Text(
+                                    if (!zweckManuallyChosen && resolvedRuleZweck != null) {
+                                        "Zweck (Regel erkannt)"
+                                    } else {
+                                        "Zweck"
+                                    }
+                                )
+                            },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = zweckExpanded)
+                            },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = zweckExpanded,
+                            onDismissRequest = { zweckExpanded = false }
+                        ) {
+                            availableZwecke.forEach { zweck ->
+                                DropdownMenuItem(
+                                    text = { Text(zweck) },
+                                    onClick = {
+                                        manualZweck = zweck
+                                        zweckManuallyChosen = true
+                                        zweckExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = canConfirm,
+                onClick = {
+                    val finalPrice = parsedPrice ?: return@Button
+                    onAdd(
+                        nameText.trim(),
+                        quantity,
+                        finalPrice,
+                        if (zweckManuallyChosen) manualZweck else null
+                    )
+                }
+            ) {
+                Text("Hinzufügen")
             }
         },
         dismissButton = {

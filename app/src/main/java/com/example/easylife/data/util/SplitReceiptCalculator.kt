@@ -252,6 +252,76 @@ object SplitReceiptCalculator {
     }
 
     /**
+     * Fügt einen fehlenden Artikel manuell zur aktuellen Auswahl hinzu.
+     * Vergibt automatisch eine eindeutige ID, übernimmt wahlweise einen explizit gewählten Zweck
+     * oder prüft gespeicherte Lern-Regeln und rundet den Betrag exakt auf 2 Nachkommastellen.
+     */
+    fun addManualItem(
+        items: List<SplitReceiptItemSelection>,
+        name: String,
+        quantity: Int,
+        totalPrice: Double,
+        defaultZweck: String,
+        selectedZweck: String? = null,
+        rules: List<ReceiptItemRuleEntity> = emptyList(),
+        availableZweckNames: List<String> = emptyList(),
+        includeInNote: Boolean = true
+    ): List<SplitReceiptItemSelection> {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return items
+
+        val safeQuantity = quantity.coerceAtLeast(1)
+        val roundedPrice = BigDecimal.valueOf(totalPrice)
+            .setScale(2, RoundingMode.HALF_UP)
+            .toDouble()
+        val nextId = (items.maxOfOrNull { it.id } ?: -1) + 1
+
+        val availableMap = availableZweckNames.associateBy { it.lowercase(Locale.GERMAN) }
+        val explicitZweck = selectedZweck?.trim()?.takeIf { it.isNotEmpty() }
+
+        val assignedZweck: String
+        val isCustomZweck: Boolean
+        val rememberRule: Boolean
+        val matchedRuleKeyword: String?
+
+        if (explicitZweck != null) {
+            assignedZweck = availableMap[explicitZweck.lowercase(Locale.GERMAN)] ?: explicitZweck
+            val differs = !assignedZweck.equals(defaultZweck, ignoreCase = true)
+            isCustomZweck = differs
+            rememberRule = differs
+            matchedRuleKeyword = null
+        } else {
+            val matchedRule = findMatchingRule(cleanName, rules)
+            val resolvedRuleZweck = matchedRule?.zweckName?.let { ruleZweck ->
+                if (availableMap.isEmpty()) {
+                    ruleZweck
+                } else {
+                    availableMap[ruleZweck.lowercase(Locale.GERMAN)]
+                }
+            }
+            assignedZweck = resolvedRuleZweck ?: defaultZweck
+            isCustomZweck = !assignedZweck.equals(defaultZweck, ignoreCase = true)
+            rememberRule = false
+            matchedRuleKeyword = if (resolvedRuleZweck != null) matchedRule?.keyword else null
+        }
+
+        val newItem = SplitReceiptItemSelection(
+            id = nextId,
+            name = cleanName,
+            quantity = safeQuantity,
+            totalPrice = roundedPrice,
+            isSelected = true,
+            includeInNote = includeInNote,
+            assignedZweck = assignedZweck,
+            isCustomZweck = isCustomZweck,
+            rememberRule = rememberRule,
+            matchedRuleKeyword = matchedRuleKeyword,
+            isDiscountOrDeposit = roundedPrice < 0.0
+        )
+        return items + newItem
+    }
+
+    /**
      * Weist einem einzelnen Artikel manuell einen neuen Zweck zu.
      * Weicht dieser vom Haupt-Zweck ab, wird `rememberRule = true` standardmäßig aktiviert.
      */
