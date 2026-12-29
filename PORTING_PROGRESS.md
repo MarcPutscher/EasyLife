@@ -78,6 +78,12 @@
   - Startseite (`TransaktionenScreen.kt`): Datums- & Budget-Leiste unter der Stand-Karte ausklappbar gemacht (standardmäßig kompakt eingeklappt mit Zeitraum- & Budget-Prozentvorschau)
   - Erweiterte Einstellungen – Schalter „Zusätzliche Infos“ (`ExtraInfoState`, `SettingsScreen.kt`, `TransaktionenScreen.kt`, `HelpGuideScreen.kt`, `BudgetDialog.kt`, `ReceiptScannerButton.kt`): Blendet technische/Entwickler-Angaben (Eintragszähler, Themenzähler, Budget-Anzahl, Datenbank-Statistiken & Metadaten, Benachrichtigungs-IDs, Regelzähler & OCR-Rohtext) standardmäßig aus
   - Interaktive Hilfe (`HelpGuideData.kt`, `HelpGuideScreen.kt`, `Phase4HelpGuideSearchUnitTest.kt`): Neue Guides + interaktive Mini-Demos für versteckte Funktionen & Aufklapp-Bereiche (`tip_hidden_features_and_expandables`) sowie „Zusätzliche Infos“ (`settings_extra_info`), neue Praxis-Tipps & aktualisierte Karten
+- [x] Phase 6.5: Release `v1.0.4` – Split-Bon-Endbetrag, Händler-Regeln, Perspektiv-Deskew & Bild-Box-Benchmark:
+  - Split-Bon-Prüfung – Echter Endbetrag zuerst & direkt bearbeitbar (`SplitReceiptCalculator.applyTotalOverride`, `ReceiptScannerButton.kt`): Es wird immer zuerst der erkannte Bon-Endbetrag vorausgefüllt und lässt sich direkt im Feld „Endbetrag (€)“ ohne Ausgleichs-Item anpassen; bei fehlenden Artikeln erscheint ein Hinweis mit der berechneten Artikel-Summe sowie dem Hinweis, dass dennoch der Endbetrag verwendet wird (inkl. 1-Tipp-Option zur Übernahme der Artikel-Summe)
+  - Händler-Regeln in den Kassenzettel-Erkennungsregeln (`SplitReceiptCalculator.kt`, `ReceiptParser.kt`, `ReceiptScannerButton.kt`): Einzelne Händler (z. B. `Deutsche Post → Sonstiges`) können als Händler-Regel (`Händler (ganzer Bon)` vs. `Artikel`) gespeichert, bearbeitet und direkt beim Scannen gemerkt werden; erkannte Händler (inkl. Deutsche Post, DHL, Hermes, DPD, GLS, Fressnapf, Futterhaus sowie lokale Händler) setzen den Haupt-Zweck des gesamten Bons automatisch
+  - Perspektiv- & Neigungskorrektur bei schrägen Kassenbon-Fotos (`ReceiptScannerHelper.reconstructLinesFromBoxes`): Automatische 2-stufige Baseline-Deskew-Schätzung (`s(y) = s0 + s1 * normY`) verhindert verrutschte Zeilen/Preise bei schrägen Fotos (Endbetrag-Accuracy im 60-Bon-Bild-Benchmark von 96,7 % auf 100,0 % gesteigert)
+  - OCR-Parser-Verbesserungen (`ReceiptParser.kt`): Unterstützung für Unicode-Multiplikationszeichen `×`, Steuerklassen vor `EUR`/`€` (`6,98B EUR`, `19,98 BEUR`, `12,99 1EUR`), angeklebte EUR-Preise (`SRFCS1,49 EUR`) und Artikelnamen mit führendem Datumsmuster (Artikel-Anzahl-Accuracy im 60-Bon-Bild-Benchmark von 81,7 % auf 98,3 % gesteigert)
+  - Kassenbon-Bild-Box-Benchmark (`scripts/extract_receipt_boxes.py`, `app/src/test/resources/receipt_image_boxes/`, `ReceiptImageBoxesBenchmarkUnitTest.kt`): Laptop-schonende & CI-kompatible 2-stufige JVM-Benchmark-Suite mit 60 echten RapidOCR-Box-Fixtures (30 `clean` + 30 `photo-degraded` deutsche Kassenbons) sowie JVM-testbarer Weißzeilen-Kachel-Logik (`findCleanWhitespaceSplitYFromDarkCounts`)
 
 ## Phase 7: Laufende Neuerungen & Bugfixes
 
@@ -86,5 +92,8 @@
 
 ### Bugfixes
 <!-- Behobene Fehler hier ergänzen -->
+
+
+
 
 

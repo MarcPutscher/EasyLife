@@ -95,6 +95,13 @@ object ReceiptParser {
         KnownMerchant(Regex("\\bburger\\s*king\\b", RegexOption.IGNORE_CASE), "Burger King"),
         KnownMerchant(Regex("\\bbackwerk\\b", RegexOption.IGNORE_CASE), "BackWerk"),
         KnownMerchant(Regex("\\bkamps\\b", RegexOption.IGNORE_CASE), "Kamps"),
+        KnownMerchant(Regex("\\bdeutsche\\s*post\\b", RegexOption.IGNORE_CASE), "Deutsche Post"),
+        KnownMerchant(Regex("\\bdhl\\b", RegexOption.IGNORE_CASE), "DHL"),
+        KnownMerchant(Regex("\\bhermes\\b", RegexOption.IGNORE_CASE), "Hermes"),
+        KnownMerchant(Regex("\\bdpd\\b", RegexOption.IGNORE_CASE), "DPD"),
+        KnownMerchant(Regex("\\bgls\\b", RegexOption.IGNORE_CASE), "GLS"),
+        KnownMerchant(Regex("\\bfressnapf\\b", RegexOption.IGNORE_CASE), "Fressnapf"),
+        KnownMerchant(Regex("\\bfutterhaus\\b", RegexOption.IGNORE_CASE), "Futterhaus"),
         KnownMerchant(Regex("\\bapotheke\\b", RegexOption.IGNORE_CASE), "Apotheke"),
         KnownMerchant(Regex("\\bb[aä]ckerei\\b", RegexOption.IGNORE_CASE), "Bäckerei")
     )
@@ -148,45 +155,51 @@ object ReceiptParser {
         "(?<![\\d.,])([0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+,\\s?[0-9]{2}|[0-9]+\\.[0-9]{2})(?![\\d.,%])"
     )
 
-    // Preis am Ende einer Artikelzeile (inkl. optionalem Minus, Tausenderpunkte, EUR/€ und Steuerklasse A/B/1/2)
+    // Preis am Ende einer Artikelzeile (inkl. optionalem Minus, Tausenderpunkte, Steuerklasse vor/nach EUR/€ wie "6,98B EUR" / "19,98 BEUR" / "12,99 1EUR")
     private val trailingItemPriceRegex = Regex(
-        "\\s+(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?\\s*$",
+        "\\s+(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:(?:[A-Z0-9*#]\\s*)?(?:EUR|€)(?:\\s*[A-Z0-9*#]{1,2})?|[A-Z0-9*#]{1,2})?\\s*$",
+        RegexOption.IGNORE_CASE
+    )
+
+    // Direkt an einen langen Artikelnamen angeklebter EUR-Preis (z. B. "DUCK ESYLNR ADHES SRFCS1,49 EUR", "TRNSTNTDYES DARKVINT19,98 EUR")
+    private val gluedTrailingEurPriceRegex = Regex(
+        "(?<=[A-Za-zÄÖÜäöüß])(-?[0-9]{1,3},\\s?[0-9]{2})\\s*(?:[A-Z0-9*#]\\s*)?(?:EUR|€)(?:\\s*[A-Z0-9*#]{1,2})?\\s*$",
         RegexOption.IGNORE_CASE
     )
 
     // Eigenständige Preiszeile direkt unter einem Artikelnamen ("3,99 A", "1,49 €", "-1,50 B")
     private val standaloneItemPriceLineRegex = Regex(
-        "^\\s*(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?\\s*$",
+        "^\\s*(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:(?:[A-Z0-9*#]\\s*)?(?:EUR|€)(?:\\s*[A-Z0-9*#]{1,2})?|[A-Z0-9*#]{1,2})?\\s*$",
         RegexOption.IGNORE_CASE
     )
 
     // Gewichts-/Volumen-/Meter-Folgezeile (mit oder ohne Einzelpreis: "0,842 kg x 1,99 EUR/kg 1,68 A" ODER "0,380 kg 1,33 B")
     private val weightOrMeasureLineRegex = Regex(
-        "^\\s*[0-9]+[.,][0-9]+\\s*(?:kg|g|mg|l|ml|cl|m|qm|m2)(?:\\s*[x*]\\s*(?:EUR|€)?\\s*[0-9]+[.,][0-9]{2,3}(?:\\s*(?:EUR|€)?(?:/(?:kg|g|l|ml|m|qm|stk))?)?)?(?:\\s+(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?)?\\s*$",
+        "^\\s*[0-9]+[.,][0-9]+\\s*(?:kg|g|mg|l|ml|cl|m|qm|m2)(?:\\s*[x×*]\\s*(?:EUR|€)?\\s*[0-9]+[.,][0-9]{2,3}(?:\\s*(?:EUR|€)?(?:/(?:kg|g|l|ml|m|qm|stk))?)?)?(?:\\s+(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?)?\\s*$",
         RegexOption.IGNORE_CASE
     )
 
-    // Reine Stück-Multiplikationszeile ("2 x 1,49   2,98 A", "3 Stk x 1,29   3,87 B", "6 x 0,317   1,90 B", "2 x 1,49")
+    // Reine Stück-Multiplikationszeile ("2 x 1,49   2,98 A", "2×24,99EUR", "3 Stk x 1,29   3,87 B", "6 x 0,317   1,90 B", "2 x 1,49")
     private val qtyMultLineWithOptionalTotalRegex = Regex(
-        "^\\s*(\\d{1,3})\\s*(?:stk\\.?|st\\.?|x|\\*)\\s*(?:x|\\*)?\\s*(?:EUR|€)?\\s*([0-9]+[.,]\\s?[0-9]{2,3})(?:\\s*(?:EUR|€)?(?:/stk)?)?(?:\\s+(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?)?\\s*$",
+        "^\\s*(\\d{1,3})\\s*(?:stk\\.?|st\\.?|x|×|\\*)\\s*(?:x|×|\\*)?\\s*(?:EUR|€)?\\s*([0-9]+[.,]\\s?[0-9]{2,3})(?:\\s*(?:EUR|€)?(?:/stk)?)?(?:\\s+(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?)?\\s*$",
         RegexOption.IGNORE_CASE
     )
 
-    // Führende Menge am Zeilenanfang: "2x Vollmilch", "2 x Vollmilch", "3 Stk Brötchen"
+    // Führende Menge am Zeilenanfang: "2x Vollmilch", "2× Vollmilch", "3 Stk Brötchen"
     private val leadingQuantityRegex = Regex(
-        "^\\s*(\\d{1,3})\\s*(?:x|\\*|stk\\.?|st\\.?)\\s+",
+        "^\\s*(\\d{1,3})\\s*(?:x|×|\\*|stk\\.?|st\\.?)\\s+",
         RegexOption.IGNORE_CASE
     )
 
     // Eingebettete Mengen-Multiplikation am Ende des Artikelnamens: "Avocado Hass 3 x 1,49"
     private val inlineQuantityMultRegex = Regex(
-        "\\s+(\\d{1,3})\\s*(?:stk\\.?|st\\.?)?\\s*[x*]\\s*[0-9]+[.,]\\s?[0-9]{2,3}\\s*$",
+        "\\s+(\\d{1,3})\\s*(?:stk\\.?|st\\.?)?\\s*[x×*]\\s*[0-9]+[.,]\\s?[0-9]{2,3}\\s*$",
         RegexOption.IGNORE_CASE
     )
 
     // Eingebettete Liter-/Gewichts-Multiplikation am Ende des Namens: "Super E10 42,15 L x 1,77"
     private val inlineMeasureMultRegex = Regex(
-        "\\s+[0-9]+[.,][0-9]+\\s*(?:kg|g|l|ml|m)\\s*[x*]\\s*[0-9]+[.,][0-9]{2,3}(?:\\s*(?:EUR|€)?(?:/[a-z]+)?)?\\s*$",
+        "\\s+[0-9]+[.,][0-9]+\\s*(?:kg|g|l|ml|m)\\s*[x×*]\\s*[0-9]+[.,][0-9]{2,3}(?:\\s*(?:EUR|€)?(?:/[a-z]+)?)?\\s*$",
         RegexOption.IGNORE_CASE
     )
 
@@ -198,13 +211,13 @@ object ReceiptParser {
 
     // Nachgestellte Stückzahl im Artikelnamen: "Brötchen 3 Stk" oder "Brötchen 3x"
     private val trailingQuantityUnitRegex = Regex(
-        "\\s+(\\d{1,3})\\s*(?:stk\\.?|st\\.?|x)\\s*$",
+        "\\s+(\\d{1,3})\\s*(?:stk\\.?|st\\.?|x|×)\\s*$",
         RegexOption.IGNORE_CASE
     )
 
     // Gewichts-/Mengenzeilen allgemein
     private val unitOrCalcLineRegex = Regex(
-        "\\b([0-9]+[.,][0-9]+\\s*(kg|g|mg|l|ml|cl|m|stk|st\\.?|x)|[0-9]+\\s*[x*]\\s*[0-9]+[.,][0-9]{2,3})\\b",
+        "\\b([0-9]+[.,][0-9]+\\s*(kg|g|mg|l|ml|cl|m|stk|st\\.?|x|×)|[0-9]+\\s*[x×*]\\s*[0-9]+[.,][0-9]{2,3})\\b",
         RegexOption.IGNORE_CASE
     )
 
@@ -806,7 +819,10 @@ object ReceiptParser {
                 pendingNameOnly = null
                 continue
             }
-            if (germanDateRegex.containsMatchIn(line) || isoDateRegex.containsMatchIn(line)) {
+            if ((germanDateRegex.containsMatchIn(line) || isoDateRegex.containsMatchIn(line)) &&
+                trailingItemPriceRegex.find(line) == null &&
+                gluedTrailingEurPriceRegex.find(line) == null
+            ) {
                 pendingNameOnly = null
                 continue
             }
@@ -875,7 +891,7 @@ object ReceiptParser {
             }
 
             // 5. Standard-Artikel-, Rabatt- oder Pfandzeile mit Preis am Ende
-            val priceMatch = trailingItemPriceRegex.find(line)
+            val priceMatch = trailingItemPriceRegex.find(line) ?: gluedTrailingEurPriceRegex.find(line)
             if (priceMatch != null) {
                 // Lookahead: Folgt direkt eine Rechenzeile mit Gesamtpreis (z. B. "Pfand 0,25" -> nächste Zeile "6 x 0,25  1,50 B")?
                 // Dann ist diese Zeile in Wahrheit der Artikelname (z. B. "Pfand 0,25") für die Folgezeile!

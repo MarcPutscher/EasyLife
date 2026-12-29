@@ -597,4 +597,98 @@ class ReceiptParserUnitTest {
         assertEquals("2,50", groups.first { it.zweckName == "Einkauf" }.formattedAmount)
         assertEquals("6,99", groups.first { it.zweckName == "Tiere" }.formattedAmount)
     }
+
+    @Test
+    fun applyTotalOverride_usesRealReceiptTotalWithoutBalancingItem() {
+        val bon = """
+            REWE Markt GmbH
+            Brot                         2,49 A
+            Katzenstreu                  6,99 B
+            SUMME EUR                   15,00
+        """.trimIndent()
+
+        val parsed = ReceiptParser.parse(bon)
+        val rules = listOf(ReceiptItemRuleEntity("katzenstreu", "Tiere"))
+        val selections = SplitReceiptCalculator.buildInitialSelections(
+            lineItems = parsed.lineItems,
+            defaultZweck = "Einkauf",
+            rules = rules,
+            availableZweckNames = listOf("Einkauf", "Tiere")
+        )
+        // Erkannte Artikelsumme (9,48 €) weicht vom echten Endbetrag (15,00 €) ab
+        assertEquals(9.48, SplitReceiptCalculator.calculateSelectedTotal(selections), 0.001)
+
+        val baseGroups = SplitReceiptCalculator.groupSelectedItemsByZweck(selections, parsed.merchantName)
+        val adjustedGroups = SplitReceiptCalculator.applyTotalOverride(
+            groups = baseGroups,
+            targetTotal = parsed.totalAmount,
+            primaryZweck = "Einkauf",
+            fallbackMerchantName = parsed.merchantName
+        )
+
+        // Kein Ausgleichs-Item nötig: Tiere bleibt exakt 6,99 €, Einkauf übernimmt den Rest (8,01 €) -> Summe 15,00 €
+        assertEquals(2, adjustedGroups.size)
+        assertEquals("8,01", adjustedGroups.first { it.zweckName == "Einkauf" }.formattedAmount)
+        assertEquals("6,99", adjustedGroups.first { it.zweckName == "Tiere" }.formattedAmount)
+        assertEquals(1, adjustedGroups.first { it.zweckName == "Einkauf" }.items.size)
+
+        // Auch manuelle Endbetrag-Änderung (z. B. 16,50 €) greift direkt ohne Ausgleichs-Item
+        val manualGroups = SplitReceiptCalculator.applyTotalOverride(
+            groups = baseGroups,
+            targetTotal = 16.50,
+            primaryZweck = "Einkauf",
+            fallbackMerchantName = parsed.merchantName
+        )
+        assertEquals("9,51", manualGroups.first { it.zweckName == "Einkauf" }.formattedAmount)
+        assertEquals("6,99", manualGroups.first { it.zweckName == "Tiere" }.formattedAmount)
+    }
+
+    @Test
+    fun merchantRules_matchDeutschePostAndDoNotCollideWithItemRules() {
+        val postBon = """
+            Deutsche Post AG
+            Filiale 512
+            Standardbrief                0,95
+            Einschreiben                 2,65
+            SUMME EUR                    3,60
+            Datum: 29.12.2026
+        """.trimIndent()
+
+        val parsed = ReceiptParser.parse(postBon)
+        assertEquals("Deutsche Post", parsed.merchantName)
+        assertEquals(3.60, parsed.totalAmount ?: 0.0, 0.001)
+
+        val postRule = SplitReceiptCalculator.buildNormalizedRule(
+            rawKeyword = "Deutsche Post",
+            zweckName = "Sonstiges",
+            isMerchantRule = true
+        )
+        assertNotNull(postRule)
+        assertEquals("merchant:deutsche post", postRule!!.keyword)
+        assertTrue(SplitReceiptCalculator.isMerchantRule(postRule))
+        assertEquals("deutsche post", SplitReceiptCalculator.getDisplayKeyword(postRule))
+
+        val itemRule = SplitReceiptCalculator.buildNormalizedRule("katzenstreu", "Tiere")!!
+        val allRules = listOf(postRule, itemRule)
+
+        // Händler-Regel matcht über merchantName -> Sonstiges
+        val matchedMerchant = SplitReceiptCalculator.findMatchingMerchantRule(
+            merchantName = parsed.merchantName,
+            rawText = parsed.rawText,
+            rules = allRules
+        )
+        assertEquals("Sonstiges", matchedMerchant?.zweckName)
+
+        // Artikel-Suche ignoriert Händler-Regeln (keine Fehlzuordnung)
+        assertNull(SplitReceiptCalculator.findMatchingRule("Deutsche Post Briefmarke", allRules))
+
+        // Auch lokale Händler ohne Eintrag in knownMerchants matchen über die Kopfzeilen im rawText
+        val localRule = SplitReceiptCalculator.buildNormalizedRule("Bäcker Schmidt", "Bäckerei", isMerchantRule = true)!!
+        val localMatch = SplitReceiptCalculator.findMatchingMerchantRule(
+            merchantName = null,
+            rawText = "Bäcker Schmidt GmbH\nBrötchen 1,20\nSUMME 1,20",
+            rules = listOf(localRule)
+        )
+        assertEquals("Bäckerei", localMatch?.zweckName)
+    }
 }
