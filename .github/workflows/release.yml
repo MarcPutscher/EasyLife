@@ -1,0 +1,114 @@
+name: Build & Publish EasyLife Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Signierte Release-APK bauen & veröffentlichen
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Java 21 (Temurin) einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Gradle Wrapper ausführbar machen
+        shell: bash
+        run: chmod +x gradlew
+
+      - name: Gradle einrichten
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Version aus Git-Tag berechnen
+        id: version
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          CLEAN_VERSION="${TAG#v}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "${CLEAN_VERSION%%-*}"
+          MAJOR=${MAJOR:-1}
+          MINOR=${MINOR:-0}
+          PATCH=${PATCH:-0}
+          VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${CLEAN_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "Baue EasyLife ${CLEAN_VERSION} (versionCode=${VERSION_CODE}) für Tag ${TAG}"
+
+      - name: Release-Keystore aus GitHub Secret wiederherstellen
+        shell: bash
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "FEHLER: GitHub Secret SIGNING_KEY ist nicht gesetzt!"
+            exit 1
+          fi
+          echo "$SIGNING_KEY" | base64 --decode > "${GITHUB_WORKSPACE}/easylife-release.jks"
+
+      - name: Unit-Tests ausführen
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Signierte Release-APK bauen
+        env:
+          KEYSTORE_FILE: ${{ github.workspace }}/easylife-release.jks
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease \
+            -PappVersionName="${{ steps.version.outputs.version_name }}" \
+            -PappVersionCode="${{ steps.version.outputs.version_code }}" \
+            --no-daemon
+
+      - name: Release-APK benennen
+        shell: bash
+        run: |
+          SRC_APK="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$SRC_APK" ]; then
+            echo "FEHLER: Signierte Release-APK nicht gefunden unter $SRC_APK"
+            ls -la app/build/outputs/apk/release/ || true
+            exit 1
+          fi
+          cp "$SRC_APK" "EasyLife-${{ steps.version.outputs.tag }}.apk"
+
+      - name: Keystore-Datei sofort wieder entfernen
+        if: always()
+        shell: bash
+        run: rm -f "${GITHUB_WORKSPACE}/easylife-release.jks"
+
+      - name: Patchnotes aus Git-Tag auslesen
+        id: notes
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          TAG_NOTES="$(git tag -l --format='%(contents)' "$TAG" | sed '/./,$!d')"
+          if [ -n "$TAG_NOTES" ]; then
+            printf '%s\n' "$TAG_NOTES" > release_notes.md
+            echo "has_notes=true" >> "$GITHUB_OUTPUT"
+            echo "body_path=release_notes.md" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_notes=false" >> "$GITHUB_OUTPUT"
+            echo "body_path=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: GitHub Release mit APK veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: EasyLife2 ${{ steps.version.outputs.tag }}
+          body_path: ${{ steps.notes.outputs.body_path }}
+          generate_release_notes: ${{ steps.notes.outputs.has_notes != 'true' }}
+          files: |
+            EasyLife-${{ steps.version.outputs.tag }}.apk
