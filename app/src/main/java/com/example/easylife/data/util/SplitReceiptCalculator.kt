@@ -170,8 +170,9 @@ object SplitReceiptCalculator {
         includeAllInNote: Boolean = true
     ): List<SplitReceiptItemSelection> {
         val availableMap = availableZweckNames.associateBy { it.lowercase(Locale.GERMAN) }
+        val selections = mutableListOf<SplitReceiptItemSelection>()
 
-        return lineItems.mapIndexed { index, item ->
+        for ((index, item) in lineItems.withIndex()) {
             val matchedRule = findMatchingRule(item.name, rules)
             val resolvedRuleZweck = matchedRule?.zweckName?.let { ruleZweck ->
                 if (availableMap.isEmpty()) {
@@ -181,23 +182,33 @@ object SplitReceiptCalculator {
                 }
             }
 
-            val assignedZweck = resolvedRuleZweck ?: defaultZweck
+            // Artikelbezogene Rabatte erben automatisch den Zweck des zugehörigen Vorartikels
+            val inheritedParentZweck = if (resolvedRuleZweck == null && item.isDiscount && item.linkedParentIndex != null) {
+                selections.getOrNull(item.linkedParentIndex)?.assignedZweck
+            } else {
+                null
+            }
+
+            val assignedZweck = resolvedRuleZweck ?: inheritedParentZweck ?: defaultZweck
             val differsFromDefault = !assignedZweck.equals(defaultZweck, ignoreCase = true)
 
-            SplitReceiptItemSelection(
-                id = index,
-                name = item.name,
-                quantity = item.quantity.coerceAtLeast(1),
-                totalPrice = item.totalPrice,
-                isSelected = true,
-                includeInNote = includeAllInNote,
-                assignedZweck = assignedZweck,
-                isCustomZweck = differsFromDefault,
-                rememberRule = false,
-                matchedRuleKeyword = if (resolvedRuleZweck != null) matchedRule?.keyword else null,
-                isDiscountOrDeposit = item.isDiscountOrDeposit
+            selections.add(
+                SplitReceiptItemSelection(
+                    id = index,
+                    name = item.name,
+                    quantity = item.quantity.coerceAtLeast(1),
+                    totalPrice = item.totalPrice,
+                    isSelected = true,
+                    includeInNote = includeAllInNote,
+                    assignedZweck = assignedZweck,
+                    isCustomZweck = differsFromDefault,
+                    rememberRule = false,
+                    matchedRuleKeyword = if (resolvedRuleZweck != null) matchedRule?.keyword else null,
+                    isDiscountOrDeposit = item.isDiscountOrDeposit
+                )
             )
         }
+        return selections
     }
 
     /**
