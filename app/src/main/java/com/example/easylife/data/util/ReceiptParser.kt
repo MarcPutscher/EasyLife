@@ -264,6 +264,129 @@ object ReceiptParser {
         RegexOption.IGNORE_CASE
     )
 
+    /**
+     * Fügt die OCR-Texte mehrerer Teil-Fotos eines langen Kassenbons (z. B. obere & untere Hälfte
+     * oder 3 Drittel) nahtlos zu einem Gesamt-Bon zusammen.
+     *
+     * Erkennt automatisch Überlappungs-Zeilen am Übergang zwischen Teil k und Teil k+1
+     * (inkl. leichter OCR-Abweichungen bei Satzzeichen/Steuerkürzeln sowie 1–2 abgeschnittener
+     * Randzeilen am oberen Rand des Folge-Fotos), damit überlappende Artikel nicht doppelt zählen.
+     */
+    fun mergeMultiPartReceiptTexts(parts: List<String>): String {
+        val nonBlankParts = parts
+            .map { raw ->
+                raw.replace("\r\n", "\n")
+                    .replace('\r', '\n')
+                    .replace('\uFFFD', '\n')
+                    .split('\n')
+                    .map { cleanNonLatinOcrNoise(it).trim().replace(Regex("\\s{2,}"), " ") }
+                    .filter { it.isNotBlank() }
+            }
+            .filter { it.isNotEmpty() }
+
+        if (nonBlankParts.isEmpty()) return ""
+        if (nonBlankParts.size == 1) return nonBlankParts.first().joinToString("\n")
+
+        val merged = nonBlankParts.first().toMutableList()
+
+        for (partIdx in 1 until nonBlankParts.size) {
+            val nextLines = nonBlankParts[partIdx]
+            val mergedNorm = merged.map { normalizeLineForOverlap(it) }
+            val nextNorm = nextLines.map { normalizeLineForOverlap(it) }
+
+            val dropCount = findOverlapDropCount(mergedNorm, nextNorm)
+            if (dropCount < nextLines.size) {
+                merged.addAll(nextLines.subList(dropCount, nextLines.size))
+            }
+        }
+
+        return merged.joinToString("\n")
+    }
+
+    private fun normalizeLineForOverlap(line: String): String {
+        val repaired = repairOcrNumericTokens(line)
+        return repaired
+            .lowercase(Locale.GERMAN)
+            // Optionale Steuerklasse am Zeilenende (A/B/1/2) ignorieren, da OCR sie am Rand manchmal weglässt
+            .replace(Regex("\\s+[ab12*#]$"), "")
+            // Satzzeichen/Punkte/Leerzeichen vereinheitlichen
+            .replace(Regex("[^a-z0-9äöüß,.-]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
+    private fun linesOverlapMatch(a: String, b: String): Boolean {
+        if (a.isEmpty() || b.isEmpty()) return false
+        if (a == b) return true
+        // Toleranz für 1–2 kleine OCR-Zeichenabweichungen bei längeren Zeilen (>= 8 Zeichen)
+        if (a.length >= 8 && b.length >= 8 && kotlin.math.abs(a.length - b.length) <= 2) {
+            return levenshteinDistance(a, b) <= 2
+        }
+        return false
+    }
+
+    private fun levenshteinDistance(a: String, b: String): Int {
+        val prev = IntArray(b.length + 1) { it }
+        val curr = IntArray(b.length + 1)
+        for (i in 1..a.length) {
+            curr[0] = i
+            for (j in 1..b.length) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                curr[j] = minOf(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost)
+            }
+            System.arraycopy(curr, 0, prev, 0, b.length + 1)
+        }
+        return prev[b.length]
+    }
+
+    /**
+     * Ermittelt, wie viele Zeilen am Anfang von [nextNorm] übersprungen werden müssen,
+     * weil sie eine Überlappung mit dem Ende von [mergedNorm] darstellen.
+     */
+    private fun findOverlapDropCount(mergedNorm: List<String>, nextNorm: List<String>): Int {
+        val maxWindow = minOf(12, mergedNorm.size, nextNorm.size)
+
+        // 1. Direkte Block-Überlappung am Übergang (längster Treffer zuerst)
+        for (len in maxWindow downTo 1) {
+            var allMatch = true
+            for (k in 0 until len) {
+                val prevLine = mergedNorm[mergedNorm.size - len + k]
+                val nextLine = nextNorm[k]
+                if (!linesOverlapMatch(prevLine, nextLine)) {
+                    allMatch = false
+                    break
+                }
+            }
+            if (allMatch) {
+                // Bei genau 1 Zeile nur deduplizieren, wenn es keine zu generische Kurzzeile ist (z. B. "Pfandartikel 0,25"
+                // könnte zweimal hintereinander echt vorkommen -> bei 1-Zeilen-Overlap mind. 10 Zeichen & kein reines Pfand)
+                if (len >= 2 || (nextNorm[0].length >= 10 && !depositOrReturnRegex.containsMatchIn(nextNorm[0]))) {
+                    return len
+                }
+            }
+        }
+
+        // 2. Toleranz für 1–2 abgeschnittene Randzeilen oben an Foto 2 vor einer >= 2-zeiligen Überlappung
+        for (skip in 1..minOf(2, nextNorm.size - 2)) {
+            val remaining = nextNorm.size - skip
+            val maxLen = minOf(10, mergedNorm.size, remaining)
+            for (len in maxLen downTo 2) {
+                var allMatch = true
+                for (k in 0 until len) {
+                    if (!linesOverlapMatch(mergedNorm[mergedNorm.size - len + k], nextNorm[skip + k])) {
+                        allMatch = false
+                        break
+                    }
+                }
+                if (allMatch) {
+                    return skip + len
+                }
+            }
+        }
+
+        return 0
+    }
+
     fun parse(rawText: String): ReceiptParseResult {
         val rawLines = rawText
             .replace("\r\n", "\n")

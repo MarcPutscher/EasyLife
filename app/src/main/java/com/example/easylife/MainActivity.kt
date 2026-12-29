@@ -79,6 +79,29 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val uris = extractMultipleStreamUris(intent)
+                if (uris.isNotEmpty()) {
+                    val resolved = uris.map { uri ->
+                        ReceiptScannerHelper.copyIncomingUriToCache(
+                            context = applicationContext,
+                            sourceUri = uri,
+                            mimeTypeHint = mimeType
+                        ) ?: (uri to mimeType)
+                    }
+                    if (resolved.size == 1) {
+                        val first = resolved.first()
+                        SharedReceiptBridge.submitIncoming(
+                            IncomingReceiptPayload.MediaUri(first.first, first.second)
+                        )
+                    } else {
+                        SharedReceiptBridge.submitIncoming(
+                            IncomingReceiptPayload.MultipleMediaUris(resolved)
+                        )
+                    }
+                }
+            }
+
             Intent.ACTION_VIEW -> {
                 val dataUri = intent.data ?: return
                 val cached = ReceiptScannerHelper.copyIncomingUriToCache(
@@ -109,5 +132,22 @@ class MainActivity : ComponentActivity() {
         if (direct != null) return direct
         // Fallback: Manche Apps legen die URI in clipData ab
         return intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractMultipleStreamUris(intent: Intent): List<Uri> {
+        val list = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
+        }
+        if (!list.isNullOrEmpty()) return list
+
+        val clip = intent.clipData ?: return emptyList()
+        val result = mutableListOf<Uri>()
+        for (i in 0 until clip.itemCount) {
+            clip.getItemAt(i)?.uri?.let { result.add(it) }
+        }
+        return result
     }
 }

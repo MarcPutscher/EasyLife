@@ -325,6 +325,107 @@ class ReceiptParser100BenchmarkTest {
     }
 
     @Test
+    fun multiPartReceiptMerging_2HalvesAnd3ThirdsWithOverlaps_deduplicatesAndParsesExact6981() {
+        val fullLines = """
+            Kaufland
+            Kaufland - Peschelstraße 33
+            01139 Dresden
+            Tel. 0351/853950
+            DE145804180
+            Preis EUR
+            Leergut Getränke -0,25 A
+            Leergut Mopro -0,25 B
+            KLC.Frittieröl 4,49 B
+            KLC.Ginger Ale 0,74 A
+            K Card XTRA Rabatt -0,15
+            Pfandartikel 0,25 A
+            Hohes C Multi mild 1,39 A
+            Pfandartikel 0,25 A
+            Hohes C Milde Oran 1,39 A
+            Pfandartikel 0,25 A
+            Sonntagsbrötchen 1,79 B
+            K Card XTRA Rabatt -0,30
+            Rotweincuvee 0,99 A
+            XXL Gulasch gem. 10,69 B
+            KLC Rinder Fond 1,39 B
+            K.Sonnenblumenmar. 1,59 B
+            K Card XTRA Rabatt -0,32
+            Rotkohl Bratapfel 2,19 B
+            Zwiebeln 2kg 1,99 B
+            K.Bandnudeln m.Ei 1,19 B
+            KGold.Mehrkornbrö. 1,39 B
+            K.Gem. Brötchen
+            3 * 1,29 3,87 B
+            Thür.Klossteig 1,99 B
+            b.Nachfüllpack.160 0,45 A
+            KLC.Raffinade fein 0,99 B
+            K Card XTRA Rabatt -0,15
+            KLC.Weizenmehl 2 * 0,59 1,18 B
+            K Card XTRA Rabatt -0,18
+            Doppelbrötchen 0,29 B
+            Weisskohl kg 2,034 kg 2,62 B
+            Möhren 1kg 0,99 B
+            K.Kondensmilch gez 1,99 B
+            Sachsenl.Kräuterq. 0,99 B
+            Gou.jun.ST 450g 2,99 B
+            KLC.Gouda.Sch. 2,45 B
+            K.Speisequark 2 * 1,19 2,38 B
+            KLC.Schinkenwürfel 1,99 B
+            KLC.Müllbeutel 10L 0,65 A
+            Orig.Pol.Krakauer 3,19 B
+            Ritter Alpenmilch 0,88 B
+            Ritter Edel Vollm. 0,88 B
+            Eier Freilandhalt. 2,99 B
+            Knoblauch Kg 0,078 kg 0,78 B
+            Äpfel Pink Lady kg
+            0,380 kg 1,33 B
+            TT rot/blau kg 0,942 kg 3,76 B
+            Champignon w. 400g 1,99 B
+            XOX Popcorn 500g 2,99 B
+            Bananen kg 1,418 kg 1,83 B
+            Zwischensumme 76,81
+            ------------Rabattaktion------------
+            K Card XTRA Rabatt -7,00
+            Summe 69,81
+            Kartenzahlung 69,81
+            Datum:22.12.26 Zeit: 18:16:30 Bon:38463
+        """.trimIndent().lines()
+
+        // 1. Saubere Halbierung ohne Überlappung (Foto 1: obere Hälfte, Foto 2: untere Hälfte)
+        val splitMid = fullLines.size / 2
+        val half1Clean = fullLines.subList(0, splitMid).joinToString("\n")
+        val half2Clean = fullLines.subList(splitMid, fullLines.size).joinToString("\n")
+        val resCleanHalves = ReceiptParser.parse(ReceiptParser.mergeMultiPartReceiptTexts(listOf(half1Clean, half2Clean)))
+        assertEquals("Halbiert ohne Überlappung: 49 Positionen", 49, resCleanHalves.lineItems.size)
+        assertEquals("Halbiert ohne Überlappung: 69,81 €", 69.81, resCleanHalves.totalAmount!!, 0.001)
+        assertEquals("Kaufland", resCleanHalves.merchantName)
+        assertEquals("22.12.2026", resCleanHalves.formattedDate)
+
+        // 2. Halbierung MIT 3 überlappenden Zeilen (inkl. leichtem OCR-Unterschied im Steuerkürzel/Punkt)
+        val half1Overlap = fullLines.subList(0, splitMid + 3).joinToString("\n")
+        val half2Overlap = fullLines.subList(splitMid, fullLines.size)
+            .mapIndexed { i, l -> if (i == 1) l.replace(" B", "").replace(".", " ") else l }
+            .joinToString("\n")
+        val resOverlapHalves = ReceiptParser.parse(ReceiptParser.mergeMultiPartReceiptTexts(listOf(half1Overlap, half2Overlap)))
+        assertEquals("Halbiert mit 3 Überlappungszeilen: exakt 49 Positionen (keine Duplikate)", 49, resOverlapHalves.lineItems.size)
+        val sumOverlap = resOverlapHalves.lineItems.fold(BigDecimal.ZERO) { acc, it -> acc.add(BigDecimal.valueOf(it.totalPrice)) }
+            .setScale(2, RoundingMode.HALF_UP).toDouble()
+        assertEquals("Halbiert mit Überlappung: Summe == 69,81 €", 69.81, sumOverlap, 0.001)
+
+        // 3. Drittelung (3 Fotos) mit Überlappung + 1 abgeschnittener Randzeile am Anfang von Foto 2
+        val cut1 = 24
+        val cut2 = 44
+        val third1 = fullLines.subList(0, cut1 + 2).joinToString("\n")
+        val third2 = (listOf("abgeschnittene Randzeile") + fullLines.subList(cut1, cut2 + 2)).joinToString("\n")
+        val third3 = fullLines.subList(cut2, fullLines.size).joinToString("\n")
+        val resThirds = ReceiptParser.parse(ReceiptParser.mergeMultiPartReceiptTexts(listOf(third1, third2, third3)))
+        assertEquals("Gedrittelt mit Randzeile & Überlappung: exakt 49 Positionen", 49, resThirds.lineItems.size)
+        assertEquals("Gedrittelt: Summe == 69,81 €", 69.81, resThirds.totalAmount!!, 0.001)
+        // Echte mehrfache Pfandartikel im selben Bon bleiben erhalten!
+        assertEquals(3, resThirds.lineItems.count { it.name.contains("Pfandartikel") })
+    }
+
+    @Test
     fun benchmark_20AdditionalRealWorldGermanReceipts_withTseSubtotalsAndOcrNoise() {
         val realWorldScenarios = build20RealWorldScenarios()
         assertEquals("Mindestens 20 zusätzliche Echt-Bon-Szenarien erwartet", 20, realWorldScenarios.size)

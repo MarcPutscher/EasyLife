@@ -51,6 +51,7 @@ data class OcrLineBox(
  */
 sealed class IncomingReceiptPayload {
     data class MediaUri(val uri: Uri, val mimeType: String?) : IncomingReceiptPayload()
+    data class MultipleMediaUris(val items: List<Pair<Uri, String?>>) : IncomingReceiptPayload()
     data class PlainText(val text: String) : IncomingReceiptPayload()
 }
 
@@ -216,6 +217,151 @@ object ReceiptScannerHelper {
             scanPdfReceiptUri(appContext, imageUri, onResult, onError)
         } else {
             scanImageReceiptUri(appContext, imageUri, onResult, onError)
+        }
+    }
+
+    /**
+     * Scannt mehrere Teil-Fotos (oder PDFs) eines langen Kassenzettels sequenziell offline,
+     * fügt alle erkannten Texte mit automatischer Überlappungs-Deduplizierung zusammen
+     * und liefert ein einziges vereintes [ReceiptParseResult].
+     */
+    fun scanMultipleReceiptUris(
+        context: Context,
+        items: List<Pair<Uri, String?>>,
+        onProgress: ((currentPart: Int, totalParts: Int) -> Unit)? = null,
+        onResult: (ReceiptParseResult) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (items.isEmpty()) {
+            onError("Keine Bilder zum Scannen ausgewählt.")
+            return
+        }
+        if (items.size == 1) {
+            val single = items.first()
+            onProgress?.invoke(1, 1)
+            scanReceiptUri(context, single.first, single.second, onResult, onError)
+            return
+        }
+
+        val appContext = context.applicationContext
+        backgroundExecutor.execute {
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            try {
+                val partTexts = mutableListOf<String>()
+                for ((index, pair) in items.withIndex()) {
+                    val (uri, mimeHint) = pair
+                    mainHandler.post { onProgress?.invoke(index + 1, items.size) }
+
+                    val resolvedMime = mimeHint
+                        ?.takeIf { it.isNotBlank() && it != "*/*" }
+                        ?: try {
+                            appContext.contentResolver.getType(uri)
+                        } catch (_: Exception) {
+                            null
+                        }
+
+                    val text = if (isPdfMimeOrPath(resolvedMime, uri) || isPdfUriHeader(appContext, uri)) {
+                        extractPdfTextSync(appContext, uri, recognizer)
+                    } else {
+                        extractImageTextSync(appContext, uri, recognizer)
+                    }
+                    if (text.isNotBlank()) {
+                        partTexts.add(text)
+                    }
+                }
+
+                val mergedText = ReceiptParser.mergeMultiPartReceiptTexts(partTexts)
+                val parsed = ReceiptParser.parse(mergedText)
+                mainHandler.post { onResult(parsed) }
+            } catch (_: Exception) {
+                mainHandler.post {
+                    onError("Mindestens ein Teil-Foto konnte nicht gelesen werden. Bitte achten Sie auf scharfe Bilder und gutes Licht.")
+                }
+            } finally {
+                try { recognizer.close() } catch (_: Exception) {}
+            }
+        }
+    }
+
+    private fun extractImageTextSync(
+        context: Context,
+        imageUri: Uri,
+        recognizer: com.google.mlkit.vision.text.TextRecognizer
+    ): String {
+        var fullBitmap: Bitmap? = null
+        return try {
+            val decoded = decodeOrientedBitmapIfTall(context, imageUri)
+            if (decoded != null) {
+                fullBitmap = decoded
+                runTiledOcrOnBitmap(decoded, recognizer)
+            } else {
+                val inputImage = InputImage.fromFilePath(context, imageUri)
+                val visionText = Tasks.await(recognizer.process(inputImage))
+                reconstructReceiptLines(visionText)
+            }
+        } finally {
+            try { fullBitmap?.recycle() } catch (_: Exception) {}
+        }
+    }
+
+    private fun extractPdfTextSync(
+        context: Context,
+        pdfUri: Uri,
+        recognizer: com.google.mlkit.vision.text.TextRecognizer
+    ): String {
+        var tempCopy: File? = null
+        var pfd: ParcelFileDescriptor? = null
+        var renderer: PdfRenderer? = null
+        return try {
+            val localFile = if (pdfUri.scheme == "file" && !pdfUri.path.isNullOrBlank()) {
+                File(pdfUri.path!!)
+            } else {
+                val copied = File(getScanCacheDir(context), "pdf_multi_${System.currentTimeMillis()}.pdf")
+                context.contentResolver.openInputStream(pdfUri)?.use { input ->
+                    FileOutputStream(copied).use { output -> input.copyTo(output) }
+                } ?: throw IllegalStateException("PDF konnte nicht geöffnet werden")
+                tempCopy = copied
+                copied
+            }
+
+            pfd = ParcelFileDescriptor.open(localFile, ParcelFileDescriptor.MODE_READ_ONLY)
+            renderer = PdfRenderer(pfd)
+
+            val pageCount = min(renderer.pageCount, 3)
+            val pageTexts = mutableListOf<String>()
+            for (pageIndex in 0 until pageCount) {
+                renderer.openPage(pageIndex).use { page ->
+                    val targetWidth = 1200
+                    val scale = targetWidth.toFloat() / max(page.width, 1).toFloat()
+                    val rawHeight = (page.height * scale).roundToInt()
+                    val maxHeight = 9600
+                    val scaledHeight = rawHeight.coerceIn(400, maxHeight)
+                    val scaledWidth = if (rawHeight > maxHeight) {
+                        (page.width * (maxHeight.toFloat() / max(page.height, 1).toFloat())).roundToInt().coerceIn(600, targetWidth)
+                    } else {
+                        targetWidth
+                    }
+
+                    val bitmap = Bitmap.createBitmap(scaledWidth, scaledHeight, Bitmap.Config.RGB_565)
+                    try {
+                        val canvas = Canvas(bitmap)
+                        canvas.drawColor(Color.WHITE)
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+
+                        val ordered = runTiledOcrOnBitmap(bitmap, recognizer)
+                        if (ordered.isNotBlank()) {
+                            pageTexts.add(ordered)
+                        }
+                    } finally {
+                        bitmap.recycle()
+                    }
+                }
+            }
+            pageTexts.joinToString("\n")
+        } finally {
+            try { renderer?.close() } catch (_: Exception) {}
+            try { pfd?.close() } catch (_: Exception) {}
+            try { tempCopy?.delete() } catch (_: Exception) {}
         }
     }
 

@@ -30,6 +30,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CameraAlt
@@ -109,18 +111,37 @@ fun ReceiptScannerButton(
 
     var showSourceDialog by remember { mutableStateOf(false) }
     var isScanning by remember { mutableStateOf(false) }
+    var scanProgressText by remember { mutableStateOf("Kassenzettel wird gelesen...") }
     var scanError by remember { mutableStateOf<String?>(null) }
     var parsedResult by remember { mutableStateOf<ReceiptParseResult?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingScanParts by remember { mutableStateOf<List<Pair<Uri, String>>>(emptyList()) }
+    var showMultiPartDialog by remember { mutableStateOf(false) }
 
-    fun processImageUri(uri: Uri) {
+    fun processParts(parts: List<Pair<Uri, String>>) {
+        if (parts.isEmpty()) return
+        showMultiPartDialog = false
         isScanning = true
         scanError = null
-        ReceiptScannerHelper.scanReceiptUri(
+        scanProgressText = if (parts.size > 1) {
+            "Lese Teil 1 von ${parts.size}..."
+        } else {
+            "Kassenzettel wird gelesen..."
+        }
+        val uriPairs = parts.map { it.first to null as String? }
+        ReceiptScannerHelper.scanMultipleReceiptUris(
             context = context,
-            imageUri = uri,
+            items = uriPairs,
+            onProgress = { current, total ->
+                scanProgressText = if (total > 1) {
+                    "Lese Teil $current von $total..."
+                } else {
+                    "Kassenzettel wird gelesen..."
+                }
+            },
             onResult = { result ->
                 isScanning = false
+                pendingScanParts = emptyList()
                 if (result.rawText.isBlank()) {
                     scanError = "Auf dem Bild wurde kein lesbarer Text erkannt. Bitte achten Sie auf gutes Licht und ein scharfes Bild."
                 } else {
@@ -139,15 +160,23 @@ fun ReceiptScannerButton(
     ) { success ->
         val uri = pendingCameraUri
         if (success && uri != null) {
-            processImageUri(uri)
+            pendingScanParts = pendingScanParts + (uri to "Foto")
+            showMultiPartDialog = true
         }
     }
 
-    val pickVisualMediaLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            processImageUri(uri)
+    val pickMultipleVisualMediaLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 8)
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            val newParts = uris.map { it to "Galerie" }
+            if (pendingScanParts.isEmpty() && newParts.size == 1) {
+                // Einzelbild aus Galerie wie gewohnt sofort ohne Zwischenschritt auswerten
+                processParts(newParts)
+            } else {
+                pendingScanParts = pendingScanParts + newParts
+                showMultiPartDialog = true
+            }
         }
     }
 
@@ -155,7 +184,12 @@ fun ReceiptScannerButton(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            processImageUri(uri)
+            if (pendingScanParts.isEmpty()) {
+                processParts(listOf(uri to "Datei/PDF"))
+            } else {
+                pendingScanParts = pendingScanParts + (uri to "Datei/PDF")
+                showMultiPartDialog = true
+            }
         }
     }
 
@@ -174,7 +208,7 @@ fun ReceiptScannerButton(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Kassenzettel wird gelesen...",
+                text = scanProgressText,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -194,7 +228,7 @@ fun ReceiptScannerButton(
         }
     }
 
-    // 1. Quellenauswahl-Dialog: Kamera, Galerie oder PDF/Datei
+    // 1. Quellenauswahl-Dialog: Kamera, Galerie (1 oder mehrere Fotos) oder PDF/Datei
     if (showSourceDialog) {
         AlertDialog(
             onDismissRequest = { showSourceDialog = false },
@@ -214,7 +248,7 @@ fun ReceiptScannerButton(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Wählen Sie aus, wie der Kassenbon eingelesen werden soll. Die Texterkennung läuft komplett offline direkt auf Ihrem Gerät.",
+                        text = "Wählen Sie aus, wie der Kassenbon eingelesen werden soll. Lange Kassenzettel können Sie einfach in 2 oder mehr Fotos aufteilen – alles läuft 100 % offline.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -238,13 +272,13 @@ fun ReceiptScannerButton(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Foto aufnehmen")
+                        Text("Foto aufnehmen (auch mehrteilig)")
                     }
 
                     OutlinedButton(
                         onClick = {
                             showSourceDialog = false
-                            pickVisualMediaLauncher.launch(
+                            pickMultipleVisualMediaLauncher.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
                         },
@@ -256,7 +290,7 @@ fun ReceiptScannerButton(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Aus Galerie wählen")
+                        Text("Aus Galerie wählen (1 oder mehrere)")
                     }
 
                     OutlinedButton(
@@ -292,7 +326,7 @@ fun ReceiptScannerButton(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "Tipp: Digitale Kassenbons (z. B. aus der Kaufland-App) können Sie auch direkt dort über 'Teilen → EasyLife' einlesen!",
+                                text = "Tipp: Digitale Kassenbons (z. B. Kaufland) oder mehrere Bon-Fotos aus Ihrer Galerie können Sie auch direkt über 'Teilen → EasyLife' einlesen!",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
@@ -303,6 +337,166 @@ fun ReceiptScannerButton(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showSourceDialog = false }) {
+                    Text("Abbrechen")
+                }
+            }
+        )
+    }
+
+    // 1b. Mehr-Foto-Sammel-Dialog für lange Kassenzettel (Teil 1, Teil 2, Teil 3 ...)
+    if (showMultiPartDialog && pendingScanParts.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = {
+                showMultiPartDialog = false
+                pendingScanParts = emptyList()
+            },
+            title = {
+                Text(
+                    text = if (pendingScanParts.size == 1) {
+                        "Teil 1 bereit – langer Zettel?"
+                    } else {
+                        "${pendingScanParts.size} Bon-Teile bereit"
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Fotografieren Sie lange Kassenzettel einfach in 2–3 Abschnitten von oben nach unten. Überlappende Zeilen erkennt EasyLife automatisch und zählt nichts doppelt.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        pendingScanParts.forEachIndexed { idx, (_, sourceLabel) ->
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Teil ${idx + 1} ($sourceLabel)",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (pendingScanParts.size > 1) {
+                                            IconButton(
+                                                enabled = idx > 0,
+                                                onClick = {
+                                                    val copy = pendingScanParts.toMutableList()
+                                                    val tmp = copy[idx - 1]
+                                                    copy[idx - 1] = copy[idx]
+                                                    copy[idx] = tmp
+                                                    pendingScanParts = copy
+                                                },
+                                                modifier = Modifier.size(30.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.ArrowUpward,
+                                                    contentDescription = "Nach oben",
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                enabled = idx < pendingScanParts.lastIndex,
+                                                onClick = {
+                                                    val copy = pendingScanParts.toMutableList()
+                                                    val tmp = copy[idx + 1]
+                                                    copy[idx + 1] = copy[idx]
+                                                    copy[idx] = tmp
+                                                    pendingScanParts = copy
+                                                },
+                                                modifier = Modifier.size(30.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.ArrowDownward,
+                                                    contentDescription = "Nach unten",
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                val updated = pendingScanParts.toMutableList().apply { removeAt(idx) }
+                                                pendingScanParts = updated
+                                                if (updated.isEmpty()) showMultiPartDialog = false
+                                            },
+                                            modifier = Modifier.size(30.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Teil entfernen",
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            showMultiPartDialog = false
+                            try {
+                                val uri = ReceiptScannerHelper.createTempReceiptUri(context)
+                                pendingCameraUri = uri
+                                takePictureLauncher.launch(uri)
+                            } catch (_: Exception) {
+                                scanError = "Die Kamera konnte nicht gestartet werden."
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Weiteres Foto aufnehmen (Teil ${pendingScanParts.size + 1})")
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            showMultiPartDialog = false
+                            pickMultipleVisualMediaLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Weiteres Bild aus Galerie hinzufügen")
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { processParts(pendingScanParts) }
+                ) {
+                    val btnLabel = if (pendingScanParts.size == 1) {
+                        "Jetzt auswerten"
+                    } else {
+                        "Alle ${pendingScanParts.size} Teile auswerten"
+                    }
+                    Text(btnLabel)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showMultiPartDialog = false
+                        pendingScanParts = emptyList()
+                    }
+                ) {
                     Text("Abbrechen")
                 }
             }
@@ -368,6 +562,7 @@ fun IncomingSharedReceiptOverlay(
     val incomingPayload by SharedReceiptBridge.incomingReceipt.collectAsState()
 
     var isScanning by remember { mutableStateOf(false) }
+    var scanProgressMessage by remember { mutableStateOf("Geteilter Kassenbon wird offline ausgelesen...") }
     var scanError by remember { mutableStateOf<String?>(null) }
     var parsedResult by remember { mutableStateOf<ReceiptParseResult?>(null) }
 
@@ -377,6 +572,7 @@ fun IncomingSharedReceiptOverlay(
         scanError = null
         parsedResult = null
         isScanning = true
+        scanProgressMessage = "Geteilter Kassenbon wird offline ausgelesen..."
 
         when (payload) {
             is IncomingReceiptPayload.MediaUri -> {
@@ -388,6 +584,29 @@ fun IncomingSharedReceiptOverlay(
                         isScanning = false
                         if (result.rawText.isBlank()) {
                             scanError = "In der geteilten Datei wurde kein lesbarer Text erkannt."
+                        } else {
+                            parsedResult = result
+                        }
+                    },
+                    onError = { err ->
+                        isScanning = false
+                        scanError = err
+                    }
+                )
+            }
+
+            is IncomingReceiptPayload.MultipleMediaUris -> {
+                scanProgressMessage = "Lese Teil 1 von ${payload.items.size}..."
+                ReceiptScannerHelper.scanMultipleReceiptUris(
+                    context = context,
+                    items = payload.items,
+                    onProgress = { cur, total ->
+                        scanProgressMessage = "Lese Teil $cur von $total..."
+                    },
+                    onResult = { result ->
+                        isScanning = false
+                        if (result.rawText.isBlank()) {
+                            scanError = "In den geteilten Fotos wurde kein lesbarer Text erkannt."
                         } else {
                             parsedResult = result
                         }
@@ -418,7 +637,7 @@ fun IncomingSharedReceiptOverlay(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
-                    Text("Geteilter Kassenbon wird offline ausgelesen...")
+                    Text(scanProgressMessage)
                 }
             },
             confirmButton = {}
