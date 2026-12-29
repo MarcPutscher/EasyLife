@@ -2,9 +2,12 @@ package com.example.easylife.data.util
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -232,35 +235,100 @@ object ReceiptScannerHelper {
         onResult: (ReceiptParseResult) -> Unit,
         onError: (String) -> Unit
     ) {
-        val inputImage = try {
-            InputImage.fromFilePath(context, imageUri)
-        } catch (_: Exception) {
-            onError("Das Bild konnte nicht geladen werden. Bitte versuchen Sie es erneut.")
-            return
-        }
-
-        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        recognizer.process(inputImage)
-            .addOnSuccessListener { visionText ->
-                try {
+        backgroundExecutor.execute {
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            var fullBitmap: Bitmap? = null
+            try {
+                // Prüfen, ob das Bild ein sehr langes Hochformat ist (z. B. langer digitaler Bon / Scroll-Screenshot)
+                val decoded = decodeOrientedBitmapIfTall(context, imageUri)
+                if (decoded != null) {
+                    fullBitmap = decoded
+                    val orderedText = runTiledOcrOnBitmap(decoded, recognizer)
+                    val parsed = ReceiptParser.parse(orderedText)
+                    mainHandler.post { onResult(parsed) }
+                } else {
+                    val inputImage = InputImage.fromFilePath(context, imageUri)
+                    val visionText = Tasks.await(recognizer.process(inputImage))
                     val orderedText = reconstructReceiptLines(visionText)
                     val parsed = ReceiptParser.parse(orderedText)
-                    onResult(parsed)
-                } catch (_: Exception) {
-                    onError("Der erkannte Text konnte nicht ausgewertet werden.")
-                } finally {
-                    recognizer.close()
+                    mainHandler.post { onResult(parsed) }
                 }
+            } catch (_: Exception) {
+                mainHandler.post {
+                    onError("Texterkennung fehlgeschlagen. Bitte achten Sie auf gutes Licht und ein scharfes Bild.")
+                }
+            } finally {
+                try { fullBitmap?.recycle() } catch (_: Exception) {}
+                try { recognizer.close() } catch (_: Exception) {}
             }
-            .addOnFailureListener {
-                recognizer.close()
-                onError("Texterkennung fehlgeschlagen. Bitte achten Sie auf gutes Licht und ein scharfes Bild.")
-            }
+        }
     }
 
     /**
-     * Rendert digitale PDF-Kassenbons (z. B. Kaufland, LIDL, REWE, EDEKA) seitenweise
-     * offline mit Androids eingebautem PdfRenderer und liest den Text mit ML Kit aus.
+     * Lädt ein Bild nur dann als Bitmap zum Kacheln, wenn es ein hohes Hochformat (Höhe > 1,8x Breite)
+     * besitzt – normale Kamera-Fotos laufen direkt über InputImage.fromFilePath.
+     */
+    private fun decodeOrientedBitmapIfTall(context: Context, uri: Uri): Bitmap? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            }
+            val rawW = bounds.outWidth
+            val rawH = bounds.outHeight
+            if (rawW <= 0 || rawH <= 0) return null
+
+            val rotation = readExifRotation(context, uri)
+            val effW = if (rotation == 90 || rotation == 270) rawH else rawW
+            val effH = if (rotation == 90 || rotation == 270) rawW else rawH
+            if (effH <= effW * 1.8f) return null
+
+            // Schonende Skalierung auf max ~1400 px Breite
+            var sampleSize = 1
+            while (effW / (sampleSize * 2) >= 1200) {
+                sampleSize *= 2
+            }
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.RGB_565
+            }
+            val bmp = context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, opts)
+            } ?: return null
+
+            if (rotation != 0) {
+                val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
+                val rotated = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, matrix, true)
+                if (rotated !== bmp) bmp.recycle()
+                rotated
+            } else {
+                bmp
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun readExifRotation(context: Context, uri: Uri): Int {
+        return try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val exif = ExifInterface(input)
+                when (exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270
+                    else -> 0
+                }
+            } ?: 0
+        } catch (_: Exception) {
+            0
+        }
+    }
+
+    /**
+     * Rendert digitale PDF-Kassenbons (z. B. Kaufland 1080x4750, LIDL, REWE, EDEKA) seitenweise
+     * offline mit Androids PdfRenderer und kachelt sehr lange Hochformat-Seiten an sauberen
+     * Weißzeilen-Lücken, sodass ML Kit niemals die Breite herunterskaliert (gestochen scharfe Ziffern!).
      */
     private fun scanPdfReceiptUri(
         context: Context,
@@ -300,15 +368,14 @@ object ReceiptScannerHelper {
                 val pageTexts = mutableListOf<String>()
                 for (pageIndex in 0 until pageCount) {
                     renderer.openPage(pageIndex).use { page ->
-                        // Hochauflösendes, aber speicherschonendes Rendering (RGB_565 = halber RAM):
-                        // Lange digitale Kassenbons (z. B. Kaufland 1:5 Hochformat) bleiben bis 5600 px Höhe gestochen scharf.
-                        val targetWidth = 1280
+                        // Volle Schärfe bei 1200 px Breite (RGB_565 = nur 2 Bytes/Pixel)
+                        val targetWidth = 1200
                         val scale = targetWidth.toFloat() / max(page.width, 1).toFloat()
                         val rawHeight = (page.height * scale).roundToInt()
-                        val maxHeight = 5600
+                        val maxHeight = 9600
                         val scaledHeight = rawHeight.coerceIn(400, maxHeight)
                         val scaledWidth = if (rawHeight > maxHeight) {
-                            (page.width * (maxHeight.toFloat() / max(page.height, 1).toFloat())).roundToInt().coerceIn(500, targetWidth)
+                            (page.width * (maxHeight.toFloat() / max(page.height, 1).toFloat())).roundToInt().coerceIn(600, targetWidth)
                         } else {
                             targetWidth
                         }
@@ -319,9 +386,7 @@ object ReceiptScannerHelper {
                             canvas.drawColor(Color.WHITE)
                             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
 
-                            val inputImage = InputImage.fromBitmap(bitmap, 0)
-                            val visionText = Tasks.await(recognizer.process(inputImage))
-                            val ordered = reconstructReceiptLines(visionText)
+                            val ordered = runTiledOcrOnBitmap(bitmap, recognizer)
                             if (ordered.isNotBlank()) {
                                 pageTexts.add(ordered)
                             }
@@ -345,6 +410,95 @@ object ReceiptScannerHelper {
                 try { tempCopy?.delete() } catch (_: Exception) {}
             }
         }
+    }
+
+    /**
+     * Zerlegt sehr hohe Kassenbon-Bitmaps (z. B. 1200x5280) an echten weißen Zwischenräumen
+     * in handliche Kacheln (~1400 px Höhe), damit ML Kit keine interne Herunterskalierung vornimmt
+     * und keine Textzeile mitten durchgeschnitten wird.
+     */
+    private fun runTiledOcrOnBitmap(
+        fullBitmap: Bitmap,
+        recognizer: com.google.mlkit.vision.text.TextRecognizer
+    ): String {
+        val width = fullBitmap.width
+        val height = fullBitmap.height
+        val maxTileHeight = max((width * 1.35f).roundToInt(), 1300)
+
+        if (height <= maxTileHeight) {
+            val visionText = Tasks.await(recognizer.process(InputImage.fromBitmap(fullBitmap, 0)))
+            return reconstructReceiptLines(visionText)
+        }
+
+        val tileTexts = mutableListOf<String>()
+        var currentTop = 0
+
+        while (currentTop < height) {
+            val remaining = height - currentTop
+            val cutY = if (remaining <= maxTileHeight + 250) {
+                height
+            } else {
+                findCleanWhitespaceSplitY(fullBitmap, currentTop + maxTileHeight)
+            }
+            val tileHeight = (cutY - currentTop).coerceAtLeast(1)
+
+            val tile = Bitmap.createBitmap(fullBitmap, 0, currentTop, width, tileHeight)
+            try {
+                val visionText = Tasks.await(recognizer.process(InputImage.fromBitmap(tile, 0)))
+                val text = reconstructReceiptLines(visionText)
+                if (text.isNotBlank()) {
+                    tileTexts.add(text)
+                }
+            } finally {
+                tile.recycle()
+            }
+
+            if (cutY <= currentTop) break
+            currentTop = cutY
+        }
+
+        return tileTexts.joinToString("\n")
+    }
+
+    /**
+     * Sucht im Bereich ±140 px um [targetY] die hellste horizontale Pixelzeile (reine Weißzeile
+     * zwischen zwei Bon-Textzeilen), damit beim Kacheln kein einziges Zeichen zerschnitten wird.
+     */
+    private fun findCleanWhitespaceSplitY(bitmap: Bitmap, targetY: Int): Int {
+        val width = bitmap.width
+        val height = bitmap.height
+        val minY = (targetY - 140).coerceIn(1, height - 1)
+        val maxY = (targetY + 140).coerceIn(minY, height - 1)
+
+        val rowPixels = IntArray(width)
+        var bestY = targetY.coerceIn(minY, maxY)
+        var bestDarkCount = Int.MAX_VALUE
+        var bestDistance = Int.MAX_VALUE
+
+        for (y in minY..maxY) {
+            bitmap.getPixels(rowPixels, 0, width, 0, y, width, 1)
+            var darkCount = 0
+            // Jedes 2. Pixel prüfen reicht völlig & ist doppelt so schnell
+            var x = 0
+            while (x < width) {
+                val p = rowPixels[x]
+                val r = Color.red(p)
+                val g = Color.green(p)
+                val b = Color.blue(p)
+                if (r < 210 || g < 210 || b < 210) {
+                    darkCount++
+                }
+                x += 2
+            }
+            val dist = abs(y - targetY)
+            if (darkCount < bestDarkCount || (darkCount == bestDarkCount && dist < bestDistance)) {
+                bestDarkCount = darkCount
+                bestDistance = dist
+                bestY = y
+                if (darkCount == 0 && dist <= 16) break
+            }
+        }
+        return bestY
     }
 
     private fun isPdfMimeOrPath(mimeType: String?, uri: Uri): Boolean {

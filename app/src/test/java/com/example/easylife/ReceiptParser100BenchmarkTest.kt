@@ -262,8 +262,10 @@ class ReceiptParser100BenchmarkTest {
             9227685697423873604951644753
         """.trimIndent()
 
-        // Verrauschte OCR-Variante mit Thai-Zeichen, verschobener Zwischensumme & OCR-Ziffernfehlern
+        // Verrauschte OCR-Variante mit Thai-Zeichen, verschobener Zwischensumme, Leerqut & genau dem echten Geräte-OCR-Fehler "-9,32" statt "-0,32"
         val noisyKauflandBon = cleanKauflandBon
+            .replace("Leergut Mopro -0,25 B", "Leerqut Mopro -0,25 B")
+            .replace("K Card XTRA Rabatt -0,32", "K Card XTRA Rabatt -9,32")
             .replace("Champignon w. 400g 1,99 B", "Champignon พ. 400g l,99 B")
             .replace("Bananen kg 1,418 kg 1,83 B\nZwischensumme 76,81", "Bananen kg  Zwischensumme  1,418 kg  76,81  1,83 B")
             .replace("-K-U-N-D-E-N-B-E-L-E-G-\nKartenzahlung", "-K-U-N-D-E-N-B-E-L-E-G\uFFFDKaufland DE 5650")

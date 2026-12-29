@@ -787,6 +787,24 @@ fun ReceiptPreviewConfirmDialog(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
+                            if (selectedCount == itemSelections.size &&
+                                result.totalAmount != null &&
+                                kotlin.math.abs(selectedTotal - result.totalAmount) > 0.01
+                            ) {
+                                val diff = kotlin.math.abs(result.totalAmount - selectedTotal)
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "Hinweis: Bon-Summe (${ReceiptParser.formatGermanAmount(result.totalAmount)} €) weicht um ${ReceiptParser.formatGermanAmount(diff)} € ab – bitte Einzelpreise kurz prüfen.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                             if (groupedPreview.isNotEmpty()) {
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     items(groupedPreview) { group ->

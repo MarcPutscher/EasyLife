@@ -252,9 +252,9 @@ object ReceiptParser {
         RegexOption.IGNORE_CASE
     )
 
-    // Pfand & Leergut (inkl. Pfandartikel, Pfandbon, Einwegpfand, Mehrwegpfand, Leergut – niemals als Rabatt verschlucken!)
+    // Pfand & Leergut (inkl. Pfandartikel, Pfandbon, Einwegpfand, Mehrwegpfand, Leergut / OCR "Leerqut" – niemals als Rabatt verschlucken!)
     private val depositOrReturnRegex = Regex(
-        "\\b(pfand\\w*|einwegpfand\\w*|mehrwegpfand\\w*|leergut\\w*|flaschenpfand\\w*|kastenpfand\\w*)\\b",
+        "\\b(pfand\\w*|einwegpfand\\w*|mehrwegpfand\\w*|leer[gq]ut\\w*|flaschenpfand\\w*|kastenpfand\\w*)\\b",
         RegexOption.IGNORE_CASE
     )
 
@@ -283,16 +283,20 @@ object ReceiptParser {
         }
 
         // Stufe 2: Kontextsensitiver Zustands-Parser für Einzelartikel, Mehrzeiler, Rabatte & Pfand
-        val lineItems = extractLineItems(lines, merchantName)
+        val rawLineItems = extractLineItems(lines, merchantName)
 
         // Stufe 3: Gesamtsumme mit Plausibilitätsabgleich gegen die Artikelsumme
-        val itemsSum = if (lineItems.isNotEmpty()) {
-            lineItems.fold(BigDecimal.ZERO) { acc, item ->
+        val rawItemsSum = if (rawLineItems.isNotEmpty()) {
+            rawLineItems.fold(BigDecimal.ZERO) { acc, item ->
                 acc.add(BigDecimal.valueOf(item.totalPrice))
             }.setScale(2, RoundingMode.HALF_UP).toDouble()
         } else null
 
-        val totalAmount = extractTotalAmount(lines, itemsSum)
+        val totalAmount = extractTotalAmount(lines, rawItemsSum)
+
+        // Stufe 4: Mathematische 1-Ziffer-OCR-Selbstheilung gegen die erkannte Bon-Summe
+        // (z. B. heilt ML-Kit-Verwechslung "-9,32" unter 1,59 € Artikel automatisch zu "-0,32", wenn exakt +9,00 € zur Summe 69,81 € fehlen!)
+        val lineItems = reconcileSingleDigitOcrError(rawLineItems, totalAmount)
         val formattedAmount = totalAmount?.let { formatGermanAmount(it) }
 
         val compactItemNames = lineItems
@@ -855,6 +859,95 @@ object ReceiptParser {
         }
 
         return result
+    }
+
+    /**
+     * Mathematische 1-Ziffer-OCR-Selbstheilung:
+     * Stimmt die Summe der erkannten Einzelartikel nicht mit der explizit gelesenen Bon-Gesamtsumme
+     * überein (z. B. 60,81 € vs. 69,81 €), prüft diese Stufe typische visuelle 1-Ziffer-OCR-Verwechslungen
+     * (0↔9, 0↔8, 0↔6, 3↔8, 5↔6, 1↔7, 1↔4). Eine Reparatur wird nur angewendet, wenn sie
+     * - einen mathematisch unmöglichen Einzelartikel-Rabatt (|Rabatt| > Artikelpreis, z. B. -9,32 unter 1,59 €)
+     *   auf den Cent exakt zur Gesamtsumme heilt, ODER
+     * - die einzige eindeutige 1-Ziffer-Korrektur über den gesamten Bon ist.
+     */
+    internal fun reconcileSingleDigitOcrError(
+        items: List<ReceiptLineItem>,
+        totalAmount: Double?
+    ): List<ReceiptLineItem> {
+        if (totalAmount == null || items.isEmpty()) return items
+
+        fun toCents(v: Double): Long =
+            BigDecimal.valueOf(v).multiply(BigDecimal.valueOf(100)).setScale(0, RoundingMode.HALF_UP).toLong()
+
+        val totalCents = toCents(totalAmount)
+        val itemsCents = items.sumOf { toCents(it.totalPrice) }
+        if (itemsCents == totalCents) return items
+
+        val confusions = mapOf(
+            '0' to charArrayOf('9', '8', '6'),
+            '9' to charArrayOf('0', '8', '4'),
+            '8' to charArrayOf('0', '9', '6', '3', '5'),
+            '6' to charArrayOf('0', '8', '5'),
+            '5' to charArrayOf('6', '8'),
+            '3' to charArrayOf('8'),
+            '1' to charArrayOf('7', '4'),
+            '7' to charArrayOf('1', '2'),
+            '4' to charArrayOf('1', '9'),
+            '2' to charArrayOf('7')
+        )
+
+        data class RepairCandidate(val index: Int, val newPrice: Double, val score: Int)
+
+        val candidates = mutableListOf<RepairCandidate>()
+
+        for ((idx, item) in items.withIndex()) {
+            val oldCents = toCents(item.totalPrice)
+            val unsignedStr = formatGermanAmount(item.totalPrice)
+            val isNegative = item.totalPrice < 0.0
+            val parentPrice = item.linkedParentIndex?.let { items.getOrNull(it)?.totalPrice }
+
+            for (pos in unsignedStr.indices) {
+                val ch = unsignedStr[pos]
+                val alts = confusions[ch] ?: continue
+                for (alt in alts) {
+                    val mutated = unsignedStr.substring(0, pos) + alt + unsignedStr.substring(pos + 1)
+                    val parsedAbs = parseFlexibleAmount(mutated) ?: continue
+                    if (parsedAbs < 0.01) continue
+                    val signedCandidate = if (isNegative) -parsedAbs else parsedAbs
+                    val candCents = toCents(signedCandidate)
+
+                    if (itemsCents - oldCents + candCents == totalCents) {
+                        val fixesImpossibleDiscount = item.isDiscount &&
+                            parentPrice != null &&
+                            parentPrice > 0.0 &&
+                            kotlin.math.abs(item.totalPrice) > parentPrice &&
+                            kotlin.math.abs(signedCandidate) <= parentPrice
+
+                        val score = when {
+                            fixesImpossibleDiscount -> 100
+                            item.isDiscountOrDeposit && kotlin.math.abs(signedCandidate) < kotlin.math.abs(item.totalPrice) -> 60
+                            !isNegative && signedCandidate > 0.0 -> 30
+                            else -> 20
+                        }
+                        candidates.add(RepairCandidate(idx, signedCandidate, score))
+                    }
+                }
+            }
+        }
+
+        if (candidates.isEmpty()) return items
+
+        // 1. Eindeutiger Hoch-Konfidenz-Treffer (unmöglicher Einzelrabatt geheilt, z. B. -9,32 -> -0,32)
+        val highConfidence = candidates.filter { it.score >= 100 }
+        val chosen = when {
+            highConfidence.size == 1 -> highConfidence.first()
+            candidates.size == 1 -> candidates.first()
+            else -> null
+        } ?: return items
+
+        return items.toMutableList().apply {
+            this[chosen.index] = this[chosen.index].copy(totalPrice = chosen.newPrice)
+        }
     }
 
     private fun buildSuggestedNote(merchantName: String?, items: List<String>): String {
