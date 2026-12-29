@@ -21,7 +21,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
@@ -38,6 +37,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.example.easylife.data.entity.BudgetEntity
 import com.example.easylife.data.entity.ZweckEntity
 import com.example.easylife.data.util.BalanceCalculator
+import com.example.easylife.data.util.ExtraInfoState
 import com.example.easylife.data.util.BudgetConverter
 import com.example.easylife.data.util.BudgetHealth
 import com.example.easylife.data.util.EvaluatedBudget
@@ -240,6 +241,7 @@ fun BudgetManagementDialog(
 ) {
     var showCreateEditor by remember { mutableStateOf(false) }
     var editingBudget by remember { mutableStateOf<EvaluatedBudget?>(null) }
+    val showExtraInfo by ExtraInfoState.showExtraInfo.collectAsState()
 
     val availableExpenseNames = remember(expenseZwecke) {
         expenseZwecke
@@ -253,28 +255,21 @@ fun BudgetManagementDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Budgets ($monthLabel)")
+            Column {
+                Text("Budgets ($monthLabel)")
+                if (showExtraInfo) {
                     Text(
                         text = "${budgets.size} aktive Budgets",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
                     )
                 }
-                IconButton(onClick = { showCreateEditor = true }) {
-                    Icon(Icons.Default.Add, contentDescription = "Neues Budget")
-                }
             }
         },
         text = {
             if (budgets.isEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Noch kein Budget angelegt. Tippe auf '+', um ein Monats- oder Kategorie-Budget zu erstellen.")
+                    Text("Noch kein Budget angelegt. Tippe auf '+ Budget', um ein Monats- oder Kategorie-Budget zu erstellen.")
                 }
             } else {
                 LazyColumn(

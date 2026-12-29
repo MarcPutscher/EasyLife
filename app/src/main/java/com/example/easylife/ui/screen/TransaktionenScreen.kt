@@ -41,6 +41,8 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mail
@@ -97,7 +99,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.example.easylife.data.entity.TransaktionWithZweck
+import com.example.easylife.data.util.BudgetHealth
 import com.example.easylife.data.util.DateTimeUtils
+import com.example.easylife.data.util.ExtraInfoState
 import com.example.easylife.data.util.GroupingMode
 import com.example.easylife.data.util.HomeViewPeriod
 import com.example.easylife.data.util.SearchFilterConfig
@@ -126,6 +130,7 @@ fun TransaktionenScreen(
     val calculatorState by viewModel.calculatorState.collectAsState()
     val budgets by viewModel.budgets.collectAsState()
     val showMoreDetails by viewModel.showMoreDetails.collectAsState()
+    val showExtraInfo by ExtraInfoState.showExtraInfo.collectAsState()
     val availableYears by viewModel.availableYears.collectAsState()
     val saldoUiState by viewModel.saldoUiState.collectAsState()
     val zweckeList by viewModel.zweckeList.collectAsState()
@@ -159,6 +164,7 @@ fun TransaktionenScreen(
     var showSearchFilterDialog by remember { mutableStateOf(false) }
     var showCalculatorListDialog by remember { mutableStateOf(false) }
     var showBudgetDialog by remember { mutableStateOf(false) }
+    var isPeriodAndBudgetExpanded by remember { mutableStateOf(false) }
     var isSearchExpanded by remember { mutableStateOf(false) }
     var showOptionsMenu by remember { mutableStateOf(false) }
 
@@ -195,7 +201,7 @@ fun TransaktionenScreen(
         topBar = {
             EasyLifeTopBar(
                 title = "EasyLife",
-                subtitle = "· ${lazyPagingItems.itemCount} Einträge",
+                subtitle = if (showExtraInfo) "· ${lazyPagingItems.itemCount} Einträge" else null,
                 actions = {
                     IconButton(
                         onClick = { isSearchExpanded = !isSearchExpanded },
@@ -332,105 +338,211 @@ fun TransaktionenScreen(
                     onResetSaldoDate = { viewModel.resetSaldoDateToToday() }
                 )
 
-                // 2. Datum & wischbare Budgets platzsparend nebeneinander in einer Row
+                // 2. Ausklappbare Datums- & Budget-Leiste (standardmäßig kompakt eingeklappt)
                 val currentMonthPeriod = remember { HomeViewPeriod.currentMonth() }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // Linke Seite: Kompakte Datums-/Zeitraum-Steuerung
+                val periodShortLabel = when (val p = viewPeriod) {
+                    is HomeViewPeriod.Month -> "${DateTimeUtils.GERMAN_MONTH_NAMES[p.monthZeroBased].take(3)} ${p.year}"
+                    is HomeViewPeriod.Year -> "Jahr ${p.year}"
+                    HomeViewPeriod.All -> "Alle Zeiträume"
+                }
+                val primaryBudget = budgets.firstOrNull()
+                val primaryBudgetColor = when (primaryBudget?.health) {
+                    BudgetHealth.OK -> Color(0xFF2E7D32)
+                    BudgetHealth.WARNING -> Color(0xFFEF6C00)
+                    BudgetHealth.EXCEEDED -> Color(0xFFC62828)
+                    null -> MaterialTheme.colorScheme.primary
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Surface(
                         shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-                        modifier = Modifier.weight(if (budgets.isNotEmpty()) 0.92f else 1f)
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { isPeriodAndBudgetExpanded = !isPeriodAndBudgetExpanded }
                     ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
-                                if (viewPeriod !is HomeViewPeriod.All) {
-                                    IconButton(
-                                        onClick = { viewModel.shiftPeriod(-1) },
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                            contentDescription = "Vorheriger Zeitraum",
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-
-                                Row(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clickable { showPeriodPickerDialog = true }
-                                        .padding(vertical = 4.dp, horizontal = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.CalendarToday,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(13.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.Default.CalendarToday,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = periodShortLabel,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (viewPeriod != currentMonthPeriod) {
                                     Text(
-                                        text = when (val p = viewPeriod) {
-                                            is HomeViewPeriod.Month -> "${DateTimeUtils.GERMAN_MONTH_NAMES[p.monthZeroBased].take(3)} ${p.year}"
-                                            is HomeViewPeriod.Year -> "${p.year}"
-                                            HomeViewPeriod.All -> "Alle"
-                                        },
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = "· Heute",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.clickable { viewModel.selectCurrentMonth() }
                                     )
-                                }
-
-                                if (viewPeriod !is HomeViewPeriod.All) {
-                                    IconButton(
-                                        onClick = { viewModel.shiftPeriod(1) },
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                            contentDescription = "Nächster Zeitraum",
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
                                 }
                             }
 
-                            if (viewPeriod != currentMonthPeriod) {
-                                Text(
-                                    text = "Heute",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .clickable { viewModel.selectCurrentMonth() }
-                                        .padding(bottom = 2.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (primaryBudget != null) {
+                                    Surface(
+                                        shape = MaterialTheme.shapes.small,
+                                        color = primaryBudgetColor.copy(alpha = 0.14f)
+                                    ) {
+                                        val extraCount = if (budgets.size > 1) " +${budgets.size - 1}" else ""
+                                        Text(
+                                            text = "${primaryBudget.name}: ${primaryBudget.percentInt}%$extraCount",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = primaryBudgetColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        text = "Zeitraum",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Icon(
+                                    imageVector = if (isPeriodAndBudgetExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = if (isPeriodAndBudgetExpanded) {
+                                        "Datum und Budget einklappen"
+                                    } else {
+                                        "Datum und Budget ausklappen"
+                                    },
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                     }
 
-                    // Rechte Seite: Wischbare Budgets (HorizontalPager + Seitenindikator)
-                    if (budgets.isNotEmpty()) {
-                        SwipeableBudgetPagerCard(
-                            budgets = budgets,
-                            onClick = { showBudgetDialog = true },
-                            modifier = Modifier.weight(1.08f)
-                        )
+                    AnimatedVisibility(
+                        visible = isPeriodAndBudgetExpanded,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // Linke Seite: Kompakte Datums-/Zeitraum-Steuerung
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                                modifier = Modifier.weight(if (budgets.isNotEmpty()) 0.92f else 1f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        if (viewPeriod !is HomeViewPeriod.All) {
+                                            IconButton(
+                                                onClick = { viewModel.shiftPeriod(-1) },
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                                    contentDescription = "Vorheriger Zeitraum",
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+
+                                        Row(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clickable { showPeriodPickerDialog = true }
+                                                .padding(vertical = 4.dp, horizontal = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.CalendarToday,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(13.dp),
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = when (val p = viewPeriod) {
+                                                    is HomeViewPeriod.Month -> "${DateTimeUtils.GERMAN_MONTH_NAMES[p.monthZeroBased].take(3)} ${p.year}"
+                                                    is HomeViewPeriod.Year -> "${p.year}"
+                                                    HomeViewPeriod.All -> "Alle"
+                                                },
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+
+                                        if (viewPeriod !is HomeViewPeriod.All) {
+                                            IconButton(
+                                                onClick = { viewModel.shiftPeriod(1) },
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                    contentDescription = "Nächster Zeitraum",
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (viewPeriod != currentMonthPeriod) {
+                                        Text(
+                                            text = "Heute",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier
+                                                .clickable { viewModel.selectCurrentMonth() }
+                                                .padding(bottom = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Rechte Seite: Wischbare Budgets (HorizontalPager + Seitenindikator)
+                            if (budgets.isNotEmpty()) {
+                                SwipeableBudgetPagerCard(
+                                    budgets = budgets,
+                                    onClick = { showBudgetDialog = true },
+                                    modifier = Modifier.weight(1.08f)
+                                )
+                            }
+                        }
                     }
                 }
 

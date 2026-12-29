@@ -623,7 +623,7 @@ class TransaktionViewModel(application: Application) : AndroidViewModel(applicat
         val maxY = newest?.let { Calendar.getInstance().apply { time = it }.get(Calendar.YEAR) } ?: nowYear
         val low = minOf(minY, nowYear)
         val high = maxOf(maxY, nowYear)
-        availableYears.value = (low..high).toList().reversed()
+        availableYears.value = (low..high).toList()
     }
 
     private suspend fun refreshSaldo() {

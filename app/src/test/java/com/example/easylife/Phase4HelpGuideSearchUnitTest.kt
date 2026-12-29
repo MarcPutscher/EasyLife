@@ -58,6 +58,13 @@ class Phase4HelpGuideSearchUnitTest {
             "kamera" to "booking_receipt_scanner",
             "kaufland" to "booking_receipt_scanner",
             "digitaler kassenbon" to "booking_receipt_scanner",
+            "fehlender artikel" to "booking_receipt_scanner",
+            "aufklappen" to "tip_hidden_features_and_expandables",
+            "versteckt" to "tip_hidden_features_and_expandables",
+            "ausklappbar" to "home_period_switch",
+            "zusätzliche infos" to "settings_extra_info",
+            "eintragsanzahl" to "settings_extra_info",
+            "entwickler" to "settings_extra_info",
             "update" to "app_updates_one_click",
             "aktualisieren" to "app_updates_one_click"
         )

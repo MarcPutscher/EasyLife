@@ -294,10 +294,12 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold
                         )
 
-                        MetadataRow("Aktive Buchungen", uiState.transactionCount.toString())
-                        MetadataRow("Aktive Kategorien (Zwecke)", uiState.zweckCount.toString())
-                        MetadataRow("Bilanzprofile", uiState.balanceProfileCount.toString())
-                        MetadataRow("Datenbankgröße", "${uiState.databaseSizeKb} KB")
+                        if (uiState.showExtraInfo) {
+                            MetadataRow("Aktive Buchungen", uiState.transactionCount.toString())
+                            MetadataRow("Aktive Kategorien (Zwecke)", uiState.zweckCount.toString())
+                            MetadataRow("Bilanzprofile", uiState.balanceProfileCount.toString())
+                            MetadataRow("Datenbankgröße", "${uiState.databaseSizeKb} KB")
+                        }
                         if (uiState.lastBackupDate.isNotBlank()) {
                             MetadataRow("Letztes Backup", uiState.lastBackupDate)
                         }
@@ -319,7 +321,13 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Backup exportieren (.db inkl. WAL-Checkpoint)")
+                            Text(
+                                if (uiState.showExtraInfo) {
+                                    "Backup exportieren (.db inkl. WAL-Checkpoint)"
+                                } else {
+                                    "Backup exportieren"
+                                }
+                            )
                         }
 
                         OutlinedButton(
@@ -376,13 +384,15 @@ fun SettingsScreen(
                             }
                         }
 
-                        TextButton(
-                            onClick = { showMetadataDialog = true },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Vollständige Metadaten anzeigen")
+                        if (uiState.showExtraInfo) {
+                            TextButton(
+                                onClick = { showMetadataDialog = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Vollständige Metadaten anzeigen")
+                            }
                         }
                     }
                 }
@@ -468,6 +478,27 @@ fun SettingsScreen(
                             Switch(
                                 checked = uiState.moreDetailTransaction,
                                 onCheckedChange = { viewModel.setMoreDetailTransaction(it) }
+                            )
+                        }
+
+                        HorizontalDivider()
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text("Zusätzliche Infos")
+                                Text(
+                                    text = "Zeigt Eintrags- & Themenzähler, Datenbank-Statistiken, Metadaten und erkannten Bon-Text",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = uiState.showExtraInfo,
+                                onCheckedChange = { viewModel.setShowExtraInfo(it) }
                             )
                         }
                     }
@@ -599,7 +630,11 @@ fun SettingsScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "ID:${item.notificationId} | ${item.zweck}",
+                                        text = if (uiState.showExtraInfo) {
+                                            "ID:${item.notificationId} | ${item.zweck}"
+                                        } else {
+                                            item.zweck
+                                        },
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold
                                     )

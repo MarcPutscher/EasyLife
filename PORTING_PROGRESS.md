@@ -71,3 +71,20 @@
 - [x] Phase 6.1: Vollautomatischer GitHub-Release-Pipeline & In-App-Updater – dauerhafter Release-Keystore (`easylife-release.jks` + `keystore.properties` in `.gitignore`), Gradle-Release-Signatur (`app/build.gradle.kts`), GitHub-Actions-Workflow (`.github/workflows/release.yml`), 1-Klick-In-App-Updater (`AppUpdateManager.kt`, Start-Dialog & Einstellungen-Button, `FileProvider`), Hilfe-Karte, Versionsvergleich-Unit-Tests & erster signierter `assembleRelease`-Build
 - [x] Phase 6.2: Release-Prozess dokumentieren (`RELEASE_PROCESS.md` für Entwickler & Agenten), CI-Workflow auf Java 21 (passend zu Gradle 9.6 / AGP 9.5) absichern & erstes Test-Release (`v1.0.1`) über GitHub Actions veröffentlichen
 - [x] Phase 6.3: Release `v1.0.2` – Patchnotes aus annotiertem Git-Tag automatisch ins GitHub Release & den In-App-Updater übernehmen
+- [x] Phase 6.4: Release `v1.0.3` – Übersichtlichkeit, Aufklapp-Bereiche & „Zusätzliche Infos“:
+  - Budget-Popup (`BudgetDialog.kt`): Doppelten Hinzufügen-Button bereinigt – nur noch ein klarer `+ Budget`-Button unten
+  - Jahresauswahl (`TransaktionViewModel.kt`, `BalanceViewModel.kt`, `CompareViewModel.kt`): Alle Jahreslisten sortieren einheitlich von links nach rechts aufsteigend (weiterhin mit Auto-Scroll zum aktuellen/gewählten Jahr)
+  - Split-Bon-Prüfung (`ReceiptScannerButton.kt`): „Alle Artikel in Notizen übernehmen“ standardmäßig ausgeschaltet (`includeAllInNote = false`) & Artikelliste standardmäßig eingeklappt („Artikel anzeigen & anpassen“)
+  - Startseite (`TransaktionenScreen.kt`): Datums- & Budget-Leiste unter der Stand-Karte ausklappbar gemacht (standardmäßig kompakt eingeklappt mit Zeitraum- & Budget-Prozentvorschau)
+  - Erweiterte Einstellungen – Schalter „Zusätzliche Infos“ (`ExtraInfoState`, `SettingsScreen.kt`, `TransaktionenScreen.kt`, `HelpGuideScreen.kt`, `BudgetDialog.kt`, `ReceiptScannerButton.kt`): Blendet technische/Entwickler-Angaben (Eintragszähler, Themenzähler, Budget-Anzahl, Datenbank-Statistiken & Metadaten, Benachrichtigungs-IDs, Regelzähler & OCR-Rohtext) standardmäßig aus
+  - Interaktive Hilfe (`HelpGuideData.kt`, `HelpGuideScreen.kt`, `Phase4HelpGuideSearchUnitTest.kt`): Neue Guides + interaktive Mini-Demos für versteckte Funktionen & Aufklapp-Bereiche (`tip_hidden_features_and_expandables`) sowie „Zusätzliche Infos“ (`settings_extra_info`), neue Praxis-Tipps & aktualisierte Karten
+
+## Phase 7: Laufende Neuerungen & Bugfixes
+
+### Neuerungen
+<!-- Neue Funktionen und Verbesserungen hier ergänzen -->
+
+### Bugfixes
+<!-- Behobene Fehler hier ergänzen -->
+
+

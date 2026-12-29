@@ -87,7 +87,7 @@ class CompareViewModel(application: Application) : AndroidViewModel(application)
                     val maxCal = Calendar.getInstance().apply { time = DateTimeUtils.ticksToDate(range.maxTicks) }
                     val minY = minOf(minCal.get(Calendar.YEAR), nowYear)
                     val maxY = maxOf(maxCal.get(Calendar.YEAR), nowYear)
-                    (minY..maxY).toList().reversed()
+                    (minY..maxY).toList()
                 } else {
                     listOf(nowYear)
                 }

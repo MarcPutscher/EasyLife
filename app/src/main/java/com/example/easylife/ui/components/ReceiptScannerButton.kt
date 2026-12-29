@@ -81,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.easylife.data.dao.EasyLifeDatabase
 import com.example.easylife.data.entity.ReceiptItemRuleEntity
+import com.example.easylife.data.util.ExtraInfoState
 import com.example.easylife.data.util.IncomingReceiptPayload
 import com.example.easylife.data.util.ReceiptParseResult
 import com.example.easylife.data.util.ReceiptParser
@@ -697,6 +698,7 @@ fun ReceiptPreviewConfirmDialog(
     onConfirmQueue: (queue: ReceiptReviewQueueState, rulesToSave: List<ReceiptItemRuleEntity>) -> Unit
 ) {
     val context = LocalContext.current
+    val showExtraInfo by ExtraInfoState.showExtraInfo.collectAsState()
 
     var availableZwecke by remember { mutableStateOf<List<String>>(emptyList()) }
     var learnedRules by remember { mutableStateOf<List<ReceiptItemRuleEntity>>(emptyList()) }
@@ -709,6 +711,7 @@ fun ReceiptPreviewConfirmDialog(
     var itemSelections by remember(result) { mutableStateOf<List<SplitReceiptItemSelection>>(emptyList()) }
     var itemBeingEdited by remember { mutableStateOf<SplitReceiptItemSelection?>(null) }
     var showAddItemDialog by remember { mutableStateOf(false) }
+    var showItemList by remember(result) { mutableStateOf(false) }
 
     // Fallback-Felder für Bons ohne erkannte Einzelartikel
     var editedAmount by remember(result) { mutableStateOf(result.formattedAmount ?: "") }
@@ -749,7 +752,7 @@ fun ReceiptPreviewConfirmDialog(
                 defaultZweck = initialDefault,
                 rules = loadedRules,
                 availableZweckNames = loadedZwecke,
-                includeAllInNote = true
+                includeAllInNote = false
             )
         } else if (isLoaded && itemSelections.isNotEmpty()) {
             // Neue/geänderte Regeln aus dem Regel-Editor sofort auf noch nicht manuell überschriebene Zeilen anwenden
@@ -852,13 +855,15 @@ fun ReceiptPreviewConfirmDialog(
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
-                            Text(
-                                text = "${learnedRules.size} Regel(n)",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.clickable { showRulesManager = true }
-                            )
+                            if (showExtraInfo) {
+                                Text(
+                                    text = "${learnedRules.size} Regel(n)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.clickable { showRulesManager = true }
+                                )
+                            }
                         }
                     }
                 }
@@ -1064,89 +1069,127 @@ fun ReceiptPreviewConfirmDialog(
                         }
                     }
 
-                    // Interaktive Artikel-Liste
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    // Ausklappbare interaktive Artikel-Liste (standardmäßig eingeklappt)
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = "Artikel auswählen, Notiz & Zweck anpassen",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(
-                            onClick = { showAddItemDialog = true },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Artikel",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        itemSelections.forEachIndexed { idx, item ->
-                            SplitReceiptItemRow(
-                                item = item,
-                                availableZwecke = availableZwecke,
-                                onToggleSelected = { checked ->
-                                    itemSelections = itemSelections.toMutableList().apply {
-                                        this[idx] = item.copy(isSelected = checked)
-                                    }
-                                },
-                                onToggleIncludeInNote = { include ->
-                                    itemSelections = SplitReceiptCalculator.toggleItemIncludeInNote(
-                                        items = itemSelections,
-                                        itemId = item.id,
-                                        include = include
+                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showItemList = !showItemList },
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (showItemList) {
+                                            "Artikel ausblenden (${itemSelections.size})"
+                                        } else {
+                                            "Artikel anzeigen & anpassen (${itemSelections.size})"
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
                                     )
-                                },
-                                onSelectZweck = { chosenZweck ->
-                                    itemSelections = itemSelections.toMutableList().apply {
-                                        this[idx] = SplitReceiptCalculator.assignItemZweck(
+                                    Text(
+                                        text = "Auswahl, Preise, Notiz, Zweck & fehlende Artikel",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Icon(
+                                    imageVector = if (showItemList) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = if (showItemList) "Artikelliste einklappen" else "Artikelliste ausklappen",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            AnimatedVisibility(visible = showItemList) {
+                                Column(
+                                    modifier = Modifier.padding(top = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End
+                                    ) {
+                                        TextButton(
+                                            onClick = { showAddItemDialog = true },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Add,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Artikel",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+
+                                    itemSelections.forEachIndexed { idx, item ->
+                                        SplitReceiptItemRow(
                                             item = item,
-                                            newZweck = chosenZweck,
-                                            defaultZweck = defaultZweck
+                                            availableZwecke = availableZwecke,
+                                            onToggleSelected = { checked ->
+                                                itemSelections = itemSelections.toMutableList().apply {
+                                                    this[idx] = item.copy(isSelected = checked)
+                                                }
+                                            },
+                                            onToggleIncludeInNote = { include ->
+                                                itemSelections = SplitReceiptCalculator.toggleItemIncludeInNote(
+                                                    items = itemSelections,
+                                                    itemId = item.id,
+                                                    include = include
+                                                )
+                                            },
+                                            onSelectZweck = { chosenZweck ->
+                                                itemSelections = itemSelections.toMutableList().apply {
+                                                    this[idx] = SplitReceiptCalculator.assignItemZweck(
+                                                        item = item,
+                                                        newZweck = chosenZweck,
+                                                        defaultZweck = defaultZweck
+                                                    )
+                                                }
+                                            },
+                                            onToggleRemember = { remember ->
+                                                itemSelections = itemSelections.toMutableList().apply {
+                                                    this[idx] = item.copy(rememberRule = remember)
+                                                }
+                                            },
+                                            onEditItem = { itemBeingEdited = item }
                                         )
                                     }
-                                },
-                                onToggleRemember = { remember ->
-                                    itemSelections = itemSelections.toMutableList().apply {
-                                        this[idx] = item.copy(rememberRule = remember)
-                                    }
-                                },
-                                onEditItem = { itemBeingEdited = item }
-                            )
-                        }
 
-                        OutlinedButton(
-                            onClick = { showAddItemDialog = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Fehlenden Artikel hinzufügen",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                                    OutlinedButton(
+                                        onClick = { showAddItemDialog = true },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Add,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Fehlenden Artikel hinzufügen",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 } else {
@@ -1200,41 +1243,43 @@ fun ReceiptPreviewConfirmDialog(
                     }
                 }
 
-                // Optionaler Roh-Text-Blick zum Gegenprüfen
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showRawText = !showRawText }
-                ) {
-                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (showRawText) "Erkannten Text ausblenden" else "Erkannten Text anzeigen",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Icon(
-                                imageVector = if (showRawText) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        AnimatedVisibility(visible = showRawText) {
-                            Column {
-                                Spacer(modifier = Modifier.height(4.dp))
+                // Optionaler Roh-Text-Blick zum Gegenprüfen (nur bei aktivierten „Zusätzlichen Infos“)
+                if (showExtraInfo) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showRawText = !showRawText }
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
-                                    text = result.rawText.trim(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = if (showRawText) "Erkannten Text ausblenden" else "Erkannten Text anzeigen",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
                                 )
+                                Icon(
+                                    imageVector = if (showRawText) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            AnimatedVisibility(visible = showRawText) {
+                                Column {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = result.rawText.trim(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -1318,6 +1363,7 @@ fun ReceiptPreviewConfirmDialog(
             suggestedMissingAmount = missingDiffToReceiptTotal,
             onDismiss = { showAddItemDialog = false },
             onAdd = { addedName, addedQty, addedPrice, explicitlyChosenZweck ->
+                val wasEmpty = itemSelections.isEmpty()
                 itemSelections = SplitReceiptCalculator.addManualItem(
                     items = itemSelections,
                     name = addedName,
@@ -1327,8 +1373,11 @@ fun ReceiptPreviewConfirmDialog(
                     selectedZweck = explicitlyChosenZweck,
                     rules = learnedRules,
                     availableZweckNames = availableZwecke,
-                    includeInNote = itemSelections.isEmpty() || itemSelections.any { it.includeInNote }
+                    includeInNote = itemSelections.any { it.includeInNote }
                 )
+                if (wasEmpty) {
+                    showItemList = true
+                }
                 showAddItemDialog = false
             }
         )

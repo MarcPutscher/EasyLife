@@ -24,6 +24,7 @@ enum class HelpDemoType {
     TIP_COMBO_SEARCH_CALC,
     TIP_HIDE_SINGLE_FROM_BALANCE,
     TIP_MULTI_PROFILES_SWITCH,
+    TIP_HIDDEN_FEATURES_EXPANDABLES,
     HOME_SALDO_ENVELOPE,
     HOME_SALDO_STICHTAG,
     HOME_PERIOD_SWITCH,
@@ -46,6 +47,7 @@ enum class HelpDemoType {
     COMPARE_2STAGE_CLICK,
     TRASH_RECOVER_OR_DELETE,
     NOTIFICATIONS_AND_METADATA,
+    SETTINGS_EXTRA_INFO_SWITCH,
     BACKUP_EXPORT_INSPECT_SHARE,
     APP_UPDATES_ONE_CLICK,
     STYLING_THEME_TEMPLATES,
@@ -88,6 +90,8 @@ object HelpGuideRepository {
 
     val quickChips: List<String> = listOf(
         "Erste Schritte",
+        "Aufklappen",
+        "Versteckt",
         "Kassenzettel",
         "Quersuche",
         "Wischen",
@@ -157,6 +161,30 @@ object HelpGuideRepository {
             title = "Kassenzettel & digitale Bons einlesen",
             text = "Scannen Sie Kassenbons per Kamera, Galerie oder PDF – oder senden Sie digitale Bons (z. B. aus der Kaufland-App) direkt über 'Teilen → EasyLife'.",
             linkedArticleId = "booking_receipt_scanner"
+        ),
+        QuickTip(
+            id = "tip_10",
+            title = "Zeitraum & Budget platzsparend aufklappen",
+            text = "Auf der Startseite ist die Datums- und Budget-Leiste unter der Stand-Karte platzsparend eingeklappt. Ein Tipp darauf klappt Zeitraum-Steuerung und wischbare Budgets sofort auf.",
+            linkedArticleId = "home_period_switch"
+        ),
+        QuickTip(
+            id = "tip_11",
+            title = "Fehlende Artikel beim Kassenbon ergänzen",
+            text = "Fehlt auf einem gescannten Bon ein Artikel? Klappen Sie im Split-Bon-Fenster 'Artikel anzeigen & anpassen' auf und tippen Sie auf 'Fehlenden Artikel hinzufügen' – der Betrag aktualisiert sich automatisch.",
+            linkedArticleId = "booking_receipt_scanner"
+        ),
+        QuickTip(
+            id = "tip_12",
+            title = "Versteckte Funktionen & Aufklapp-Bereiche",
+            text = "Briefumschlag-Stand, Zeitraum & Budget, Artikelliste im Bon-Scanner, Suche, Werkzeuge und Bilanz-Datum lassen sich alle per Tipp gezielt auf- und wieder zuklappen.",
+            linkedArticleId = "tip_hidden_features_and_expandables"
+        ),
+        QuickTip(
+            id = "tip_13",
+            title = "Zusätzliche Infos ein- oder ausblenden",
+            text = "Eintrags- & Themenzähler, Datenbank-Metadaten und erkannter Bon-Rohtext sind für eine ruhige Oberfläche standardmäßig ausgeblendet – in den erweiterten Einstellungen schalten Sie sie bei Bedarf ein.",
+            linkedArticleId = "settings_extra_info"
         )
     )
 
@@ -384,6 +412,29 @@ object HelpGuideRepository {
             ),
             demoType = HelpDemoType.TIP_MULTI_PROFILES_SWITCH
         ),
+        HelpArticle(
+            id = "tip_hidden_features_and_expandables",
+            category = HelpCategory.TIPS_AND_WORKFLOWS,
+            title = "Versteckte Funktionen & aufklappbare Bereiche auf einen Blick",
+            summary = "Damit Ihre Startseite und alle Fenster schön übersichtlich bleiben, sind viele praktische Werkzeuge standardmäßig eingeklappt oder direkt hinter einer Karte versteckt. Mit einem kurzen Tipp klappen Sie genau das auf, was Sie gerade brauchen.",
+            steps = listOf(
+                "Startseite aufklappen: Tippen Sie auf die Stand-Karte für Ihren versteckten Briefumschlag-Stand, auf die kompakte Leiste direkt darunter für Datums-Auswahl und wischbare Budgets, auf das Lupen-Symbol oben rechts für die Suche (inkl. Lesezeichen zum Merken von Suchbegriffen) und auf das Regler-Symbol oben rechts für Konto-Filter, Gruppierung, Summenrechner und Budget-Verwaltung.",
+                "Split-Bon-Prüfung aufklappen: Im Bon-Fenster bleibt die Artikelliste standardmäßig eingeklappt ('Artikel anzeigen & anpassen') und 'Alle Artikel in Notizen übernehmen' ausgeschaltet. Klappen Sie die Liste bei Bedarf auf, tippen Sie auf Artikelnamen zum Bearbeiten, fügen Sie fehlende Artikel per '+ Artikel' hinzu (inkl. Differenz-Vorschlag) oder klappen Sie ganz unten 'Erkannten Text anzeigen' auf.",
+                "Bilanz, Vergleich & Zwecke: In der Bilanz klappt ein Tipp auf den Monatsnamen die Datumszeile auf (Jahre laufen überall aufsteigend von links nach rechts). Im Vergleich öffnen zwei Tipps nacheinander zuerst die Zwecke einer Kategorie und dann alle Einzelbuchungen. In der Zwecke-Liste schützt der Schalter 'Verwalten' das Bearbeiten und Löschen."
+            ),
+            gestureTip = "Tipp zur Bedienung: Achten Sie in der ganzen App auf kleine Pfeil-Symbole nach unten oder oben – überall dort lässt sich ein Bereich platzsparend auf- und wieder zuklappen.",
+            example = "Sie möchten auf der Startseite schnell mehr Buchungen sehen: Lassen Sie Zeitraum & Budget sowie die Suche einfach eingeklappt. Sobald Sie den Monat wechseln oder Ihr Monats-Limit prüfen wollen, genügt ein einziger Tipp auf die kompakte Leiste unter dem Kontostand.",
+            navigationPath = "Startseite, Split-Bon-Fenster, Bilanz & Vergleich (überall an den kleinen Aufklapp-Pfeilen)",
+            targetRoute = "home",
+            targetButtonLabel = "Zur Startseite",
+            keywords = listOf(
+                "versteckt", "versteckte funktionen", "aufklappen", "ausklappbar", "einklappen",
+                "zuklappen", "übersichtlich", "platz sparen", "startseite", "briefumschlag",
+                "zeitraum", "budget", "artikelliste", "fehlender artikel", "rohtext", "lupe",
+                "werkzeuge", "sicherheitsschalter", "tipps", "tricks", "geheimtipp"
+            ),
+            demoType = HelpDemoType.TIP_HIDDEN_FEATURES_EXPANDABLES
+        ),
 
         // ============================================================
         // 1. STARTSEITE & ÜBERBLICK (4 Karten)
@@ -434,21 +485,22 @@ object HelpGuideRepository {
             id = "home_period_switch",
             category = HelpCategory.HOME_OVERVIEW,
             title = "Monat & Jahr wechseln (Zeitraum wählen)",
-            summary = "Beim Öffnen zeigt EasyLife immer automatisch den aktuellen Monat, damit Sie sofort Ihre neuesten Buchungen sehen. Mit den Pfeilen oder der Zeitraum-Auswahl blättern Sie bequem durch andere Monate, ganze Jahre oder alle Einträge.",
+            summary = "Beim Öffnen zeigt EasyLife immer automatisch den aktuellen Monat, damit Sie sofort Ihre neuesten Buchungen sehen. Die Zeitraum- und Budget-Leiste unter der Stand-Karte ist standardmäßig platzsparend eingeklappt und lässt sich mit einem Tipp aufklappen.",
             steps = listOf(
-                "Tippen Sie unterhalb der Stand-Karte auf den linken Pfeil (<) für den Vormonat oder den rechten Pfeil (>) für den nächsten Monat.",
-                "Tippen Sie auf den Monatsnamen in der Mitte (z. B. 'Dez 2026'), um die vollständige Jahres- und Monatsauswahl zu öffnen.",
-                "Wählen Sie dort oben ein Jahr (die Liste springt automatisch zum aktuellen Jahr) und darunter einen Monat, das ganze Jahr oder 'Alle Zeiträume'.",
-                "Falls Sie in einem anderen Monat sind, bringt Sie der kleine Knopf 'Heute' direkt unter dem Monat sofort in den aktuellen Monat zurück."
+                "Tippen Sie unterhalb der Stand-Karte auf die kompakte Leiste (z. B. 'Dez 2026'), um die Datums-Steuerung und die Budget-Karte daneben aufzuklappen.",
+                "Nutzen Sie links den linken Pfeil (<) für den Vormonat oder den rechten Pfeil (>) für den nächsten Monat – oder tippen Sie auf den Monatsnamen in der Mitte für die vollständige Jahres- und Monatsauswahl.",
+                "Wählen Sie dort oben ein Jahr (die Jahre laufen übersichtlich von links nach rechts aufsteigend und springen automatisch zum aktuellen Jahr) und darunter einen Monat, das ganze Jahr oder 'Alle Zeiträume'.",
+                "Falls Sie in einem anderen Monat sind, bringt Sie der kleine Knopf 'Heute' (sowohl eingeklappt als auch ausgeklappt) sofort in den aktuellen Monat zurück."
             ),
-            gestureTip = "Tipp zur Bedienung: In der Jahreszeile können Sie mit dem Finger seitlich nach links oder rechts wischen, um noch weiter zurückliegende oder zukünftige Jahre zu erreichen.",
-            example = "Sie suchen eine Buchung aus dem Sommer letzten Jahres: Tippen Sie auf den Monatsnamen, wischen Sie kurz zum Vorjahr, tippen Sie auf 'Jul' – fertig.",
-            navigationPath = "Startseite → Datums-Feld (< Dez 2026 >) unter dem Kontostand",
+            gestureTip = "Tipp zur Bedienung: In der Jahreszeile liegen ältere Jahre links und neuere Jahre rechts. Wischen Sie seitlich nach links oder rechts, um schnell durch alle Jahre zu blättern – und tippen Sie die Leiste oben wieder an, um sie für mehr Listenplatz einzuklappen.",
+            example = "Sie suchen eine Buchung aus dem Sommer letzten Jahres: Tippen Sie auf die kompakte Leiste unter dem Kontostand, öffnen Sie die Jahresauswahl, wählen Sie links das Vorjahr und tippen Sie auf 'Jul' – fertig.",
+            navigationPath = "Startseite → Ausklappbare Leiste (Dez 2026) direkt unter dem Kontostand",
             targetRoute = "home",
             targetButtonLabel = "Zur Startseite",
             keywords = listOf(
                 "monat wechseln", "jahr wechseln", "zeitraum", "monat", "jahr", "blättern",
-                "alle zeiträume", "heute", "aktueller monat", "kalender", "datum wählen", "wischen"
+                "alle zeiträume", "heute", "aktueller monat", "kalender", "datum wählen", "wischen",
+                "aufklappen", "ausklappbar", "einklappen", "links nach rechts", "aufsteigend"
             ),
             demoType = HelpDemoType.HOME_PERIOD_SWITCH
         ),
@@ -456,21 +508,21 @@ object HelpGuideRepository {
             id = "home_budget_swipe",
             category = HelpCategory.HOME_OVERVIEW,
             title = "Wischbare Budgets & Monats-Limit nutzen",
-            summary = "Budgets helfen Ihnen, Ihre monatlichen Ausgaben im Blick zu behalten. Ein farbiger Balken direkt neben dem Datum auf der Startseite zeigt sofort, wie viel Prozent Ihres Limits bereits verbraucht sind (Grün = entspannt, Orange = fast voll, Rot = überschritten).",
+            summary = "Budgets helfen Ihnen, Ihre monatlichen Ausgaben im Blick zu behalten. Bereits in der eingeklappten Leiste unter dem Kontostand sehen Sie Ihren aktuellen Budget-Stand in Prozent – nach dem Aufklappen erscheinen die farbigen Budget-Balken direkt neben dem Datum.",
             steps = listOf(
-                "Öffnen Sie das Werkzeug-Menü oben rechts auf der Startseite und tippen Sie auf 'Budgets verwalten' (oder tippen Sie direkt auf eine vorhandene Budget-Karte).",
-                "Legen Sie ein neues Budget an – entweder das allgemeine 'Monat'-Budget (hier können Sie feste Posten wie 'Miete' ausschließen) oder ein Budget für einen einzelnen Zweck wie 'Einkaufen'.",
-                "Haben Sie mehrere Budgets angelegt, wischen Sie auf der Startseite mit dem Finger einfach nach links oder rechts über die Budget-Karte, um zwischen allen Budgets zu wechseln."
+                "Tippen Sie unter der Stand-Karte auf die kompakte Datums- und Budget-Leiste, um rechts neben dem Zeitraum Ihre wischbare Budget-Karte aufzuklappen (Grün = entspannt, Orange = fast voll, Rot = überschritten).",
+                "Öffnen Sie die Budget-Verwaltung durch Antippen der Budget-Karte (oder über das Werkzeug-Menü oben rechts → 'Budgets verwalten') und tippen Sie unten auf '+ Budget', um ein Monats- oder Zweck-Budget anzulegen.",
+                "Haben Sie mehrere Budgets angelegt, wischen Sie im ausgeklappten Bereich mit dem Finger einfach nach links oder rechts über die Budget-Karte, um zwischen allen Budgets zu wechseln."
             ),
-            gestureTip = "Tipp zur Bedienung: Wenn mehrere Budgets existieren, sehen Sie kleine Punkte unter dem Balken. Wischen Sie mit dem Finger seitlich über die Budget-Karte, um zum nächsten Budget zu blättern.",
-            example = "Sie legen ein 'Monat'-Budget von 700 € an (ohne 'Miete') und zusätzlich ein Budget 'Einkaufen' über 350 €. Auf der Startseite wischen Sie direkt neben dem Datum zwischen beiden Balken hin und her.",
-            navigationPath = "Startseite → Budget-Karte rechts neben dem Datum (oder Werkzeug-Symbol → Budgets verwalten)",
+            gestureTip = "Tipp zur Bedienung: Wenn mehrere Budgets existieren, sehen Sie eingeklappt ein '+1' neben der Prozentzahl und ausgeklappt kleine Punkte unter dem Balken. Wischen Sie seitlich über die Budget-Karte, um zwischen allen Budgets zu blättern.",
+            example = "Sie legen über '+ Budget' ein 'Monat'-Budget von 700 € (ohne 'Miete') und ein Budget 'Einkaufen' über 350 € an. Im Alltag sehen Sie den Prozentwert platzsparend in der kompakten Zeile und klappen bei Bedarf die Details auf.",
+            navigationPath = "Startseite → Ausklappbare Datums- & Budget-Leiste (oder Werkzeug-Symbol → Budgets verwalten)",
             targetRoute = "home",
             targetButtonLabel = "Zur Startseite",
             keywords = listOf(
                 "budget", "budgets", "wischen", "seitlich wischen", "limit", "ausgabenlimit",
                 "monatsbudget", "fortschrittsbalken", "balken", "restbetrag", "überzogen",
-                "ausschließen", "swipe"
+                "ausschließen", "aufklappen", "ausklappbar", "einklappen", "neues budget"
             ),
             demoType = HelpDemoType.HOME_BUDGET_SWIPE
         ),
@@ -503,23 +555,25 @@ object HelpGuideRepository {
         HelpArticle(
             id = "booking_receipt_scanner",
             category = HelpCategory.BOOKINGS_REASONS,
-            title = "Split-Kassenzettel-Scanner: Bons aufteilen, Notizen wählen & Regeln pflegen",
-            summary = "Scannen Sie Papierbons per Kamera, laden Sie Bilder oder PDF-Kassenbons aus Ihrer Galerie bzw. Ihren Dateien – oder senden Sie digitale Bons (z. B. aus der Kaufland-App) über 'Teilen → EasyLife'. Sie bestimmen pro Artikel, ob er gebucht wird, ob er in die Notiz soll und welchem Zweck er gehört – und prüfen danach jede erzeugte Buchung entspannt Schritt für Schritt im regulären Formular.",
+            title = "Split-Kassenzettel-Scanner: Bons aufteilen, Artikel ergänzen & Regeln pflegen",
+            summary = "Scannen Sie Papierbons per Kamera, laden Sie Bilder oder PDF-Kassenbons aus Ihrer Galerie bzw. Ihren Dateien – oder senden Sie digitale Bons (z. B. aus der Kaufland-App) über 'Teilen → EasyLife2'. Die Artikelliste ist übersichtlich eingeklappt und Artikel werden standardmäßig nicht in die Notiz geschrieben – beides können Sie bei Bedarf mit einem Tipp zuschalten oder fehlende Artikel nachträglich ergänzen.",
             steps = listOf(
-                "Weg 1 (in EasyLife): Tippen Sie auf der Startseite auf '+' → oben auf 'Kassenzettel scannen' und wählen Sie 'Foto aufnehmen', 'Aus Galerie wählen' oder 'PDF oder Datei wählen'. Weg 2 (andere App, z. B. Kaufland): Tippen Sie dort auf 'Teilen' → 'EasyLife'.",
-                "Wählen Sie im Split-Bon-Fenster oben den Haupt-Zweck, nutzen Sie den Schalter 'Alle Artikel in Notizen übernehmen' (oder tippen Sie bei einzelnen Artikeln auf 'In Notiz') und weisen Sie besonderen Artikeln wie 'Katzenstreu' den passenden Zweck (z. B. 'Tiere') inkl. 'Für zukünftige Bons merken' zu.",
-                "Tippen Sie auf '2 Buchungen prüfen' (oder 'Im Formular prüfen'): EasyLife öffnet das normale Buchungsformular vorausgefüllt mit dem Hinweis 'Bon-Aufteilung: Buchung 1 von 2 prüfen'. Hier können Sie noch Komplementärbuchung, Sichtbarkeit, Betrag oder Notiz feinjustieren – oder eine Buchung mit 'Diese Buchung überspringen' auslassen.",
-                "Sobald Sie auf 'Speichern & weiter' tippen, wird Buchung 1 gespeichert und das Formular lädt sofort Buchung 2 von 2 nach. Über das Zahnrad-Symbol (oder Optionen → 'Gelernte Kassenzettel-Regeln verwalten') legen Sie Regeln auch manuell neu an, bearbeiten Stichwort & Zweck oder löschen sie wieder."
+                "Weg 1 (in EasyLife2): Tippen Sie auf der Startseite auf '+' → oben auf 'Kassenzettel scannen' und wählen Sie 'Foto aufnehmen', 'Aus Galerie wählen' oder 'PDF oder Datei wählen'. Weg 2 (andere App, z. B. Kaufland): Tippen Sie dort auf 'Teilen' → 'EasyLife2'.",
+                "Im Split-Bon-Fenster wählen Sie oben den Haupt-Zweck. 'Alle Artikel in Notizen übernehmen' ist standardmäßig aus (bei Bedarf einschalten). Die Artikelliste ist platzsparend eingeklappt – tippen Sie auf 'Artikel anzeigen & anpassen', wenn Sie einzelne Artikel bearbeiten, aufteilen oder für die Notiz auswählen möchten.",
+                "Fehlt ein Artikel auf dem gescannten Bon? Tippen Sie in der ausgeklappten Liste auf '+ Artikel' bzw. 'Fehlenden Artikel hinzufügen': Geben Sie Name, Menge, Preis (auch negativ für Pfand/Rabatt) und Zweck ein – bei einer Abweichung zur Bon-Summe können Sie den fehlenden Betrag mit einem Tipp übernehmen, und die Gesamtsumme aktualisiert sich sofort.",
+                "Tippen Sie auf 'Im Formular prüfen' (oder '2 Buchungen prüfen'): EasyLife2 öffnet das normale Buchungsformular vorausgefüllt Schritt für Schritt. Über das Zahnrad-Symbol (oder Optionen → 'Gelernte Kassenzettel-Regeln verwalten') pflegen Sie Ihre Artikel-Regeln."
             ),
-            gestureTip = "Tipp zur Bedienung: Sehr lange Kassenzettel können Sie einfach in 2 oder 3 Abschnitten nacheinander abfotografieren ('Weiteres Foto aufnehmen') oder mehrere Bilder gleichzeitig aus der Galerie auswählen – überlappende Zeilen erkennt EasyLife automatisch. Auf Artikelnamen können Sie tippen, um Menge oder Preis kurz nachzubessern.",
-            example = "Auf Ihrem REWE-Bon stehen 2x Vollmilch (2,98 €), 1x Brot (2,49 €) und 1x Katzenstreu (6,99 €): Sie schalten bei Brot 'In Notiz' aus, stellen Katzenstreu auf 'Tiere' (gemerkt!) und tippen auf '2 Buchungen prüfen'. Zuerst prüfen & speichern Sie Buchung 1 von 2 (Einkauf, 5,47 €, Notiz: 'REWE: 2x Vollmilch'), danach lädt sofort Buchung 2 von 2 (Tiere, 6,99 €, Notiz: 'REWE: 1x Katzenstreu').",
-            navigationPath = "Startseite → '+' → 'Kassenzettel scannen' ODER aus anderer App → 'Teilen' → 'EasyLife'",
+            gestureTip = "Tipp zur Bedienung: Lange Kassenzettel können Sie in 2–3 Abschnitten abfotografieren ('Weiteres Foto aufnehmen') oder mehrere Bilder aus der Galerie wählen. In der ausgeklappten Artikelliste öffnet ein Tipp auf den Artikelnamen den Schnell-Editor; ganz unten klappt 'Erkannten Text anzeigen' den rohen Bon-Text auf.",
+            example = "Auf Ihrem REWE-Bon wurde 1 Artikel für 2,49 € abgeschnitten: Sie klappen 'Artikel anzeigen & anpassen' auf, tippen auf 'Fehlenden Artikel hinzufügen', übernehmen den fehlenden Betrag 2,49 € mit einem Tipp – die Summe stimmt sofort wieder und Sie übernehmen die Buchung ins Formular.",
+            navigationPath = "Startseite → '+' → 'Kassenzettel scannen' ODER aus anderer App → 'Teilen' → 'EasyLife2'",
             targetRoute = "home",
             targetButtonLabel = "Zur Startseite",
             keywords = listOf(
                 "kassenzettel", "split-bon", "bon aufteilen", "mehrere fotos", "langer bon",
-                "halbieren", "abschnitte", "artikel", "katzenstreu", "merken",
-                "lernregel", "regel bearbeiten", "neue regel", "in notiz", "notiz auswählen",
+                "halbieren", "abschnitte", "artikel", "fehlender artikel", "artikel hinzufügen",
+                "artikel ergänzen", "artikelliste", "aufklappen", "ausklappbar", "einklappen",
+                "katzenstreu", "merken", "lernregel", "regel bearbeiten", "neue regel",
+                "in notiz", "notiz auswählen", "notizen aus", "standard",
                 "warteschlange", "schrittweise prüfen", "überspringen", "zuordnung merken",
                 "bon", "kassenbon", "digitaler kassenbon", "quittung", "scannen", "scanner",
                 "kamera", "foto", "abfotografieren", "galerie", "pdf", "datei", "teilen",
@@ -883,11 +937,11 @@ object HelpGuideRepository {
                 "Öffnen Sie unten rechts 'Optionen' (Einstellungen).",
                 "Im Bereich 'Benachrichtigungen' sehen Sie, ob Mitteilungen erlaubt sind – falls nicht, tippen Sie auf 'Benachrichtigungs-Berechtigung anfragen'.",
                 "Tippen Sie auf 'Anstehende Benachrichtigungen', um geplante Erinnerungen einzusehen, einzelne zu entfernen oder mit 'Neu synchronisieren' alle aktiven Daueraufträge abzugleichen.",
-                "Unter 'Datensicherung & Import' öffnet 'Vollständige Metadaten anzeigen' die Übersicht über alle Buchungen, Zwecke, Budgets, Profile sowie ältesten und neuesten Eintrag."
+                "Wenn Sie in den 'Erweiterten Einstellungen' den Schalter 'Zusätzliche Infos' aktivieren, erscheint unter 'Datensicherung & Import' zusätzlich 'Vollständige Metadaten anzeigen' mit allen Datenbank-Zahlen."
             ),
             gestureTip = "Tipp zur Bedienung: Nach dem Einspielen einer älteren Datensicherung empfiehlt sich ein kurzer Tipp auf 'Neu synchronisieren', damit alle Erinnerungen wieder aktuell geplant sind.",
             example = "Ihr 12-Monats-Dauerauftrag für die Miete endet im Dezember: Sie erhalten automatisch eine Erinnerung und können die Serie rechtzeitig verlängern.",
-            navigationPath = "Unten 'Optionen' → 'Benachrichtigungen' & 'Vollständige Metadaten anzeigen'",
+            navigationPath = "Unten 'Optionen' → 'Benachrichtigungen' & 'Erweiterte Einstellungen → Zusätzliche Infos'",
             targetRoute = "settings",
             targetButtonLabel = "Zu den Einstellungen",
             keywords = listOf(
@@ -895,6 +949,28 @@ object HelpGuideRepository {
                 "metadaten", "datenbankgröße", "statistik", "anzahl buchungen", "synchronisieren"
             ),
             demoType = HelpDemoType.NOTIFICATIONS_AND_METADATA
+        ),
+        HelpArticle(
+            id = "settings_extra_info",
+            category = HelpCategory.TRASH_BACKUP,
+            title = "Zusätzliche Infos ein- oder ausblenden (aufgeräumte Ansicht)",
+            summary = "Im Alltag braucht man technische Angaben wie Eintragszähler, Themenzähler, Datenbankgröße oder den rohen Scanner-Text meistens nicht. Mit dem Schalter 'Zusätzliche Infos' bleiben solche Entwickler- und Detailangaben standardmäßig versteckt – für eine ruhige, übersichtliche App.",
+            steps = listOf(
+                "Tippen Sie in der unteren Menüleiste ganz rechts auf 'Optionen' (Einstellungen).",
+                "Scrollen Sie nach unten zum Bereich 'Erweiterte Einstellungen'.",
+                "Schalten Sie 'Zusätzliche Infos' ein, wenn Sie technische Details sehen möchten – oder lassen Sie den Schalter für eine möglichst übersichtliche Darstellung einfach aus."
+            ),
+            gestureTip = "Was wird dadurch gesteuert? Ausgeblendet werden u. a. die Eintragsanzahl oben auf der Startseite, die Themenanzahl in dieser Hilfe, die Budget-Anzahl im Budget-Fenster, Datenbank-Statistiken & 'Vollständige Metadaten anzeigen' in den Einstellungen, die Benachrichtigungs-IDs sowie Regelanzahl und erkannter Roh-Text beim Kassenzettel-Scanner.",
+            example = "Sie möchten nach einem Backup-Import genau prüfen, wie groß die Datenbank ist oder wie viele Buchungen gespeichert sind: Schalten Sie kurz 'Zusätzliche Infos' ein, prüfen Sie die Metadaten und schalten Sie den Punkt danach einfach wieder aus.",
+            navigationPath = "Unten 'Optionen' → 'Erweiterte Einstellungen' → Schalter 'Zusätzliche Infos'",
+            targetRoute = "settings",
+            targetButtonLabel = "Zu den Einstellungen",
+            keywords = listOf(
+                "zusätzliche infos", "erweiterte einstellungen", "eintragsanzahl", "themenanzahl",
+                "anzahl einträge", "entwickler", "technische infos", "metadaten", "rohtext",
+                "verstecken", "ausblenden", "einblenden", "aufgeräumt", "übersichtlich", "zähler"
+            ),
+            demoType = HelpDemoType.SETTINGS_EXTRA_INFO_SWITCH
         ),
         HelpArticle(
             id = "backup_export_inspect_share",

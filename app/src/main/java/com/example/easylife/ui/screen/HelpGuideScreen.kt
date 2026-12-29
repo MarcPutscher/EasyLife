@@ -88,6 +88,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -105,6 +106,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.easylife.data.util.ExtraInfoState
 import com.example.easylife.data.util.HelpArticle
 import com.example.easylife.data.util.HelpCategory
 import com.example.easylife.data.util.HelpDemoType
@@ -123,6 +125,7 @@ fun HelpGuideScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<HelpCategory?>(null) }
     var expandedArticleId by remember { mutableStateOf<String?>(null) }
+    val showExtraInfo by ExtraInfoState.showExtraInfo.collectAsState()
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
@@ -151,7 +154,7 @@ fun HelpGuideScreen(
         topBar = {
             EasyLifeTopBar(
                 title = "Anleitung & Hilfe",
-                subtitle = "· ${filteredArticles.size} Themen",
+                subtitle = if (showExtraInfo) "· ${filteredArticles.size} Themen" else null,
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
@@ -324,7 +327,13 @@ fun HelpGuideScreen(
                                 searchQuery = ""
                                 selectedCategory = null
                             }) {
-                                Text("Alle ${HelpGuideRepository.allArticles.size} Themen anzeigen")
+                                Text(
+                                    if (showExtraInfo) {
+                                        "Alle ${HelpGuideRepository.allArticles.size} Themen anzeigen"
+                                    } else {
+                                        "Alle Themen anzeigen"
+                                    }
+                                )
                             }
                         }
                     }
@@ -729,6 +738,7 @@ private fun InteractiveDemoContainer(demoType: HelpDemoType) {
                 HelpDemoType.TIP_COMBO_SEARCH_CALC -> DemoTipComboSearchCalc()
                 HelpDemoType.TIP_HIDE_SINGLE_FROM_BALANCE -> DemoTipHideSingleFromBalance()
                 HelpDemoType.TIP_MULTI_PROFILES_SWITCH -> DemoTipMultiProfilesSwitch()
+                HelpDemoType.TIP_HIDDEN_FEATURES_EXPANDABLES -> DemoHiddenFeaturesExpandables()
                 HelpDemoType.HOME_SALDO_ENVELOPE -> DemoHomeSaldoEnvelope()
                 HelpDemoType.HOME_SALDO_STICHTAG -> DemoSaldoStichtag()
                 HelpDemoType.HOME_PERIOD_SWITCH -> DemoHomePeriodSwitch()
@@ -751,6 +761,7 @@ private fun InteractiveDemoContainer(demoType: HelpDemoType) {
                 HelpDemoType.COMPARE_2STAGE_CLICK -> DemoCompare2StageClick()
                 HelpDemoType.TRASH_RECOVER_OR_DELETE -> DemoTrashRecovery()
                 HelpDemoType.NOTIFICATIONS_AND_METADATA -> DemoNotificationsMetadata()
+                HelpDemoType.SETTINGS_EXTRA_INFO_SWITCH -> DemoSettingsExtraInfo()
                 HelpDemoType.BACKUP_EXPORT_INSPECT_SHARE -> DemoBackupExportInspectShare()
                 HelpDemoType.APP_UPDATES_ONE_CLICK -> DemoAppUpdatesOneClick()
                 HelpDemoType.STYLING_THEME_TEMPLATES -> DemoStylingThemeTemplates()
@@ -2558,6 +2569,202 @@ private fun DemoAppUpdatesOneClick() {
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoHiddenFeaturesExpandables() {
+    var homeBarExpanded by remember { mutableStateOf(false) }
+    var bonItemsExpanded by remember { mutableStateOf(false) }
+    var envelopeExpanded by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // 1. Ausklappbare Datums- & Budget-Leiste auf der Startseite
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { homeBarExpanded = !homeBarExpanded }
+        ) {
+            Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Startseite: Dez 2026 · Monat 64%",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Icon(
+                        imageVector = if (homeBarExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+                AnimatedVisibility(visible = homeBarExpanded) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = "< Dez 2026 >",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(6.dp)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color(0xFF2E7D32).copy(alpha = 0.14f),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = "Budget: 448 / 700 €",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF2E7D32),
+                                modifier = Modifier.padding(6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Versteckter Briefumschlag-Stand
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { envelopeExpanded = !envelopeExpanded }
+        ) {
+            Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Stand-Karte: 1.240,00 €",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = if (envelopeExpanded) "Briefumschlag offen" else "Antippen",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                AnimatedVisibility(visible = envelopeExpanded) {
+                    Text(
+                        text = "Briefumschlag-Stand: 180,00 €",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF2E7D32)
+                    )
+                }
+            }
+        }
+
+        // 3. Ausklappbare Artikelliste im Split-Bon-Fenster
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { bonItemsExpanded = !bonItemsExpanded }
+        ) {
+            Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Split-Bon: Artikel anzeigen & anpassen (2)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Icon(
+                        imageVector = if (bonItemsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+                AnimatedVisibility(visible = bonItemsExpanded) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("• 2x Vollmilch · 2,98 € (Notiz: Aus)", style = MaterialTheme.typography.labelSmall)
+                        Text("• 1x Brot · 2,49 € (Notiz: Aus)", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            text = "+ Fehlenden Artikel hinzufügen (Summe aktualisiert sich live)",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoSettingsExtraInfo() {
+    var showExtra by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Zusätzliche Infos",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Switch(checked = showExtra, onCheckedChange = { showExtra = it })
+        }
+
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = if (showExtra) "Startseite: EasyLife · 42 Einträge" else "Startseite: EasyLife",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = if (showExtra) "Hilfe: Anleitung & Hilfe · 37 Themen" else "Hilfe: Anleitung & Hilfe",
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Text(
+                    text = if (showExtra) {
+                        "Optionen: Datenbankgröße 184 KB, Metadaten & Bon-Rohtext sichtbar"
+                    } else {
+                        "Optionen: Technische Zähler, Metadaten & Bon-Rohtext ausgeblendet"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (showExtra) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

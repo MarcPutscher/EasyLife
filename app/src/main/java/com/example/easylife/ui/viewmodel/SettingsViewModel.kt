@@ -13,6 +13,7 @@ import com.example.easylife.data.util.BackupPreviewInfo
 import com.example.easylife.data.util.BalanceProfilePreferences
 import com.example.easylife.data.util.DatabaseBackupHelper
 import com.example.easylife.data.util.DateTimeUtils
+import com.example.easylife.data.util.ExtraInfoState
 import com.example.easylife.data.util.NotificationScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +49,7 @@ data class SettingsUiState(
     val restoredBackupDate: String = "",
     val moreDetailTransaction: Boolean = false,
     val moreDetailChart: Boolean = false,
+    val showExtraInfo: Boolean = false,
     val notificationsEnabled: Boolean = false,
     val pendingNotifications: List<PendingOrderNotification> = emptyList(),
     val metadata: AppMetadataDetails = AppMetadataDetails(),
@@ -135,6 +137,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 restoredBackupDate = prefs.getString(DatabaseBackupHelper.KEY_RESTORED_BACKUP_DATE, "") ?: "",
                 moreDetailTransaction = prefs.getBoolean(DatabaseBackupHelper.KEY_MORE_DETAIL_TRANSAKTION, false),
                 moreDetailChart = prefs.getBoolean(DatabaseBackupHelper.KEY_MORE_DETAIL_CHART, false),
+                showExtraInfo = prefs.getBoolean(ExtraInfoState.KEY_SHOW_EXTRA_INFO, false),
                 notificationsEnabled = NotificationScheduler.areNotificationsEnabled(appContext),
                 pendingNotifications = pending,
                 metadata = meta,
@@ -158,6 +161,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setMoreDetailChart(enabled: Boolean) {
         prefs.edit().putBoolean(DatabaseBackupHelper.KEY_MORE_DETAIL_CHART, enabled).apply()
         _uiState.value = _uiState.value.copy(moreDetailChart = enabled)
+    }
+
+    fun setShowExtraInfo(enabled: Boolean) {
+        ExtraInfoState.setShowExtraInfo(appContext, enabled)
+        _uiState.value = _uiState.value.copy(showExtraInfo = enabled)
     }
 
     fun resyncNotifications() {
