@@ -28,6 +28,21 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
+ * Reines Geometrie-Modell einer erkannten OCR-Textzeile (isoliert testbar ohne Android-Bitmap).
+ */
+data class OcrLineBox(
+    val text: String,
+    val left: Int,
+    val top: Int,
+    val right: Int,
+    val bottom: Int
+) {
+    val height: Int get() = max(bottom - top, 1)
+    val width: Int get() = max(right - left, 1)
+    val centerY: Float get() = (top + bottom) / 2f
+}
+
+/**
  * Eingehender digitaler Kassenbon aus einer anderen App (z. B. Kaufland, LIDL, REWE, Galerie)
  * via "Teilen -> EasyLife" (ACTION_SEND) oder "Öffnen mit -> EasyLife" (ACTION_VIEW).
  */
@@ -109,8 +124,8 @@ object SharedReceiptBridge {
  */
 object ReceiptScannerHelper {
 
-    private val backgroundExecutor = Executors.newSingleThreadExecutor()
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val backgroundExecutor by lazy { Executors.newSingleThreadExecutor() }
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     private fun getScanCacheDir(context: Context): File {
         val dir = File(context.cacheDir, "receipt_scans").apply { mkdirs() }
@@ -285,19 +300,21 @@ object ReceiptScannerHelper {
                 val pageTexts = mutableListOf<String>()
                 for (pageIndex in 0 until pageCount) {
                     renderer.openPage(pageIndex).use { page ->
-                        // Scharfe, aber speicherschonende Skalierung (~1400 px Breite, max 2800 px Höhe)
-                        val targetWidth = 1400
+                        // Hochauflösendes, aber speicherschonendes Rendering (RGB_565 = halber RAM):
+                        // Lange digitale Kassenbons (z. B. Kaufland 1:5 Hochformat) bleiben bis 5600 px Höhe gestochen scharf.
+                        val targetWidth = 1280
                         val scale = targetWidth.toFloat() / max(page.width, 1).toFloat()
-                        val scaledHeight = (page.height * scale).roundToInt().coerceIn(400, 2800)
-                        val scaledWidth = if (page.height * scale > 2800f) {
-                            (page.width * (2800f / max(page.height, 1).toFloat())).roundToInt().coerceIn(400, 1400)
+                        val rawHeight = (page.height * scale).roundToInt()
+                        val maxHeight = 5600
+                        val scaledHeight = rawHeight.coerceIn(400, maxHeight)
+                        val scaledWidth = if (rawHeight > maxHeight) {
+                            (page.width * (maxHeight.toFloat() / max(page.height, 1).toFloat())).roundToInt().coerceIn(500, targetWidth)
                         } else {
                             targetWidth
                         }
 
-                        val bitmap = Bitmap.createBitmap(scaledWidth, scaledHeight, Bitmap.Config.ARGB_8888)
+                        val bitmap = Bitmap.createBitmap(scaledWidth, scaledHeight, Bitmap.Config.RGB_565)
                         try {
-                            // Weißer Hintergrund, da PDFs sonst transparent/schwarz gerendert werden können
                             val canvas = Canvas(bitmap)
                             canvas.drawColor(Color.WHITE)
                             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -365,41 +382,80 @@ object ReceiptScannerHelper {
     }
 
     /**
-     * Ordnet erkannte Textzeilen geometrisch von oben nach unten und führt Elemente auf
-     * derselben visuellen Zeile (z. B. "SUMME EUR" links und "34,89" rechts auf dem Kassenbon)
-     * von links nach rechts zusammen.
+     * Ordnet erkannte ML-Kit-Textzeilen strikt nach ihrer vertikalen `boundingBox.top`-Koordinate
+     * und führt ausschließlich echte Spalten derselben visuellen Zeile zusammen.
      */
     private fun reconstructReceiptLines(visionText: Text): String {
         val allLines = visionText.textBlocks.flatMap { it.lines }
         if (allLines.isEmpty()) return visionText.text
 
-        val withBox = allLines.filter { it.boundingBox != null }
-        if (withBox.isEmpty()) return visionText.text
+        val boxes = allLines.mapNotNull { line ->
+            val b = line.boundingBox ?: return@mapNotNull null
+            val t = line.text.trim()
+            if (t.isEmpty()) null else OcrLineBox(t, b.left, b.top, b.right, b.bottom)
+        }
+        if (boxes.isEmpty()) return visionText.text
 
-        val sortedByY = withBox.sortedBy { it.boundingBox!!.centerY() }
-        val groupedRows = mutableListOf<MutableList<Text.Line>>()
+        return reconstructLinesFromBoxes(boxes)
+    }
 
-        for (line in sortedByY) {
-            val box = line.boundingBox!!
-            val centerY = box.centerY()
-            val height = max(box.height(), 12)
+    /**
+     * Deterministische Zeilensortierung nach `top`-Koordinate + horizontalem Spalten-Schutz:
+     * Zwei Elemente werden nur dann zu einer Zeile verbunden, wenn sie vertikal stark überlappen
+     * UND horizontal getrennte Spalten bilden (verhindert das Verrutschen benachbarter Zeilen
+     * wie "Bananen kg" + "Zwischensumme" oder "Knoblauch Kg" + "Äpfel Pink Lady kg").
+     */
+    fun reconstructLinesFromBoxes(boxes: List<OcrLineBox>): String {
+        if (boxes.isEmpty()) return ""
 
-            val matchingRow = groupedRows.lastOrNull()?.takeIf { row ->
-                val refBox = row.first().boundingBox!!
-                val tolerance = max(refBox.height(), height) * 0.6f
-                abs(refBox.centerY() - centerY) <= tolerance
+        val sortedByTop = boxes.sortedWith(compareBy<OcrLineBox> { it.top }.thenBy { it.left })
+        val groupedRows = mutableListOf<MutableList<OcrLineBox>>()
+
+        for (box in sortedByTop) {
+            var targetRow: MutableList<OcrLineBox>? = null
+
+            // Nur die jüngsten 3 Zeilen prüfen, um O(n) & strikte vertikale Reihenfolge zu wahren
+            val searchStart = max(0, groupedRows.size - 3)
+            for (rIdx in groupedRows.lastIndex downTo searchStart) {
+                val row = groupedRows[rIdx]
+                val refTop = row.map { it.top }.average().toFloat()
+                val refBottom = row.map { it.bottom }.average().toFloat()
+                val refHeight = max(refBottom - refTop, 1f)
+                val minHeight = min(refHeight, box.height.toFloat())
+
+                val verticalOverlap = min(refBottom, box.bottom.toFloat()) - max(refTop, box.top.toFloat())
+                val centerDist = abs(((refTop + refBottom) / 2f) - box.centerY)
+                val sameVerticalLine = verticalOverlap >= minHeight * 0.45f && centerDist <= minHeight * 0.55f
+
+                if (!sameVerticalLine) continue
+
+                // Horizontaler Spalten-Schutz: überlappt die Box horizontal stark mit einem vorhandenen Element der Zeile,
+                // handelt es sich um die nächste Zeile darunter (nicht um eine Spalte rechts daneben)!
+                val overlapsHorizontally = row.any { existing ->
+                    val xOverlap = min(existing.right, box.right) - max(existing.left, box.left)
+                    val minW = min(existing.width, box.width).toFloat()
+                    xOverlap > minW * 0.30f
+                }
+
+                if (!overlapsHorizontally) {
+                    targetRow = row
+                    break
+                }
             }
 
-            if (matchingRow != null) {
-                matchingRow.add(line)
+            if (targetRow != null) {
+                targetRow.add(box)
             } else {
-                groupedRows.add(mutableListOf(line))
+                groupedRows.add(mutableListOf(box))
             }
         }
 
-        return groupedRows.joinToString("\n") { row ->
-            row.sortedBy { it.boundingBox!!.left }
-                .joinToString("  ") { it.text.trim() }
-        }
+        // Zeilen final strikt nach ihrem kleinsten `top` sortieren, innerhalb jeder Zeile von links nach rechts
+        return groupedRows
+            .sortedBy { row -> row.minOf { it.top } }
+            .joinToString("\n") { row ->
+                row.sortedBy { it.left }
+                    .joinToString("  ") { it.text }
+            }
     }
 }

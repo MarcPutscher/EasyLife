@@ -1,10 +1,14 @@
 package com.example.easylife
 
 import com.example.easylife.data.entity.ReceiptItemRuleEntity
+import com.example.easylife.data.util.OcrLineBox
 import com.example.easylife.data.util.ReceiptParser
+import com.example.easylife.data.util.ReceiptScannerHelper
 import com.example.easylife.data.util.SplitReceiptCalculator
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
@@ -129,6 +133,820 @@ class ReceiptParser100BenchmarkTest {
         assertEquals(2, groups.size)
         assertEquals(1.19, groups.first { it.zweckName == "Einkauf" }.totalAmount, 0.001)
         assertEquals(5.59, groups.first { it.zweckName == "Tiere" }.totalAmount, 0.001)
+    }
+
+    @Test
+    fun mlKitBoundingBoxSorting_keepsAdjacentLongReceiptRowsStrictlySeparated() {
+        // Simuliert dicht stehende ML-Kit-BoundingBoxes am Ende eines langen Kaufland-Bons
+        val boxes = listOf(
+            // Zeile 1 (top = 100..124): Knoblauch Kg | 0,078 kg | 0,78 B
+            OcrLineBox("Knoblauch Kg", left = 40, top = 100, right = 320, bottom = 124),
+            OcrLineBox("0,078 kg", left = 420, top = 102, right = 590, bottom = 124),
+            OcrLineBox("0,78 B", left = 840, top = 101, right = 980, bottom = 123),
+            // Zeile 2 (top = 126..150): Äpfel Pink Lady kg (direkt darunter!)
+            OcrLineBox("Äpfel Pink Lady kg", left = 40, top = 126, right = 410, bottom = 150),
+            // Zeile 3 (top = 152..176): 0,380 kg | 1,33 B
+            OcrLineBox("0,380 kg", left = 55, top = 152, right = 230, bottom = 176),
+            OcrLineBox("1,33 B", left = 840, top = 153, right = 980, bottom = 175),
+            // Zeile 4 (top = 210..234): Bananen kg | 1,418 kg | 1,83 B
+            OcrLineBox("Bananen kg", left = 40, top = 210, right = 260, bottom = 234),
+            OcrLineBox("1,418 kg", left = 430, top = 212, right = 600, bottom = 235),
+            OcrLineBox("1,83 B", left = 840, top = 211, right = 980, bottom = 234),
+            // Zeile 5 (top = 236..260): Zwischensumme | 76,81 (sehr nah unter Bananen kg!)
+            OcrLineBox("Zwischensumme", left = 40, top = 236, right = 330, bottom = 260),
+            OcrLineBox("76,81", left = 560, top = 237, right = 690, bottom = 259)
+        )
+
+        val reconstructed = ReceiptScannerHelper.reconstructLinesFromBoxes(boxes)
+        val lines = reconstructed.split('\n')
+
+        assertEquals("Es müssen exakt 5 saubere Zeilen ohne Verrutschen entstehen", 5, lines.size)
+        assertEquals("Knoblauch Kg  0,078 kg  0,78 B", lines[0])
+        assertEquals("Äpfel Pink Lady kg", lines[1])
+        assertEquals("0,380 kg  1,33 B", lines[2])
+        assertEquals("Bananen kg  1,418 kg  1,83 B", lines[3])
+        assertEquals("Zwischensumme  76,81", lines[4])
+    }
+
+    @Test
+    fun realKauflandReceipt_cleanAndNoisyOcrVariants_parseExact6981All49PositionsAndDate() {
+        val cleanKauflandBon = """
+            Kaufland
+            Kaufland - Peschelstraße 33
+            01139 Dresden
+            Tel. 0351/853950
+            DE145804180
+            Preis EUR
+            Leergut Getränke -0,25 A
+            Leergut Mopro -0,25 B
+            KLC.Frittieröl 4,49 B
+            KLC.Ginger Ale 0,74 A
+            K Card XTRA Rabatt -0,15
+            Pfandartikel 0,25 A
+            Hohes C Multi mild 1,39 A
+            Pfandartikel 0,25 A
+            Hohes C Milde Oran 1,39 A
+            Pfandartikel 0,25 A
+            Sonntagsbrötchen 1,79 B
+            K Card XTRA Rabatt -0,30
+            Rotweincuvee 0,99 A
+            XXL Gulasch gem. 10,69 B
+            KLC Rinder Fond 1,39 B
+            K.Sonnenblumenmar. 1,59 B
+            K Card XTRA Rabatt -0,32
+            Rotkohl Bratapfel 2,19 B
+            Zwiebeln 2kg 1,99 B
+            K.Bandnudeln m.Ei 1,19 B
+            KGold.Mehrkornbrö. 1,39 B
+            K.Gem. Brötchen
+            3 * 1,29 3,87 B
+            Thür.Klossteig 1,99 B
+            b.Nachfüllpack.160 0,45 A
+            KLC.Raffinade fein 0,99 B
+            K Card XTRA Rabatt -0,15
+            KLC.Weizenmehl 2 * 0,59 1,18 B
+            K Card XTRA Rabatt -0,18
+            Doppelbrötchen 0,29 B
+            Weisskohl kg 2,034 kg 2,62 B
+            Möhren 1kg 0,99 B
+            K.Kondensmilch gez 1,99 B
+            Sachsenl.Kräuterq. 0,99 B
+            Gou.jun.ST 450g 2,99 B
+            KLC.Gouda.Sch. 2,45 B
+            K.Speisequark 2 * 1,19 2,38 B
+            KLC.Schinkenwürfel 1,99 B
+            KLC.Müllbeutel 10L 0,65 A
+            Orig.Pol.Krakauer 3,19 B
+            Ritter Alpenmilch 0,88 B
+            Ritter Edel Vollm. 0,88 B
+            Eier Freilandhalt. 2,99 B
+            Knoblauch Kg 0,078 kg 0,78 B
+            Äpfel Pink Lady kg
+            0,380 kg 1,33 B
+            TT rot/blau kg 0,942 kg 3,76 B
+            Champignon w. 400g 1,99 B
+            XOX Popcorn 500g 2,99 B
+            Bananen kg 1,418 kg 1,83 B
+            Zwischensumme 76,81
+            ------------Rabattaktion------------
+            K Card XTRA Rabatt -7,00
+            Summe 69,81
+            Kartenzahlung 69,81
+            Steuer % Brutto Netto Steuer
+            A 19,00% 5,46 4,59 0,87
+            B 7,00% 64,35 60,14 4,21
+            Kaufland Card XTRA: xxxxx2051
+            -K-U-N-D-E-N-B-E-L-E-G-
+            Kartenzahlung
+            Kaufland DE 5650
+            Terminal-ID : 61343271
+            TA-Nr 218149 BNr 2847
+            Kartenzahlung
+            kontaktlos
+            girocard
+            EUR 69,81
+            PAN ###############0748
+            Karte 0
+            EMV-AID A0000003591010028001
+            VU-Nr 330249
+            Genehmigungs-Nr 452761
+            Datum 22.12.26 18:16 Uhr
+            EMV-Daten E800///3030
+            ==================================
+            00 Zahlung erfolgt
+            ==================================
+            Datum:22.12.26 Zeit: 18:16:30 Bon:38463
+            Filiale: 5650 Kasse: 9
+            Durch Kaufland Card XTRA wurden
+            8,10 EUR gespart.
+            9227685697423873604951644753
+        """.trimIndent()
+
+        // Verrauschte OCR-Variante mit Thai-Zeichen, verschobener Zwischensumme & OCR-Ziffernfehlern
+        val noisyKauflandBon = cleanKauflandBon
+            .replace("Champignon w. 400g 1,99 B", "Champignon พ. 400g l,99 B")
+            .replace("Bananen kg 1,418 kg 1,83 B\nZwischensumme 76,81", "Bananen kg  Zwischensumme  1,418 kg  76,81  1,83 B")
+            .replace("-K-U-N-D-E-N-B-E-L-E-G-\nKartenzahlung", "-K-U-N-D-E-N-B-E-L-E-G\uFFFDKaufland DE 5650")
+
+        for ((variantName, bonText) in listOf("Sauber" to cleanKauflandBon, "Verrauscht (OCR)" to noisyKauflandBon)) {
+            val res = ReceiptParser.parse(bonText)
+            assertEquals("[$variantName] Händler", "Kaufland", res.merchantName)
+            assertNotNull("[$variantName] Summe fehlt", res.totalAmount)
+            assertEquals("[$variantName] Gesamtsumme muss exakt 69,81 € sein", 69.81, res.totalAmount!!, 0.001)
+            assertEquals("[$variantName] Datum aus Footer", "22.12.2026", res.formattedDate)
+            assertEquals("[$variantName] Exakt 49 Positionen (48 + globaler -7,00 Rabatt)", 49, res.lineItems.size)
+
+            val sumAll = res.lineItems.fold(BigDecimal.ZERO) { acc, it ->
+                acc.add(BigDecimal.valueOf(it.totalPrice))
+            }.setScale(2, RoundingMode.HALF_UP).toDouble()
+            assertEquals("[$variantName] Summe aller 49 Positionen == 69,81 €", 69.81, sumAll, 0.001)
+
+            // Kritische Einzelpositionen prüfen
+            val broetchen = res.lineItems.first { it.name.contains("K.Gem. Brötchen") }
+            assertEquals("[$variantName] 3 * 1,29 Brötchen Menge", 3, broetchen.quantity)
+            assertEquals("[$variantName] 3 * 1,29 Brötchen Preis", 3.87, broetchen.totalPrice, 0.001)
+
+            val mehl = res.lineItems.first { it.name.contains("Weizenmehl") }
+            assertEquals("[$variantName] 2 * 0,59 Weizenmehl Menge", 2, mehl.quantity)
+            assertEquals("[$variantName] 2 * 0,59 Weizenmehl Preis", 1.18, mehl.totalPrice, 0.001)
+
+            val quark = res.lineItems.first { it.name.contains("Speisequark") }
+            assertEquals("[$variantName] 2 * 1,19 Speisequark Menge", 2, quark.quantity)
+            assertEquals("[$variantName] 2 * 1,19 Speisequark Preis", 2.38, quark.totalPrice, 0.001)
+
+            val weisskohl = res.lineItems.first { it.name.contains("Weisskohl") }
+            assertEquals("[$variantName] Weisskohl Inline-Gewicht", 2.62, weisskohl.totalPrice, 0.001)
+
+            val aepfel = res.lineItems.first { it.name.contains("Äpfel Pink Lady") }
+            assertEquals("[$variantName] Äpfel 2-zeiliges Gewicht", 1.33, aepfel.totalPrice, 0.001)
+
+            val champignon = res.lineItems.first { it.name.contains("Champignon") }
+            assertEquals("[$variantName] Champignon Preis", 1.99, champignon.totalPrice, 0.001)
+
+            val bananen = res.lineItems.first { it.name.contains("Bananen") }
+            assertEquals("[$variantName] Bananen Preis", 1.83, bananen.totalPrice, 0.001)
+
+            val globalRabatt = res.lineItems.last()
+            assertEquals("[$variantName] Globaler Rabatt -7,00", -7.00, globalRabatt.totalPrice, 0.001)
+            assertTrue("[$variantName] Globaler Rabatt ist Rabatt", globalRabatt.isDiscount)
+            assertNull("[$variantName] Globaler Rabatt nach Zwischensumme darf nicht an Bananen hängen", globalRabatt.linkedParentIndex)
+
+            val pfandItems = res.lineItems.filter { it.name.contains("Pfandartikel") }
+            assertEquals("[$variantName] 3x Pfandartikel", 3, pfandItems.size)
+            assertTrue("[$variantName] Pfandartikel ist Pfand, kein Rabatt", pfandItems.all { it.isDiscountOrDeposit && !it.isDiscount })
+
+            // Sicherstellen, dass kein Footer-Rauschen in lineItems gerutscht ist
+            assertFalse("[$variantName] Kein Kundenbeleg in Artikeln", res.lineItems.any { it.name.contains("Kundenbeleg", ignoreCase = true) })
+            assertFalse("[$variantName] Kein Terminal in Artikeln", res.lineItems.any { it.name.contains("Terminal", ignoreCase = true) })
+            assertFalse("[$variantName] Kein 'gespart' in Artikeln", res.lineItems.any { it.name.contains("gespart", ignoreCase = true) })
+        }
+    }
+
+    @Test
+    fun benchmark_20AdditionalRealWorldGermanReceipts_withTseSubtotalsAndOcrNoise() {
+        val realWorldScenarios = build20RealWorldScenarios()
+        assertEquals("Mindestens 20 zusätzliche Echt-Bon-Szenarien erwartet", 20, realWorldScenarios.size)
+
+        val failures = mutableListOf<String>()
+        for (s in realWorldScenarios) {
+            val res = ReceiptParser.parse(s.rawText)
+            val prefix = "Echt-Bon #${s.id} (${s.label})"
+
+            if (res.merchantName != s.expectedMerchant) {
+                failures.add("$prefix: Händler erwartet='${s.expectedMerchant}', war='${res.merchantName}'")
+            }
+            if (res.totalAmount == null || kotlin.math.abs(res.totalAmount!! - s.expectedTotal) > 0.005) {
+                failures.add("$prefix: Summe erwartet=${s.expectedTotal}, war=${res.totalAmount}")
+            }
+            if (s.expectedDate != null && res.formattedDate != s.expectedDate) {
+                failures.add("$prefix: Datum erwartet='${s.expectedDate}', war='${res.formattedDate}'")
+            }
+            if (res.lineItems.size != s.expectedItems.size) {
+                failures.add(
+                    "$prefix: Artikelanzahl erwartet=${s.expectedItems.size}, war=${res.lineItems.size} -> " +
+                        res.lineItems.joinToString(" | ") { "${it.quantity}x ${it.name}=${it.totalPrice}" }
+                )
+            } else {
+                for (idx in s.expectedItems.indices) {
+                    val exp = s.expectedItems[idx]
+                    val act = res.lineItems[idx]
+                    if (!act.name.contains(exp.nameContains, ignoreCase = true)) {
+                        failures.add("$prefix Artikel[$idx]: Name erwartet enthaltend '${exp.nameContains}', war '${act.name}'")
+                    }
+                    if (act.quantity != exp.quantity) {
+                        failures.add("$prefix Artikel[$idx] (${act.name}): Menge erwartet=${exp.quantity}, war=${act.quantity}")
+                    }
+                    if (kotlin.math.abs(act.totalPrice - exp.price) > 0.005) {
+                        failures.add("$prefix Artikel[$idx] (${act.name}): Preis erwartet=${exp.price}, war=${act.totalPrice}")
+                    }
+                }
+                val itemSum = res.lineItems.fold(BigDecimal.ZERO) { acc, it ->
+                    acc.add(BigDecimal.valueOf(it.totalPrice))
+                }.setScale(2, RoundingMode.HALF_UP).toDouble()
+                if (kotlin.math.abs(itemSum - s.expectedTotal) > 0.005) {
+                    failures.add("$prefix: Artikelsumme ($itemSum) != Gesamtsumme (${s.expectedTotal})")
+                }
+            }
+        }
+
+        assertTrue(
+            "Echt-Bon-Suite fehlgeschlagen (${failures.size} Abweichungen):\n" + failures.joinToString("\n"),
+            failures.isEmpty()
+        )
+    }
+
+    private fun build20RealWorldScenarios(): List<ReceiptScenario> {
+        val list = mutableListOf<ReceiptScenario>()
+        fun add(
+            id: Int,
+            label: String,
+            merchant: String,
+            total: Double,
+            items: List<ExpectedItem>,
+            rawText: String,
+            date: String? = null
+        ) {
+            list.add(ReceiptScenario(id, label, rawText.trimIndent(), merchant, total, items, date))
+        }
+
+        // 101: KassenSichV Supermarkt mit K-U-N-D-E-N-B-E-L-E-G VOR Summe & vollständigem TSE-Block
+        add(
+            101, "KassenSichV mit K-U-N-D-E-N-B-E-L-E-G vor Summe + TSE", "REWE", 15.82,
+            listOf(
+                ExpectedItem("Bio Bananen", 1, 1.99),
+                ExpectedItem("Vollmilch", 1, 0.95),
+                ExpectedItem("Vollkornbrot", 1, 2.29),
+                ExpectedItem("Mineralwasser", 1, 5.49),
+                ExpectedItem("Pfand Kiste", 1, 1.50, true),
+                ExpectedItem("Pfand Flasche", 12, 3.60, true)
+            ),
+            """
+            REWE Markt GmbH
+            Musterstraße 12, 10115 Berlin
+            St.-Nr.: 30/123/45678, USt-IdNr.: DE987654321
+            --------------------------------------------------
+            Bio Bananen kg                    1,99 B
+            Vollmilch 1,5% 1L                 0,95 A
+            Vollkornbrot 500g                 2,29 B
+            Mineralwasser 12x1L (Kiste)       5,49 A
+            Pfand Kiste                       1,50 A
+            Pfand Flasche 12x0,15             3,60 A
+            --------------------------------------------------
+            K-U-N-D-E-N-B-E-L-E-G
+            --------------------------------------------------
+            SUMME EUR                        15,82
+            ==================================================
+            Gegeben BAR                      20,00
+            Rueckgabe                         4,18
+            Steuerdetails:
+            A = 19% MwSt. auf 10,03 EUR       1,91 EUR
+            B = 7% MwSt. auf 5,79 EUR         0,40 EUR
+            Seriennummer Kasse: KASSE-03-9876
+            TSE-Transaktionsnummer: 482910
+            Datum: 07.06.2026   Uhrzeit: 14:15   Bon-Nr: 77892
+            """,
+            date = "07.06.2026"
+        )
+
+        // 102: Kaufland mit LEERGUT-RÜCKNAHME-Abschnitt & Zwischensumme
+        add(
+            102, "Kaufland Zwischensumme + Leergut-Rücknahme", "Kaufland", 10.88,
+            listOf(
+                ExpectedItem("Vollmilch", 1, 1.15),
+                ExpectedItem("Bio Bananen", 1, 1.89),
+                ExpectedItem("Duschgel Sport", 1, 1.95),
+                ExpectedItem("AKTIONSRABATT", 1, -0.29, true),
+                ExpectedItem("Mineralwasser", 1, 4.49),
+                ExpectedItem("MEHRWEGPFAND", 1, 1.50, true),
+                ExpectedItem("EINWEGPFAND", 1, 0.25, true),
+                ExpectedItem("Pfandbon", 1, -0.06, true)
+            ),
+            """
+            ========================================
+            Kaufland Filiale Musterstadt
+            Hauptstr. 12
+            ========================================
+            1x Vollmilch 1,5%                 1,15 A
+            1x Bio Bananen kg                 1,89 B
+            1x Duschgel Sport                 1,95 A
+            AKTIONSRABATT -15%               -0,29 A
+            1x Mineralwasser 12x1,0L          4,49 A
+            MEHRWEGPFAND KASTEN               1,50 B
+            EINWEGPFAND 0,25                  0,25 A
+            ----------------------------------------
+            LEERGUT-RÜCKNAHME
+            Pfandbon Mehrwegflasche          -0,06 B
+            ----------------------------------------
+            ZWISCHENSUMME                    10,88
+            SUMME (EUR)                      10,88
+            EC-KARTE                         10,88
+            03.01.2027   14:25   Kasse 04   Bon 0128
+            """,
+            date = "03.01.2027"
+        )
+
+        // 103: Kaufland mit Zwischensumme -> globaler -5,00 Rabatt -> Summe + Kundenbeleg
+        add(
+            103, "Kaufland Zwischensumme -> globaler K-Card Rabatt -> Summe", "Kaufland", 26.40,
+            listOf(
+                ExpectedItem("K.Kaffee", 2, 13.98),
+                ExpectedItem("KLC.Olivenöl", 1, 7.99),
+                ExpectedItem("Rinderhack", 1, 9.43),
+                ExpectedItem("K Card XTRA Rabatt", 1, -5.00, true)
+            ),
+            """
+            Kaufland
+            Peschelstraße 33, 01139 Dresden
+            Preis EUR
+            K.Kaffee 2 * 6,99                13,98 B
+            KLC.Olivenöl Extra                7,99 B
+            Rinderhack kg 0,943 kg            9,43 B
+            Zwischensumme                    31,40
+            ------------Rabattaktion------------
+            K Card XTRA Rabatt               -5,00
+            Summe                            26,40
+            Kartenzahlung                    26,40
+            -K-U-N-D-E-N-B-E-L-E-G-
+            EUR 26,40
+            Datum:19.11.26 Zeit: 12:10:02
+            Durch Kaufland Card XTRA wurden 5,00 EUR gespart.
+            """,
+            date = "19.11.2026"
+        )
+
+        // 104: REWE Bonus App mit Zwischensumme & Bonus-Guthaben-Abzug + vollem EMV-Beleg
+        add(
+            104, "REWE Zwischensumme + REWE Bonus Guthaben + EMV-Beleg", "REWE", 18.45,
+            listOf(
+                ExpectedItem("Bio Milch", 2, 2.78),
+                ExpectedItem("Lachsfilet", 1, 8.99),
+                ExpectedItem("Avocado", 2, 3.38),
+                ExpectedItem("Trauben kg", 1, 4.30),
+                ExpectedItem("REWE Bonus Coupon", 1, -1.00, true)
+            ),
+            """
+            REWE Markt GmbH
+            DE812706034
+            Bio Milch
+            2 * 1,39                          2,78 B
+            Lachsfilet frisch                 8,99 B
+            Avocado 2 * 1,69                  3,38 B
+            Trauben kg 0,860 kg               4,30 B
+            Zwischensumme                    19,45
+            REWE Bonus Coupon                -1,00 B
+            SUMME EUR                        18,45
+            Kartenzahlung                    18,45
+            -K-U-N-D-E-N-B-E-L-E-G-
+            EMV-AID A0000000041010
+            Genehmigungs-Nr 991201
+            Datum 11.10.26 19:05 Uhr
+            """,
+            date = "11.10.2026"
+        )
+
+        // 105: LIDL Plus mit mehreren Sofortrabatten, Pfandartikel & TSE
+        add(
+            105, "LIDL Plus Echt-Bon mit Rabatten, Gewicht & TSE", "LIDL", 14.32,
+            listOf(
+                ExpectedItem("Tomaten", 1, 2.15),
+                ExpectedItem("Baguette", 2, 1.58),
+                ExpectedItem("Gouda Scheiben", 1, 2.49),
+                ExpectedItem("LIDL Plus Rabatt", 1, -0.50, true),
+                ExpectedItem("Hähnchenbrust", 1, 5.99),
+                ExpectedItem("Cola Zero", 4, 3.16),
+                ExpectedItem("Pfandartikel", 4, 1.00, true),
+                ExpectedItem("Leergut", 1, -1.55, true)
+            ),
+            """
+            LIDL Dienstleistung GmbH & Co. KG
+            St.-Nr. 123/456/7890
+            Preis EUR
+            Strauchtomaten kg
+            0,538 kg                          2,15 B
+            Steinofen Baguette 2 * 0,79       1,58 B
+            Gouda Scheiben                    2,49 B
+            LIDL Plus Rabatt                 -0,50 B
+            Hähnchenbrust 600g                5,99 B
+            Cola Zero
+            4 * 0,79                          3,16 A
+            Pfandartikel
+            4 * 0,25                          1,00 A
+            Leergut Rückgabe                 -1,55 A
+            ZU ZAHLEN                        14,32
+            girocard kontaktlos              14,32
+            TSE-Transaktionsnummer 991283
+            Datum:04.09.26 Zeit: 16:40:11
+            """,
+            date = "04.09.2026"
+        )
+
+        // 106: EDEKA Frischetheke + Zwischensumme + Gutschein + langer Kundenbeleg
+        add(
+            106, "EDEKA Frischetheke + Zwischensumme + Coupon", "EDEKA", 21.15,
+            listOf(
+                ExpectedItem("Rinderfilet", 1, 14.50),
+                ExpectedItem("Kartoffeln kg", 1, 2.95),
+                ExpectedItem("Spargel kg", 1, 6.70),
+                ExpectedItem("EDEKA Coupon", 1, -3.00, true)
+            ),
+            """
+            EDEKA Center Dresden
+            Rinderfilet Theke
+            0,362 kg                          14,50 B
+            Kartoffeln kg 1,967 kg             2,95 B
+            Spargel kg 0,670 kg                6,70 B
+            Zwischensumme                     24,15
+            ------------Rabattaktion------------
+            EDEKA Coupon                      -3,00 B
+            SUMME EUR                         21,15
+            EC-KARTE                          21,15
+            -K-U-N-D-E-N-B-E-L-E-G-
+            00 Zahlung erfolgt
+            Datum 15.05.26 11:22 Uhr
+            """,
+            date = "15.05.2026"
+        )
+
+        // 107: ALDI SÜD mit 2-zeiligem Gewicht ohne Einzelpreis & OCR-Störzeichen
+        add(
+            107, "ALDI SÜD 2-zeiliges Gewicht + OCR-Störzeichen", "ALDI SÜD", 9.64,
+            listOf(
+                ExpectedItem("Mandarinen", 1, 2.49),
+                ExpectedItem("Äpfel Braeburn", 1, 2.15),
+                ExpectedItem("Butterkäse", 2, 5.00)
+            ),
+            """
+            ALDI SÜD
+            Mandarinen Netz 1kg               2,49 B
+            Äpfel Braeburn kg
+            0,860 kg                          2,l5 B
+            Butterkäse พ. 2 * 2,50            5,OO B
+            SUMME EUR                         9,64
+            GIROCARD                          9,64
+            Datum: 08.12.26
+            """,
+            date = "08.12.2026"
+        )
+
+        // 108: dm-drogerie markt mit Zwischensumme, Payback-Coupon & Kundenbeleg
+        add(
+            108, "dm-drogerie markt Zwischensumme + Payback Coupon", "dm-drogerie markt", 17.85,
+            listOf(
+                ExpectedItem("Balea Duschgel", 3, 2.85),
+                ExpectedItem("SunDance LSF 50", 1, 6.95),
+                ExpectedItem("Zahnbürsten", 2, 5.90),
+                ExpectedItem("Bio Tee", 1, 4.15),
+                ExpectedItem("Payback Coupon", 1, -2.00, true)
+            ),
+            """
+            dm-drogerie markt
+            Prager Str. 10, 01069 Dresden
+            Balea Duschgel 3 * 0,95           2,85 A
+            SunDance LSF 50                   6,95 A
+            Zahnbürsten 2 * 2,95              5,90 A
+            Bio Tee Kräuter                   4,15 B
+            Zwischensumme                    19,85
+            Payback Coupon                   -2,00 A
+            SUMME EUR                        17,85
+            -K-U-N-D-E-N-B-E-L-E-G-
+            VISA kontaktlos                  17,85
+            Datum 19.07.26 13:15 Uhr
+            """,
+            date = "19.07.2026"
+        )
+
+        // 109: Rossmann 10%-Rabatt nach Zwischensumme + EMV-Daten
+        add(
+            109, "Rossmann Zwischensumme + 10% App Rabatt", "Rossmann", 13.50,
+            listOf(
+                ExpectedItem("Shampoo", 2, 7.00),
+                ExpectedItem("Waschgel", 1, 4.50),
+                ExpectedItem("Deospray", 1, 3.50),
+                ExpectedItem("10% App Rabatt", 1, -1.50, true)
+            ),
+            """
+            ROSSMANN Drogeriemarkt
+            Shampoo 2 * 3,50                  7,00 A
+            Waschgel Sensitiv                 4,50 A
+            Deospray Fresh                    3,50 A
+            Zwischensumme                    15,00
+            10% App Rabatt                   -1,50 A
+            SUMME EUR                        13,50
+            Kartenzahlung                    13,50
+            EMV-Daten E800///3030
+            00 Zahlung erfolgt
+            Datum:21.08.26
+            """,
+            date = "21.08.2026"
+        )
+
+        // 110: Netto Marken-Discount mit DeutschlandCard + Pfand + Leergut + Zwischensumme
+        add(
+            110, "Netto Marken-Discount Pfand + Leergut + Coupon", "Netto", 7.89,
+            listOf(
+                ExpectedItem("Mineralwasser", 6, 2.34),
+                ExpectedItem("Pfandartikel", 6, 1.50, true),
+                ExpectedItem("Nudeln", 2, 2.58),
+                ExpectedItem("Tomatenmark", 1, 1.47),
+                ExpectedItem("Kaffee", 1, 3.50),
+                ExpectedItem("Leergut", 1, -2.50, true),
+                ExpectedItem("App Coupon", 1, -1.00, true)
+            ),
+            """
+            Netto Marken-Discount
+            Mineralwasser
+            6 * 0,39                          2,34 A
+            Pfandartikel
+            6 * 0,25                          1,50 A
+            Nudeln 2 * 1,29                   2,58 B
+            Tomatenmark                       1,47 B
+            Kaffee gemahlen                   3,50 B
+            Leergut Getränke                 -2,50 A
+            Zwischensumme                     8,89
+            App Coupon                       -1,00 B
+            SUMME EUR                         7,89
+            DeutschlandCard Punkte 3
+            Datum 12.06.26
+            """,
+            date = "12.06.2026"
+        )
+
+        // 111: PENNY Markt mit MHD-Rabatten + OCR-Ziffern + Kundenbeleg
+        add(
+            111, "PENNY MHD-Rabatt + OCR + Kundenbeleg", "PENNY", 6.53,
+            listOf(
+                ExpectedItem("Putenbrust", 1, 4.49),
+                ExpectedItem("MHD Rabatt", 1, -1.35, true),
+                ExpectedItem("Paprika kg", 1, 1.89),
+                ExpectedItem("Vollkornbrötchen", 3, 1.50)
+            ),
+            """
+            PENNY Markt GmbH
+            Putenbrust 400g                   4,49 B
+            MHD Rabatt -30%                  -l,35 B
+            Paprika kg 0,630 kg               l,89 B
+            Vollkornbrötchen 3 * 0,50         l,5O B
+            SUMME EUR                         6,53
+            -K-U-N-D-E-N-B-E-L-E-G-
+            girocard                          6,53
+            Datum:03.11.26
+            """,
+            date = "03.11.2026"
+        )
+
+        // 112: Globus Markthalle großer Bon mit Gewicht + Zwischensumme + Rabatt
+        add(
+            112, "Globus Markthalle Gewicht + Zwischensumme + Rabatt", "Globus", 31.20,
+            listOf(
+                ExpectedItem("Fleischkäse", 1, 4.80),
+                ExpectedItem("Äpfel Elstar kg", 1, 3.40),
+                ExpectedItem("Bier Kasten", 1, 16.99),
+                ExpectedItem("Pfand Kasten", 1, 3.10, true),
+                ExpectedItem("Käse Theke", 1, 5.91),
+                ExpectedItem("Rabatt Coupon", 1, -3.00, true)
+            ),
+            """
+            Globus Markthalle
+            DE138103661
+            Preis EUR
+            Fleischkäse 0,480 kg              4,80 B
+            Äpfel Elstar kg 1,700 kg          3,40 B
+            Bier Kasten 20x0,5L              16,99 A
+            Pfand Kasten                      3,10 A
+            Käse Theke 0,295 kg               5,91 B
+            Zwischensumme                    34,20
+            ------------Rabattaktion------------
+            Rabatt Coupon                    -3,00 B
+            Summe                            31,20
+            Kartenzahlung                    31,20
+            Datum:29.08.26
+            """,
+            date = "29.08.2026"
+        )
+
+        // 113: Alnatura Bio-Supermarkt mit Gewichtsobst & Pfand
+        add(
+            113, "Alnatura Bio-Markt Gewicht + Pfand", "Alnatura", 12.63,
+            listOf(
+                ExpectedItem("Bio Karotten", 1, 1.98),
+                ExpectedItem("Haferdrink", 2, 3.58),
+                ExpectedItem("Tofu Natur", 1, 2.49),
+                ExpectedItem("Bio Äpfel kg", 1, 4.33),
+                ExpectedItem("Pfandartikel", 1, 0.25, true)
+            ),
+            """
+            Alnatura Super Natur Markt
+            Bio Karotten kg 0,660 kg          1,98 B
+            Haferdrink 2 * 1,79               3,58 B
+            Tofu Natur 400g                   2,49 B
+            Bio Äpfel kg
+            1,082 kg                          4,33 B
+            Pfandartikel                      0,25 A
+            SUMME EUR                        12,63
+            EC-KARTE                         12,63
+            Datum 14.04.26
+            """,
+            date = "14.04.2026"
+        )
+
+        // 114: Müller Drogerie + Spielwaren + Zwischensumme + Coupon
+        add(
+            114, "Müller Zwischensumme + Coupon + Kundenbeleg", "Müller", 22.94,
+            listOf(
+                ExpectedItem("Brettspiel", 1, 19.99),
+                ExpectedItem("Buntstifte", 1, 4.95),
+                ExpectedItem("Müller Coupon", 1, -2.00, true)
+            ),
+            """
+            Müller Ltd. & Co. KG
+            Brettspiel Klassik               19,99 A
+            Buntstifte 24er                   4,95 A
+            Zwischensumme                    24,94
+            Müller Coupon                    -2,00 A
+            SUMME EUR                        22,94
+            -K-U-N-D-E-N-B-E-L-E-G-
+            EUR 22,94
+            Datum:02.12.26
+            """,
+            date = "02.12.2026"
+        )
+
+        // 115: IKEA Einrichtungshaus mit Family-Rabatt & Pfand
+        add(
+            115, "IKEA Family Rabatt + Pfand + EMV-Beleg", "IKEA", 54.74,
+            listOf(
+                ExpectedItem("KALLAX Regal", 1, 49.99),
+                ExpectedItem("DRÖNA Box", 2, 7.98),
+                ExpectedItem("IKEA Family Rabatt", 1, -5.00, true),
+                ExpectedItem("Hotdog Menü", 1, 1.52),
+                ExpectedItem("Pfandartikel", 1, 0.25, true)
+            ),
+            """
+            IKEA Deutschland GmbH & Co. KG
+            KALLAX Regal weiß                49,99 A
+            DRÖNA Box 2 * 3,99                7,98 A
+            IKEA Family Rabatt               -5,00 A
+            Hotdog Menü                       1,52 B
+            Pfandartikel                      0,25 A
+            Summe                            54,74
+            Kartenzahlung                    54,74
+            Terminal-ID : 99112233
+            00 Zahlung erfolgt
+            Datum 18.09.26 15:40 Uhr
+            """,
+            date = "18.09.2026"
+        )
+
+        // 116: OBI Baumarkt mit Meterware + HeyOBI Rabatt nach Zwischensumme
+        add(
+            116, "OBI Meterware + Zwischensumme + heyOBI Rabatt", "OBI", 36.13,
+            listOf(
+                ExpectedItem("Holzleiste", 4, 15.96),
+                ExpectedItem("Kette Meterware", 1, 12.50),
+                ExpectedItem("Schraubenset", 1, 8.04),
+                ExpectedItem("heyOBI Rabatt", 1, -0.37, true)
+            ),
+            """
+            OBI Heimwerkermarkt
+            Holzleiste 4 * 3,99              15,96 A
+            Kette Meterware
+            2,500 m                          12,50 A
+            Schraubenset                      8,04 A
+            Zwischensumme                    36,50
+            heyOBI Rabatt -1%                -0,37 A
+            SUMME EUR                        36,13
+            girocard                         36,13
+            Datum:25.03.26
+            """,
+            date = "25.03.2026"
+        )
+
+        // 117: MediaMarkt Elektronik + Garantie + Sofortrabatt + TSE
+        add(
+            117, "MediaMarkt Elektronik + Sofortrabatt + TSE", "MediaMarkt", 149.99,
+            listOf(
+                ExpectedItem("Kopfhörer", 1, 159.99),
+                ExpectedItem("USB-C Kabel", 1, 10.00),
+                ExpectedItem("Sofortrabatt", 1, -20.00, true)
+            ),
+            """
+            MediaMarkt TV-HiFi-Elektro GmbH
+            Bluetooth Kopfhörer             159,99 A
+            USB-C Kabel 2m                   10,00 A
+            Zwischensumme                   169,99
+            Sofortrabatt                    -20,00 A
+            GESAMTBETRAG                    149,99
+            Mastercard                      149,99
+            TSE-Transaktionsnummer 771122
+            Datum 10.11.26
+            """,
+            date = "10.11.2026"
+        )
+
+        // 118: Aral Tankstelle mit Kraftstoff, Shop, Pfand & Payback-Footer
+        add(
+            118, "Aral Tankstelle + Shop + Pfand + Kundenbeleg", "Aral", 82.93,
+            listOf(
+                ExpectedItem("Super E10", 1, 76.40),
+                ExpectedItem("Bockwurst", 1, 3.49),
+                ExpectedItem("Cola 0,5L", 1, 2.79),
+                ExpectedItem("Pfandartikel", 1, 0.25, true)
+            ),
+            """
+            Aral Tankstelle
+            Super E10
+            43,90 L x 1,74 EUR/L             76,40 A
+            Bockwurst im Brötchen             3,49 B
+            Cola 0,5L                         2,79 A
+            Pfandartikel                      0,25 A
+            SUMME EUR                        82,93
+            -K-U-N-D-E-N-B-E-L-E-G-
+            VISA kontaktlos                  82,93
+            PAYBACK PUNKTE 21
+            Datum:06.10.26 Zeit: 07:45:12
+            """,
+            date = "06.10.2026"
+        )
+
+        // 119: Decathlon Sportartikel mit 2 * Artikel & Gutschein nach Zwischensumme
+        add(
+            119, "Decathlon Sportartikel + Gutschein nach Zwischensumme", "Decathlon", 44.97,
+            listOf(
+                ExpectedItem("Laufsocken", 2, 15.98),
+                ExpectedItem("Trinkflasche", 1, 8.99),
+                ExpectedItem("Laufshirt", 1, 25.00),
+                ExpectedItem("Treuegutschein", 1, -5.00, true)
+            ),
+            """
+            Decathlon Sportspezialvertriebs GmbH
+            Laufsocken 2 * 7,99              15,98 A
+            Trinkflasche 750ml                8,99 A
+            Laufshirt Kiprun                 25,00 A
+            Zwischensumme                    49,97
+            Treuegutschein                   -5,00 A
+            SUMME EUR                        44,97
+            EC-KARTE                         44,97
+            Datum 09.05.26
+            """,
+            date = "09.05.2026"
+        )
+
+        // 120: Verrauschter Kaufland-Bon mit verschmolzener Zwischensumme & OCR-Fehlern
+        add(
+            120, "Kaufland Verrauschter OCR-Bon mit verschmolzener Zwischensumme", "Kaufland", 12.14,
+            listOf(
+                ExpectedItem("Zwiebeln", 1, 1.99),
+                ExpectedItem("KLC.Weizenmehl", 2, 1.18),
+                ExpectedItem("Champignon", 1, 1.99),
+                ExpectedItem("Weisskohl kg", 1, 2.62),
+                ExpectedItem("Rinderhack", 1, 4.53),
+                ExpectedItem("Bananen kg", 1, 1.83),
+                ExpectedItem("K Card XTRA Rabatt", 1, -2.00, true)
+            ),
+            """
+            Kaufland
+            Peschelstraße 33, 01139 Dresden
+            DE145804180
+            Preis EUR
+            Zwiebeln 2kg                      l,99 B
+            KLC.Weizenmehl 2 * 0,59           1,18 B
+            Champignon พ. 400g                1,99 B
+            Weisskohl kg 2,034 kg             2,62 B
+            Rinderhack                        4,53 B
+            Bananen kg  Zwischensumme  1,418 kg  14,14  1,83 B
+            ------------Rabattaktion------------
+            K Card XTRA Rabatt               -2,00
+            Summe                            12,14
+            Kartenzahlung                    12,14
+            -K-U-N-D-E-N-B-E-L-E-G-
+            EUR 12,14
+            Datum:22.12.26
+            Durch Kaufland Card XTRA wurden 2,00 EUR gespart.
+            """,
+            date = "22.12.2026"
+        )
+
+        return list
     }
 
     private fun build100Scenarios(): List<ReceiptScenario> {

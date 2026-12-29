@@ -160,9 +160,9 @@ object ReceiptParser {
         RegexOption.IGNORE_CASE
     )
 
-    // Gewichts-/Volumen-/Meter-Folgezeile ("0,842 kg x 1,99 EUR/kg   1,68 A", "2,500 m x 4,00 EUR/m  10,00 B", "38,00 L x 1,80 EUR/L  68,40 B")
+    // Gewichts-/Volumen-/Meter-Folgezeile (mit oder ohne Einzelpreis: "0,842 kg x 1,99 EUR/kg 1,68 A" ODER "0,380 kg 1,33 B")
     private val weightOrMeasureLineRegex = Regex(
-        "^\\s*[0-9]+[.,][0-9]+\\s*(?:kg|g|mg|l|ml|cl|m|qm|m2)\\s*[x*]\\s*(?:EUR|€)?\\s*[0-9]+[.,][0-9]{2,3}(?:\\s*(?:EUR|€)?(?:/(?:kg|g|l|ml|m|qm|stk))?)?(?:\\s+(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?)?\\s*$",
+        "^\\s*[0-9]+[.,][0-9]+\\s*(?:kg|g|mg|l|ml|cl|m|qm|m2)(?:\\s*[x*]\\s*(?:EUR|€)?\\s*[0-9]+[.,][0-9]{2,3}(?:\\s*(?:EUR|€)?(?:/(?:kg|g|l|ml|m|qm|stk))?)?)?(?:\\s+(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?)?\\s*$",
         RegexOption.IGNORE_CASE
     )
 
@@ -190,6 +190,12 @@ object ReceiptParser {
         RegexOption.IGNORE_CASE
     )
 
+    // Eingebettetes Einzelgewicht vor dem Zeilenpreis (z. B. "Weisskohl kg 2,034 kg", "Knoblauch Kg 0,078 kg", "Bananen kg 1,418 kg")
+    private val inlineTrailingWeightRegex = Regex(
+        "\\s+[0-9]+[.,][0-9]{2,3}\\s*(?:kg|g|mg|l|ml|m)\\s*$",
+        RegexOption.IGNORE_CASE
+    )
+
     // Nachgestellte Stückzahl im Artikelnamen: "Brötchen 3 Stk" oder "Brötchen 3x"
     private val trailingQuantityUnitRegex = Regex(
         "\\s+(\\d{1,3})\\s*(?:stk\\.?|st\\.?|x)\\s*$",
@@ -211,12 +217,12 @@ object ReceiptParser {
     )
 
     private val headerSkipForMerchantRegex = Regex(
-        "^(kassenbon|quittung|beleg|rechnung|kundenbeleg|h[aä]ndlerbeleg|willkommen|herzlich\\s+willkommen|vielen\\s+dank|datum|zeit|filiale|markt|tel\\.?|telefon|www\\.|http|ust|steuernr|iban|eur|preis|artikel|\\*+|-+|=+)$",
+        "^(kassenbon|quittung|beleg|rechnung|kundenbeleg|h[aä]ndlerbeleg|willkommen|herzlich\\s+willkommen|vielen\\s+dank|datum|zeit|filiale|markt|tel\\.?|telefon|www\\.|http|ust|steuernr|iban|eur|preis|preis\\s+eur|artikel|rabattaktion|leergut-?r[uü]cknahme|\\*+|-+|=+)$",
         RegexOption.IGNORE_CASE
     )
 
     private val addressOrCompanyHeaderRegex = Regex(
-        "\\b(\\d{5}|gmbh|co\\.?\\s*kg|ltd\\.?|ohg|kgaa|dienstleistung|warenhandel|autobahn|tel\\.?|telefon|fax|www\\.|steuernr|ust-?id)\\b|\\b(str\\.?|stra[sß]e|weg|platz|allee|gasse|chaussee|damm|ring)\\s*\\d",
+        "\\b(\\d{5}|de\\d{9}|gmbh|co\\.?\\s*kg|ltd\\.?|ohg|kgaa|dienstleistung|warenhandel|autobahn|tel\\.?|telefon|fax|www\\.|steuernr|st\\.?-?nr|ust-?id(?:nr)?)\\b|\\b(str\\.?|stra[sß]e|weg|platz|allee|gasse|chaussee|damm|ring)\\s*\\d",
         RegexOption.IGNORE_CASE
     )
 
@@ -225,26 +231,36 @@ object ReceiptParser {
         RegexOption.IGNORE_CASE
     )
 
-    // Zuverlässiger Stopp am Summen-, Zahlungs-, Steuer- & TSE-Block
+    // Zwischensumme / Trennbalken wie "---Rabattaktion---": NICHT stoppen, damit nachfolgende globale Rabatte gelesen werden!
+    private val subtotalLineRegex = Regex(
+        "\\b(zwischensumme|subtotal)\\b",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val decorativeSectionBannerRegex = Regex(
+        "^[-=*_]{3,}.*[-=*_]{3,}$"
+    )
+
+    // Zuverlässiger Stopp am echten Summen-, Zahlungs-, Kundenbeleg-, Steuer- & TSE-Block
     private val footerBoundaryRegex = Regex(
-        "(\\b(summe|gesamt|gesamtbetrag|gesamtsumme|zu\\s*zahlen|zuzahlen|endsumme|rechnungsbetrag|endbetrag|zwischensumme|subtotal|mwst|ust|mehrwertsteuer|steuer\\s*%|gegeben|r[uü]ckgeld|rueckgeld|wechselgeld|ec-?karte|girocard|kartenzahlung|kundenbeleg|h[aä]ndlerbeleg|barzahlung|bar\\s+eur|bar\\s+[0-9]|karte\\s+eur|karte\\s+[0-9]|visa|mastercard|maestro|amex|beleg-?nr|kassen-?id|terminal-?id|tse|payback\\s+punkte|deutschlandcard|vielen\\s+dank|pos\\s+summe)\\b|^\\s*(?:total|bar)\\b|\\btotal\\s*(?:eur|€|[0-9]))",
+        "(\\b(summe|gesamt|gesamtbetrag|gesamtsumme|zu\\s*zahlen|zuzahlen|endsumme|rechnungsbetrag|endbetrag|mwst|ust(?!-?id)|mehrwertsteuer|steuer\\s*%|steuerdetails|gegeben|r[uü]ckgeld|rueckgeld|rueckgabe|wechselgeld|ec-?karte|girocard|kartenzahlung|kundenbeleg|h[aä]ndlerbeleg|barzahlung|bar\\s+eur|bar\\s+[0-9]|karte\\s+eur|karte\\s+[0-9]|visa|mastercard|maestro|amex|beleg-?nr|kassen-?id|terminal-?id|emv-?aid|vu-?nr|genehmigungs-?nr|zahlung\\s+erfolgt|eur\\s+gespart|tse|payback\\s+punkte|deutschlandcard|vielen\\s+dank|pos\\s+summe)\\b|k[-\\s]*u[-\\s]*n[-\\s]*d[-\\s]*e[-\\s]*n[-\\s]*b[-\\s]*e[-\\s]*l[-\\s]*e[-\\s]*g|^\\s*(?:total|bar)\\b|\\btotal\\s*(?:eur|€|[0-9]))",
         RegexOption.IGNORE_CASE
     )
 
     private val ignoredItemNameRegex = Regex(
-        "\\b(summe|gesamt|zwischensumme|zu\\s*zahlen|total|betrag|mwst|ust|netto|brutto|steuer|gegeben|r[uü]ckgeld|wechselgeld|bar|karte|ec-?karte|girocard|visa|mastercard|kundenbeleg|terminal|punkte|artikel|menge|preis|datum|uhrzeit|filiale|kasse|kassen-?id|kassen-?nr|bediener|bon|beleg|tse|uid|iban|bic|tel|eur|euro|vielen\\s+dank)\\b",
+        "\\b(summe|gesamt|zwischensumme|subtotal|zu\\s*zahlen|total|betrag|mwst|ust|netto|brutto|steuer|gegeben|r[uü]ckgeld|rueckgabe|wechselgeld|bar|karte|ec-?karte|girocard|visa|mastercard|kundenbeleg|terminal|punkte|artikel|menge|preis|datum|uhrzeit|filiale|kasse|kassen-?id|kassen-?nr|bediener|bon|beleg|tse|uid|iban|bic|tel|eur|euro|vielen\\s+dank)\\b",
         RegexOption.IGNORE_CASE
     )
 
-    // Pfand & Leergut (dürfen niemals als Rabatt verschluckt werden!)
+    // Pfand & Leergut (inkl. Pfandartikel, Pfandbon, Einwegpfand, Mehrwegpfand, Leergut – niemals als Rabatt verschlucken!)
     private val depositOrReturnRegex = Regex(
-        "\\b(pfand|einwegpfand|mehrwegpfand|leergut|pfandr[uü]ckgabe|pfandruckgabe|flaschenpfand|kastenpfand)\\b",
+        "\\b(pfand\\w*|einwegpfand\\w*|mehrwegpfand\\w*|leergut\\w*|flaschenpfand\\w*|kastenpfand\\w*)\\b",
         RegexOption.IGNORE_CASE
     )
 
-    // Rabatt-Aktionen & Coupons (werden dem Vorartikel-Zweck zugeordnet)
+    // Rabatt-Aktionen & Coupons (werden dem Vorartikel-Zweck zugeordnet, außer globale Rabatte nach Zwischensumme)
     private val discountRegex = Regex(
-        "\\b(rabatt|aktion|aktionsrabatt|preisvorteil|coupon|gutschein|nachlass|preisnachlass|ersparnis|sofortrabatt|treuerabatt|vorteilskarte|mhd[-\\s]*rabatt|bonus\\s+coupon|app\\s+coupon)\\b",
+        "\\b(rabatt\\w*|aktion\\w*|preisvorteil\\w*|coupon\\w*|gutschein\\w*|nachlass\\w*|preisnachlass\\w*|ersparnis\\w*|sofortrabatt\\w*|treuerabatt\\w*|vorteilskarte|mhd[-\\s]*rabatt|bonus\\s+coupon|app\\s+coupon|xtra\\s+rabatt)\\b",
         RegexOption.IGNORE_CASE
     )
 
@@ -252,8 +268,9 @@ object ReceiptParser {
         val rawLines = rawText
             .replace("\r\n", "\n")
             .replace('\r', '\n')
+            .replace('\uFFFD', '\n')
             .split('\n')
-            .map { it.trim().replace(Regex("\\s{2,}"), " ") }
+            .map { cleanNonLatinOcrNoise(it).trim().replace(Regex("\\s{2,}"), " ") }
             .filter { it.isNotBlank() }
 
         // Stufe 1: Chirurgische OCR-Ziffernreparatur (nur auf Zahlen-/Preis-/Datumstokens)
@@ -296,6 +313,22 @@ object ReceiptParser {
             rawText = rawText,
             lineItems = lineItems
         )
+    }
+
+    /**
+     * Entfernt nicht-lateinische OCR-Artefakte (z. B. Thai "พ" in "Champignon พ. 400g"),
+     * während deutsche Umlaute (äöüÄÖÜß), Ziffern, € und gängige Satzzeichen erhalten bleiben.
+     */
+    private fun cleanNonLatinOcrNoise(line: String): String {
+        val sb = StringBuilder(line.length)
+        for (ch in line) {
+            if (ch in '\u0020'..'\u024F' || ch == '€') {
+                sb.append(ch)
+            } else {
+                sb.append(' ')
+            }
+        }
+        return sb.toString()
     }
 
     /**
@@ -572,12 +605,15 @@ object ReceiptParser {
         val result = mutableListOf<ReceiptLineItem>()
         var pendingNameOnly: String? = null
         var lastNormalItemIndex: Int? = null
+        var seenSubtotal = false
 
         fun addClassifiedItem(name: String, quantity: Int, price: Double) {
             val isDepositOrReturn = depositOrReturnRegex.containsMatchIn(name)
             val isDiscountLine = !isDepositOrReturn && (discountRegex.containsMatchIn(name) || price < 0.0)
             val isDiscOrDep = isDepositOrReturn || isDiscountLine
-            val parentIdx = if (isDiscountLine) lastNormalItemIndex else null
+            // Nach "Zwischensumme" folgende Rabatte (z. B. "K Card XTRA Rabatt -7,00") sind globale Warenkorb-Rabatte,
+            // nicht an den letzten Einzelartikel (z. B. Bananen) gekoppelt!
+            val parentIdx = if (isDiscountLine && !seenSubtotal) lastNormalItemIndex else null
 
             val compactName = if (name.length > 46) name.take(46).trimEnd() else name
             result.add(
@@ -596,20 +632,49 @@ object ReceiptParser {
         }
 
         for (i in lines.indices) {
-            val line = lines[i]
+            var line = lines[i]
 
-            // 1. Zuverlässiger Stopp am Summen-/Zahlungs-/Steuer-/TSE-Footer
-            // (Ausnahme: echte Rabatt-/Coupon-Zeilen wie "Payback Coupon -2,00" oder "LIDL Plus Coupon -2,00")
+            // 0. Spezialfall Zwischensumme:
+            //    a) Eigenständige Zeile "Zwischensumme 76,81" -> überspringen, NICHT stoppen (damit globale Rabatte danach folgen können!)
+            //    b) Verrauscht mit Artikelzeile verschmolzen ("Bananen kg Zwischensumme 1,418 kg 76,81 1,83 B") -> Artikel sauber retten!
+            if (subtotalLineRegex.containsMatchIn(line)) {
+                seenSubtotal = true
+                val beforeSubtotal = line.substring(0, subtotalLineRegex.find(line)!!.range.first).trim()
+                if (beforeSubtotal.count { it.isLetter() } >= 3 && trailingItemPriceRegex.containsMatchIn(line)) {
+                    val priceMatchTmp = trailingItemPriceRegex.find(line)!!
+                    val endPriceSuffix = line.substring(priceMatchTmp.range.first)
+                    val prefixCleaned = line.substring(0, priceMatchTmp.range.first)
+                        .replace(subtotalLineRegex, " ")
+                        .replace(currencyAmountRegex, " ")
+                        .replace(Regex("\\s{2,}"), " ")
+                        .trim()
+                    line = "$prefixCleaned$endPriceSuffix"
+                } else {
+                    pendingNameOnly = null
+                    continue
+                }
+            }
+
+            // Dekorative Abschnitts-Trenner wie "------------Rabattaktion------------" überspringen
+            if (decorativeSectionBannerRegex.matches(line)) {
+                pendingNameOnly = null
+                continue
+            }
+
+            // Firmen-/Steuer-/Adress-Kopfzeilen (z. B. "USt-IdNr.: DE987654321", "DE145804180") vor Footer-Check überspringen
+            if (i <= 4 && addressOrCompanyHeaderRegex.containsMatchIn(line) && !trailingItemPriceRegex.containsMatchIn(line)) {
+                pendingNameOnly = null
+                continue
+            }
+
+            // 1. Zuverlässiger Stopp am Summen-/Zahlungs-/Kundenbeleg-/Steuer-/TSE-Footer
+            // (Ausnahme: echte Rabatt-/Coupon-Zeilen wie "Payback Coupon -2,00" oder "K Card XTRA Rabatt -7,00")
             val isCouponOrDiscountLine = discountRegex.containsMatchIn(line) && trailingItemPriceRegex.containsMatchIn(line)
             if (i >= 1 && !isCouponOrDiscountLine && footerBoundaryRegex.containsMatchIn(line)) {
                 break
             }
 
-            // Adress-/Firmen-/Trennlinien & Datum/Uhrzeit überspringen
-            if (i <= 3 && addressOrCompanyHeaderRegex.containsMatchIn(line) && !trailingItemPriceRegex.containsMatchIn(line)) {
-                pendingNameOnly = null
-                continue
-            }
+            // Adress-/Trennlinien & Datum/Uhrzeit überspringen
             if (addressOrPlzRegex.containsMatchIn(line) && !trailingItemPriceRegex.containsMatchIn(line)) {
                 pendingNameOnly = null
                 continue
@@ -726,6 +791,12 @@ object ReceiptParser {
                 val inlineMeasure = inlineMeasureMultRegex.find(rawName)
                 if (inlineMeasure != null) {
                     rawName = rawName.removeRange(inlineMeasure.range).trim()
+                }
+
+                // Eingebettetes Einzelgewicht vor dem Preis ("Weisskohl kg 2,034 kg", "Bananen kg 1,418 kg")
+                val inlineWeight = inlineTrailingWeightRegex.find(rawName)
+                if (inlineWeight != null) {
+                    rawName = rawName.removeRange(inlineWeight.range).trim()
                 }
 
                 // Nachgestellte Stückzahl ("Brötchen 3 Stk" / "Brötchen 3x")
