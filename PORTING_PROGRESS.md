@@ -91,6 +91,14 @@
   - Kassenzettel-Prüfung – Farbige Fehler- & Unsicherheits-Markierung (`ReceiptParser.kt`, `SplitReceiptCalculator.kt`, `ReceiptScannerButton.kt`): Rote/gelbe Hervorhebung auffälliger Artikel mit Grund, Zähler-Badges am eingeklappten Header & 1-Tipp-Filter „Nur auffällige“
   - Performance-Optimierung beim Seitenwechsel (`MasterFinancialBookScreen.kt`, `TransactionIconResolver.kt`, `TransactionIconBadge.kt`, `BalanceViewModel.kt`, `CompareViewModel.kt`, `TrashcanViewModel.kt`, `TransaktionenScreen.kt`, `TrashcanScreen.kt`): 110ms/80ms `NavHost`-Übergänge, O(1)-Icon-Cache + Bigram-Fast-Index, Icon-Renderer Fast-Path, gehoistete Flows, `contentType` & flackerfreies Hintergrund-Laden
   - Interaktive Hilfe aktualisiert (`HelpGuideData.kt`, `HelpGuideScreen.kt`, `Phase4HelpGuideSearchUnitTest.kt`) & neuer Bereich „Beta-Features“ in `SettingsScreen.kt` angelegt
+- [x] Phase 6.7: Release `v1.0.5` – Alle 6 Phase-8-Beta-Features, Trend-Zukunftsprognosen, Widget-Schnellbuchungen, Privatsphäre & 12 neue Hilfe-Karten:
+  - **Fixkosten & Vertrags-Übersicht** (`FixedCostsCalculator.kt`, `FixedCostsViewModel.kt`, `FixedCostsScreen.kt`, `FixedCostsCalculatorUnitTest.kt`): Automatische Gruppierung aller Daueraufträge nach Rhythmus, Monats-/Jahres-Umrechnung, Monatsprognose „Frei verfügbar bis Monatsende“ inkl. Tagesbudget, 320+ Firmenlogos & Kündigungs-Notizen
+  - **Top-Händler & Ausgaben-Insights mit Zukunfts-Prognose** (`SpendingInsightsCalculator.kt`, `SpendingInsightsViewModel.kt`, `SpendingInsightsScreen.kt`, `SpendingInsightsCalculatorUnitTest.kt`): Top-10 Händler mit Logos & Drilldown, Wochentags-Auswertung, bis zu 12 6-Monats-Trends sowie neues **Verlauf- & Zukunfts-Prognose-Balkendiagramm** für jeden Zweck mit grauen Prognosebalken (`~…€` / `*`) & Monate/Wochen-Umschalter
+  - **Beleg- & Garantie-Archiv** (`ReceiptArchiveStorage.kt`, `ReceiptArchiveScreen.kt`, `ReceiptArchiveUnitTest.kt`, `ReceiptScannerButton.kt`, `EditTransactionBottomSheet.kt`, `TrashcanViewModel.kt`): Lokales Offline-WebP-Archiv (Kamera, Galerie & PDF), Vollbild-Zoom, Teilen via `FileProvider`, Garantie-Laufzeiten & Filter, Direkt-Speichern beim Bon-Scannen & in Buchungsdetails sowie automatisches Aufräumen verwaister Belege beim endgültigen Löschen im Papierkorb
+  - **Startbildschirm-Widget & 1-Tipp-Schnellbuchungen** (`EasyLifeAppWidgetProvider.kt`, `widget_easylife.xml`, `QuickBookingTemplateState.kt`, `WidgetAndQuickBookingScreen.kt`, `QuickBookingTemplateUnitTest.kt`): Android-Startbildschirm-Widget mit Restgeld, Budget-Balken, „+ Buchung“, „Bon scannen“ sowie bis zu 3 eigenen **1-Tipp-Schnellbuchungen** direkt im Widget und optional als Schnell-Leiste auf der Startseite
+  - **Privatsphäre & Sicherheit** (`PrivacySettingsState.kt`, `PrivacySecurityScreen.kt`, `MainActivity.kt`, `bg_privacy_window.xml`, `PrivacySettingsUnitTest.kt`): Biometrie-/PIN-App-Sperre (`USE_BIOMETRIC` + sicherer `KeyguardManager`-Fallback + Live-Prüfung vor dem Aktivieren), echter Vorab-Screenshot- & App-Switcher-Schutz (`FLAG_SECURE` + `setRecentsScreenshotEnabled(false)` + gebrandeter EasyLife2-Schutzschild-Fensterhintergrund) sowie durchgängiger **Diskret-Modus** (`•••,•• €` auf Startseite, Budgets, Bilanz, Vergleich, Fixkosten, Insights, Papierkorb, Beleg-Archiv, Backup-Vorschau & Widget)
+  - **Automatische Backup-Erinnerung & Budget-Warnung** (`BudgetAlertEvaluator.kt`, `BackupAndBudgetAutomationHelper.kt`, `AutomationSettingsScreen.kt`, `BudgetRepository.kt`, `BudgetAlertEvaluatorUnitTest.kt`): Backup-Erinnerung, optionales SAF-Ordner-Auto-Backup mit Rotation (letzte 3/5/10 Sicherungen), 80 %/100 %-Budget-Warnungen (mit Monats-Dedup) & Live-Restbudget-Übertrag (Rollover)
+  - **Interaktive Hilfe erweitert** (`HelpGuideData.kt`, `HelpGuideScreen.kt`, `Phase4HelpGuideSearchUnitTest.kt`): Neue Kategorie „Beta-Features & Extras“ mit 12 ausführlichen Hilfe-Karten (2 pro Feature), 12 interaktiven Mini-Demos & 4 neuen Praxis-Tipps
 
 ## Phase 7: Laufende Neuerungen & Bugfixes
 
@@ -102,82 +110,20 @@
 
 ---
 
-## Phase 8: Geplante Beta-Features (Architektur-Plan & Unterfunktionen)
+## Phase 8: Geplante Beta-Features (Abgeschlossen in Release `v1.0.5`)
 
-Alle 6 folgenden Funktionen sind bereits als eigener Einstiegs-Bereich **„Beta-Features“** in den Optionen (`SettingsScreen.kt`) angelegt und werden schrittweise unter Erhalt voller 100-%-Offline-Fähigkeit und SQLite-Backup-Kompatibilität umgesetzt.
+Alle 6 geplanten Beta-Features wurden 100 % offline & schema-frei umgesetzt, mit Unit-Tests verifiziert, im Hilfe-Center mit je 2 interaktiven Karten dokumentiert und mit Release **`v1.0.5`** ausgeliefert:
+- [x] **8.1 Fixkosten & Vertrags-Übersicht** (`beta_fixed_costs`)
+- [x] **8.2 Top-Händler & Ausgaben-Insights inkl. Zukunfts-Prognose** (`beta_spending_insights`)
+- [x] **8.3 Beleg- & Garantie-Archiv** (`beta_receipt_archive`)
+- [x] **8.4 Startbildschirm-Widget & 1-Tipp-Schnellbuchungen** (`beta_widget_quick_actions`)
+- [x] **8.5 Privatsphäre, App-Sperre, Screenshot-Schutz & Diskret-Modus** (`beta_privacy_security`)
+- [x] **8.6 Automatische Backup-Erinnerung, SAF-Auto-Backup, Budget-Warnung & Rollover** (`beta_automation_settings`)
 
-### 1. Fixkosten & Vertrags-Übersicht
-- **Status:** [x] Fertiggestellt (`FixedCostsCalculator.kt`, `FixedCostsViewModel.kt`, `FixedCostsScreen.kt`, `FixedCostsCalculatorUnitTest.kt`, verdrahtet in `SettingsScreen.kt` & `MasterFinancialBookScreen.kt`)
-- **Unterfunktionen:**
-  - Automatische Auswertung aller bestehenden Daueraufträge (`AuftragsID` / `OrderEntity`) gruppiert nach Rhythmus (monatlich, vierteljährlich, halbjährlich, jährlich)
-  - Monatliche Gesamt-Fixkosten inkl. anteiliger Umrechnung von Quartals-/Jahresverträgen (z. B. Kfz-Versicherung ÷ 12) + Jahres-Gesamtbelastung
-  - Anzeige mit den 320+ echten Offline-Firmen- & Behördenlogos (z. B. Vonovia, Telekom, Allianz, Netflix, E.ON, GEZ)
-  - Nächster Fälligkeitstermin & „Noch offen in diesem Monat“-Prognose (inkl. *„Frei verfügbar bis Monatsende“* nach offenen Fixkosten)
-  - Optionale Kündigungs- / Verlängerungs-Erinnerung pro Vertrag (z. B. 30 Tage vor Jahresverlängerung über bestehende lokale `NotificationService`-Infrastruktur)
-  - Filter nach Typ (Alle / Ausgaben / Einnahmen) und direkter Sprung zum Bearbeiten des jeweiligen Dauerauftrags
-- **Geplante technische Umsetzung:**
-  - Reine, JVM-testbare Berechnungslogik `FixedCostsCalculator.kt` (gruppiert aktive Serien über `AuftragsID`, erkennt Intervall aus den Terminabständen/Order-Metadaten, berechnet Monats-/Jahresanteil via `BigDecimal` und ermittelt den nächsten offenen Termin)
-  - `FixedCostsViewModel.kt` & `FixedCostsScreen.kt` (Navigation-Route `beta_fixed_costs`), gespeicherte Kündigungs-Notizen/Erinnerungsdaten schema-frei in `EasyLifePreferences` (`FixedCostsMetadataPrefs`), damit bestehende `.db`-Backups zu 100 % kompatibel bleiben
-  - Unit-Tests: `FixedCostsCalculatorUnitTest.kt`
+---
 
-### 2. Top-Händler & Ausgaben-Insights
-- **Status:** [x] Fertiggestellt (`SpendingInsightsCalculator.kt`, `SpendingInsightsViewModel.kt`, `SpendingInsightsScreen.kt`, Route `beta_spending_insights`, `SpendingInsightsCalculatorUnitTest.kt`)
-- **Unterfunktionen:**
-  - Top-5 / Top-10 Händler & Unternehmen des ausgewählten Monats oder Jahres (mit echten Marken-Logos, Anzahl Besuche, Gesamtsumme & Durchschnittsbetrag pro Einkauf)
-  - Automatische Trend-Hinweise gegen den eigenen 3- bzw. 6-Monats-Durchschnitt (z. B. *„Einkauf liegt diesen Monat 12 % unter deinem Schnitt“* oder *„Tanken +18 % über dem Schnitt“*)
-  - Wochentags- & Wochen-Ausgabenverteilung (wann im Monat/in der Woche wird am meisten ausgegeben?)
-  - Direkt-Drilldown: Tipp auf einen Händler oder Trend öffnet alle zugehörigen Einzeltransaktionen
-- **Geplante technische Umsetzung:**
-  - Reine Aggregations-Engine `SpendingInsightsCalculator.kt`: nutzt `TransactionIconResolver.resolve(...)` (inkl. O(1)-Cache & Bigram-Index), um jede Buchung zuverlässig ihrem erkannten Händler (`BRAND_*`) oder Zweck zuzuordnen, berechnet Top-Händler-Ranking, Mehr-Monats-Baselines und prozentuale Abweichungen
-  - `SpendingInsightsViewModel.kt` & `SpendingInsightsScreen.kt` (Route `beta_spending_insights`), nutzt bestehende Room-Queries (`getBalanceTransactionsInRange`) auf `Dispatchers.IO` ohne Schema-Änderung
-  - Unit-Tests: `SpendingInsightsCalculatorUnitTest.kt`
-
-### 3. Beleg- & Garantie-Archiv
-- **Status:** [x] Fertiggestellt (`ReceiptArchiveStorage.kt`, `ReceiptArchiveScreen.kt`, Route `beta_receipt_archive`, Buchungs- & Scanner-Integration, `ReceiptArchiveUnitTest.kt`)
-- **Unterfunktionen:**
-  - Optionale Schaltfläche beim Kassenbon-Scannen & in den Buchungsdetails: *„Bon-Foto als Beleg anhängen“* (auch nachträglich aus Kamera, Galerie oder PDF-Seite)
-  - Platzsparende lokale WebP-Kompression (~80–150 KB pro Beleg) im internen App-Ordner (`files/receipts/`), 100 % offline
-  - Vollbild-Belegansicht mit Zoom & Teilen-Funktion (`FileProvider`, z. B. für Garantie-Reklamation oder Steuer)
-  - Garantie-Flag & optionales Garantie-Ablaufdatum (z. B. 24 Monate ab Kaufdatum) mit Übersicht aller laufenden Garantien & Suchfilter (nach Händler, Zweck, Datum)
-  - Speicherplatz-Anzeige & Aufräumen verwaister Belege (automatische Bereinigung bei endgültigem Löschen im Papierkorb)
-- **Geplante technische Umsetzung:**
-  - Lokaler Datei-Manager `ReceiptArchiveStorage.kt` (speichert Bilder als `receipt_<transaktionId>_<uuid>.webp` in `context.filesDir/receipts/`, Metadaten wie Garantie-Ende & Zuordnung `transaktionId -> fileName` zunächst schema-frei in `EasyLifePreferences` / JSON-Index; optional ZIP-Backup-Export mit Belegen zusätzlich zum klassischen `.db`-Export)
-  - Integration in `ReceiptScannerButton.kt` (optionaler Haken „Foto im Beleg-Archiv speichern“), `EditTransactionBottomSheet.kt` (Beleg-Vorschau/Anhängen) und `ReceiptArchiveScreen.kt` (Route `beta_receipt_archive`)
-  - Unit-Tests: `ReceiptArchiveCalculatorUnitTest.kt`
-
-### 4. Startbildschirm-Widget & 1-Tipp
-- **Status:** [x] Fertiggestellt (`EasyLifeAppWidgetProvider.kt`, `widget_easylife.xml`, `QuickBookingTemplateState.kt`, `WidgetAndQuickBookingScreen.kt`, Route `beta_widget_quick_actions`, `QuickBookingTemplateUnitTest.kt`)
-- **Unterfunktionen:**
-  - **Android-Startbildschirm-Widget (Jetpack Glance):** Kompakte & mittlere Widget-Größen mit aktuellem Restgeld (Konto / Bar / Gesamt), Fortschrittsbalken des wichtigsten Budgets sowie Direkt-Buttons für *„+ Buchung“* und *„Bon scannen“*
-  - **1-Tipp-Schnellbuchungen (Vorlagen / Favoriten):** Eigene Vorlagen anlegen (z. B. *„Bäcker – 3,50 € – Bar“*, *„Kantine – 6,50 €“*, *„Tanken – 60 €“*) inkl. Icon-Vorschau; 1 Tipp öffnet vorausgefülltes Formular oder bucht direkt
-  - Konfigurierbare Widget-Optionen in den Beta-Einstellungen (welcher Saldo/welches Budget angezeigt wird, Diskret-Modus im Widget, manuelle Aktualisierung)
-- **Geplante technische Umsetzung:**
-  - Jetpack Glance (`androidx.glance:glance-appwidget` + `glance-material3`) mit `EasyLifeGlanceWidget.kt`, `EasyLifeWidgetReceiver.kt`, `res/xml/easylife_widget_info.xml` und `WorkManager`- / Transaktions-Trigger-Aktualisierung via `updateAppWidgetState` (kein `ForegroundService`, streng nach Android-Widget-Memory-Guidelines)
-  - Schnellbuchungs-Vorlagen in `QuickBookingTemplateState.kt` (persistiert in `EasyLifePreferences`, schema-frei) + Schnellleiste optional auf dem Home-Screen & Verwaltung unter `beta_widget_quick_actions`
-  - Deep-Link-Intent-Extras (`EXTRA_OPEN_ADD_BOOKING`, `EXTRA_OPEN_SCANNER`, `EXTRA_TEMPLATE_ID`) in `MainActivity.kt`
-
-### 5. Privatsphäre & Sicherheit
-- **Status:** [x] Fertiggestellt (`PrivacySettingsState.kt`, `PrivacySecurityScreen.kt`, Route `beta_privacy_security`, Biometrie/PIN-Sperre, `FLAG_SECURE`, Diskret-Modus-Auge auf Home/Bilanz/Vergleich, `PrivacySettingsUnitTest.kt`)
-- **Unterfunktionen:**
-  - **Biometrie- & PIN-App-Sperre:** Fingerabdruck, Gesichtserkennung oder Geräte-PIN beim Öffnen der App (mit konfigurierbarer Sperr-Verzögerung beim App-Wechsel: sofort / nach 1 Min / nach 5 Min)
-  - **Diskret-Modus (Beträge verschleiern):** 1-Tipp-Schalter (Auge-Icon in der TopBar auf Home/Bilanz/Vergleich), der alle Euro-Summen und Salden sofort als `•••,•• €` maskiert — ideal, wenn jemand kurz mit aufs Handy schaut
-  - **Screenshot- & App-Switcher-Schutz:** Optionales `FLAG_SECURE` auf dem `Activity`-Fenster, sodass die App-Vorschau im Multitasking keine sensiblen Finanzdaten zeigt
-- **Geplante technische Umsetzung:**
-  - `androidx.biometric:biometric` (`BiometricPrompt` mit `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` Fallback auf Geräte-PIN/Muster; erfordert Wechsel `ComponentActivity` -> `FragmentActivity` für `MainActivity`)
-  - Globaler `PrivacySettingsState.kt` (`StateFlow`s für `biometricLockEnabled`, `lockTimeoutSeconds`, `discreteModeEnabled`, `secureScreenEnabled` in `EasyLifePreferences`)
-  - Lifecycle-Observer (`ProcessLifecycleOwner` / `onStop`+`onStart`) für den Sperr-Overlay und `window.setFlags(FLAG_SECURE, FLAG_SECURE)` in `MainActivity.kt`
-
-### 6. Automatische Backup-Erinnerung & Budget-Warnung
-- **Status:** [x] Fertiggestellt (`BudgetAlertEvaluator.kt`, `BackupAndBudgetAutomationHelper.kt`, `AutomationSettingsScreen.kt`, Route `beta_automation_settings`, SAF-Auto-Backup mit Rotation, 80 %/100 % Budget-Warnungen, Live-Rollover in `BudgetRepository.kt`, Papierkorb-Beleg-Cleanup in `TrashcanViewModel.kt`, 6 interaktive Beta-Hilfekarten in `HelpGuideData.kt` / `HelpGuideScreen.kt`, `BudgetAlertEvaluatorUnitTest.kt`)
-- **Unterfunktionen:**
-  - **Regelmäßige Backup-Erinnerung:** Konfigurierbares Intervall (z. B. wöchentlich / alle 14 Tage / monatlich) mit lokaler Benachrichtigung & 1-Tipp-Sprung direkt zum Backup-Export
-  - **Optionales automatisches Ordner-Backup:** Einmalig vom Nutzer gewählter Zielordner über Android SAF (`OpenDocumentTree` + `takePersistableUriPermission`), in den EasyLife im Hintergrund regelmäßig eine saubere WAL-gecheckpointete `.db`-Sicherung ablegt (inkl. Rotation, z. B. letzte 5 Backups behalten)
-  - **Intelligente Budget-Warnungen:** Lokale Benachrichtigung, sobald ein Budget beim Speichern einer Buchung **80 %** (Vorwarnung) oder **100 %** (überschritten) erreicht — pro Budget & Monat maximal einmal je Schwelle, damit kein Spam entsteht
-  - **Optionaler Budget-Übertrag (Rollover):** Nicht verbrauchtes Monats-Restbudget auf Wunsch in den Folgemonat mitnehmen
-- **Geplante technische Umsetzung:**
-  - `androidx.work:work-runtime-ktx` (`PeriodicWorkRequest` für Backup-Erinnerung / SAF-Auto-Backup mit `DatabaseBackupHelper` auf `Dispatchers.IO`)
-  - `BudgetAlertEvaluator.kt` (reine JVM-testbare Schwellenprüfung 80 % / 100 % mit Monats-Dedup-Keys in `EasyLifePreferences`, aufgerufen nach jedem Speichern/Scannen einer Buchung)
-  - Konfigurations-Dialog/Screen `BetaAutomationSettingsDialog.kt` (erreichbar über den Beta-Button) + Unit-Tests (`BudgetAlertEvaluatorUnitTest.kt`)
+## Phase 9: Zukünftige Ideen & Roadmap
+<!-- Neue Ideen & geplante Features für kommende Versionen hier sammeln -->
 
 
 
