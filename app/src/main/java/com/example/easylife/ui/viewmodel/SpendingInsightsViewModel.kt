@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.easylife.data.dao.EasyLifeDatabase
+import com.example.easylife.data.entity.TransaktionEntity
+import com.example.easylife.data.util.CategoryTimelineForecast
 import com.example.easylife.data.util.InsightsPeriodMode
 import com.example.easylife.data.util.SpendingInsightsCalculator
 import com.example.easylife.data.util.SpendingInsightsResult
@@ -20,7 +22,10 @@ import java.util.Calendar
 data class SpendingInsightsUiState(
     val isLoading: Boolean = true,
     val periodMode: InsightsPeriodMode = InsightsPeriodMode.CURRENT_MONTH,
-    val result: SpendingInsightsResult? = null
+    val result: SpendingInsightsResult? = null,
+    val selectedTrendZweck: String? = null,
+    val preferMonthlyInSingleMonth: Boolean = true,
+    val timelineForecast: CategoryTimelineForecast? = null
 )
 
 class SpendingInsightsViewModel(application: Application) : AndroidViewModel(application) {
@@ -29,6 +34,9 @@ class SpendingInsightsViewModel(application: Application) : AndroidViewModel(app
     val uiState: StateFlow<SpendingInsightsUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+    private var cachedPeriodTxs: List<TransaktionEntity> = emptyList()
+    private var cachedBaselineTxs: List<TransaktionEntity> = emptyList()
+    private var cachedNowMs: Long = System.currentTimeMillis()
 
     init {
         loadInsights(InsightsPeriodMode.CURRENT_MONTH)
@@ -39,13 +47,64 @@ class SpendingInsightsViewModel(application: Application) : AndroidViewModel(app
         loadInsights(mode)
     }
 
+    fun selectTrendZweck(zweck: String?) {
+        val current = _uiState.value
+        val forecast = computeForecast(
+            mode = current.periodMode,
+            zweck = zweck,
+            preferMonthly = current.preferMonthlyInSingleMonth
+        )
+        _uiState.value = current.copy(
+            selectedTrendZweck = zweck,
+            timelineForecast = forecast
+        )
+    }
+
+    fun setPreferMonthlyInSingleMonth(preferMonthly: Boolean) {
+        val current = _uiState.value
+        val forecast = computeForecast(
+            mode = current.periodMode,
+            zweck = current.selectedTrendZweck,
+            preferMonthly = preferMonthly
+        )
+        _uiState.value = current.copy(
+            preferMonthlyInSingleMonth = preferMonthly,
+            timelineForecast = forecast
+        )
+    }
+
+    fun buildForecastForZweck(zweck: String): CategoryTimelineForecast {
+        val current = _uiState.value
+        return computeForecast(
+            mode = current.periodMode,
+            zweck = zweck,
+            preferMonthly = current.preferMonthlyInSingleMonth
+        )
+    }
+
+    private fun computeForecast(
+        mode: InsightsPeriodMode,
+        zweck: String?,
+        preferMonthly: Boolean
+    ): CategoryTimelineForecast {
+        return SpendingInsightsCalculator.buildCategoryTimelineForecast(
+            periodMode = mode,
+            periodTransactions = cachedPeriodTxs,
+            baselineSixMonthTransactions = cachedBaselineTxs,
+            selectedZweck = zweck,
+            preferMonthlyInSingleMonth = preferMonthly,
+            forecastSteps = 2,
+            nowMillis = cachedNowMs
+        )
+    }
+
     fun loadInsights(mode: InsightsPeriodMode = _uiState.value.periodMode) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             if (_uiState.value.result == null) {
                 _uiState.value = _uiState.value.copy(isLoading = true)
             }
-            val calculated = withContext(Dispatchers.IO) {
+            val loaded = withContext(Dispatchers.IO) {
                 val dao = EasyLifeDatabase.getDatabase(appContext).transaktionDao()
                 val nowMs = System.currentTimeMillis()
                 val (startTicks, endTicks) = SpendingInsightsCalculator.periodRangeTicks(mode, nowMs)
@@ -59,7 +118,7 @@ class SpendingInsightsViewModel(application: Application) : AndroidViewModel(app
                     InsightsPeriodMode.LAST_6_MONTHS -> 6.0
                     InsightsPeriodMode.CURRENT_YEAR -> (Calendar.getInstance().get(Calendar.MONTH) + 1).toDouble()
                 }
-                SpendingInsightsCalculator.calculate(
+                val calc = SpendingInsightsCalculator.calculate(
                     periodTransactions = periodTxs,
                     baselineSixMonthTransactions = baselineTxs,
                     brandDisplayNameLookup = { type ->
@@ -67,11 +126,29 @@ class SpendingInsightsViewModel(application: Application) : AndroidViewModel(app
                     },
                     periodMonthDivisor = divisor
                 )
+                Triple(calc, periodTxs to baselineTxs, nowMs)
             }
+
+            val (calculated, txPair, nowMs) = loaded
+            cachedPeriodTxs = txPair.first
+            cachedBaselineTxs = txPair.second
+            cachedNowMs = nowMs
+
+            val keepZweck = _uiState.value.selectedTrendZweck?.takeIf { z ->
+                calculated.availableExpenseZwecke.any { it.equals(z, ignoreCase = true) }
+            }
+            val forecast = computeForecast(
+                mode = mode,
+                zweck = keepZweck,
+                preferMonthly = _uiState.value.preferMonthlyInSingleMonth
+            )
+
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
                 periodMode = mode,
-                result = calculated
+                result = calculated,
+                selectedTrendZweck = keepZweck,
+                timelineForecast = forecast
             )
         }
     }

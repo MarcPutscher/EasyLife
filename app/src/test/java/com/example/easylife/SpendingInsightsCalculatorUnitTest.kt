@@ -69,4 +69,54 @@ class SpendingInsightsCalculatorUnitTest {
         assertEquals(90.0, saturday.totalSpent, 0.01)
         assertEquals(2, saturday.count)
     }
+
+    @Test
+    fun buildCategoryTimelineForecast_computesRisingAndFallingGrayFutureBars() {
+        val nowCal = Calendar.getInstance().apply {
+            set(2026, Calendar.JUNE, 15, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val nowMs = nowCal.timeInMillis
+
+        // Steigender Trend bei "Einkauf": Mär 100 €, Apr 120 €, Mai 140 €, Jun 160 € -> Prognose Jul > 160 €, Aug noch höher
+        val txs = listOf(
+            TransaktionEntity(id = 1, zweck = "Einkauf", notiz = "REWE", betrag = "-100,00", datum = ticks(2026, Calendar.MARCH, 10)),
+            TransaktionEntity(id = 2, zweck = "Einkauf", notiz = "REWE", betrag = "-120,00", datum = ticks(2026, Calendar.APRIL, 10)),
+            TransaktionEntity(id = 3, zweck = "Einkauf", notiz = "REWE", betrag = "-140,00", datum = ticks(2026, Calendar.MAY, 10)),
+            TransaktionEntity(id = 4, zweck = "Einkauf", notiz = "REWE", betrag = "-160,00", datum = ticks(2026, Calendar.JUNE, 10)),
+            // Fallender Trend bei "Tanken": Mär 120 €, Apr 100 €, Mai 80 €, Jun 60 €
+            TransaktionEntity(id = 5, zweck = "Tanken", notiz = "Aral", betrag = "-120,00", datum = ticks(2026, Calendar.MARCH, 12)),
+            TransaktionEntity(id = 6, zweck = "Tanken", notiz = "Aral", betrag = "-100,00", datum = ticks(2026, Calendar.APRIL, 12)),
+            TransaktionEntity(id = 7, zweck = "Tanken", notiz = "Aral", betrag = "-80,00", datum = ticks(2026, Calendar.MAY, 12)),
+            TransaktionEntity(id = 8, zweck = "Tanken", notiz = "Aral", betrag = "-60,00", datum = ticks(2026, Calendar.JUNE, 12))
+        )
+
+        val rising = SpendingInsightsCalculator.buildCategoryTimelineForecast(
+            periodMode = com.example.easylife.data.util.InsightsPeriodMode.LAST_6_MONTHS,
+            periodTransactions = txs,
+            baselineSixMonthTransactions = txs,
+            selectedZweck = "Einkauf",
+            forecastSteps = 2,
+            nowMillis = nowMs
+        )
+        val risingForecasts = rising.bars.filter { it.isForecast }
+        assertEquals(2, risingForecasts.size)
+        assertTrue("Steigender Trend muss erkannt werden", rising.isRising)
+        assertTrue("1. Zukunfts-Balken muss über 160 € liegen", risingForecasts[0].amount > 160.0)
+        assertTrue("2. Zukunfts-Balken muss weiter steigen", risingForecasts[1].amount > risingForecasts[0].amount)
+
+        val falling = SpendingInsightsCalculator.buildCategoryTimelineForecast(
+            periodMode = com.example.easylife.data.util.InsightsPeriodMode.LAST_6_MONTHS,
+            periodTransactions = txs,
+            baselineSixMonthTransactions = txs,
+            selectedZweck = "Tanken",
+            forecastSteps = 2,
+            nowMillis = nowMs
+        )
+        val fallingForecasts = falling.bars.filter { it.isForecast }
+        assertEquals(2, fallingForecasts.size)
+        assertTrue("Fallender Trend muss erkannt werden", falling.isFalling)
+        assertTrue("1. Zukunfts-Balken muss unter 60 € liegen", fallingForecasts[0].amount < 60.0)
+        assertTrue("Prognose darf niemals negativ werden", fallingForecasts[1].amount >= 0.0)
+    }
 }

@@ -1,6 +1,8 @@
 package com.example.easylife.ui.screen
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.easylife.data.entity.TransaktionEntity
+import com.example.easylife.data.util.CategoryTimelineForecast
 import com.example.easylife.data.util.DateTimeUtils
 import com.example.easylife.data.util.FixedCostsCalculator
 import com.example.easylife.data.util.InsightsPeriodMode
@@ -73,6 +76,7 @@ fun SpendingInsightsScreen(
     val iconRules by TransactionIconRuleState.rules.collectAsState()
     var drilldownTitle by remember { mutableStateOf<String?>(null) }
     var drilldownItems by remember { mutableStateOf<List<TransaktionEntity>>(emptyList()) }
+    var drilldownForecast by remember { mutableStateOf<CategoryTimelineForecast?>(null) }
 
     val result = uiState.result
 
@@ -89,6 +93,9 @@ fun SpendingInsightsScreen(
                             contentDescription = "Zurück"
                         )
                     }
+                },
+                actions = {
+                    DiscreteModeTopBarAction()
                 }
             )
         }
@@ -161,7 +168,7 @@ fun SpendingInsightsScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        text = FixedCostsCalculator.formatEuro(result.totalExpenses),
+                                        text = discreteEuroText(FixedCostsCalculator.formatEuro(result.totalExpenses)),
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color(0xFFD32F2F)
@@ -177,6 +184,79 @@ fun SpendingInsightsScreen(
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     )
+                                }
+                            }
+                        }
+                    }
+
+                    // 1b. Interaktives Zweck-Trend & Zukunfts-Prognose Balkendiagramm (wie Wochentags-Chart + graue Prognosebalken)
+                    uiState.timelineForecast?.let { forecast ->
+                        item(key = "trend_forecast_chart", contentType = "forecast_chart") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Verlauf & Zukunfts-Prognose",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = "${forecast.zweckName} · ${forecast.subtitle}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        if (uiState.periodMode == InsightsPeriodMode.CURRENT_MONTH ||
+                                            uiState.periodMode == InsightsPeriodMode.LAST_MONTH
+                                        ) {
+                                            FilterChip(
+                                                selected = uiState.preferMonthlyInSingleMonth,
+                                                onClick = {
+                                                    viewModel.setPreferMonthlyInSingleMonth(!uiState.preferMonthlyInSingleMonth)
+                                                },
+                                                label = {
+                                                    Text(
+                                                        if (uiState.preferMonthlyInSingleMonth) "Monate" else "Wochen",
+                                                        style = MaterialTheme.typography.labelSmall
+                                                    )
+                                                }
+                                            )
+                                        }
+                                    }
+
+                                    // Zweck-Auswahl-Chips (Alle oder beliebiger Zweck)
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        item(key = "zweck_all") {
+                                            FilterChip(
+                                                selected = uiState.selectedTrendZweck == null,
+                                                onClick = { viewModel.selectTrendZweck(null) },
+                                                label = { Text("Alle", style = MaterialTheme.typography.labelSmall) }
+                                            )
+                                        }
+                                        items(
+                                            items = result.availableExpenseZwecke,
+                                            key = { "zweck_chip_$it" }
+                                        ) { zweck ->
+                                            FilterChip(
+                                                selected = uiState.selectedTrendZweck.equals(zweck, ignoreCase = true),
+                                                onClick = { viewModel.selectTrendZweck(zweck) },
+                                                label = { Text(zweck, style = MaterialTheme.typography.labelSmall) }
+                                            )
+                                        }
+                                    }
+
+                                    CategoryForecastBarChart(forecast = forecast)
                                 }
                             }
                         }
@@ -203,6 +283,7 @@ fun SpendingInsightsScreen(
                                 .clickable {
                                     drilldownTitle = "${merchant.displayName} (${merchant.visitCount}×)"
                                     drilldownItems = merchant.transactions
+                                    drilldownForecast = null
                                 },
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
@@ -276,6 +357,7 @@ fun SpendingInsightsScreen(
                                     .clickable {
                                         drilldownTitle = "Trend: ${trend.zweckName}"
                                         drilldownItems = trend.transactions
+                                        drilldownForecast = viewModel.buildForecastForZweck(trend.zweckName)
                                     },
                                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                             ) {
@@ -404,60 +486,247 @@ fun SpendingInsightsScreen(
         }
     }
 
-    // Drilldown-Dialog mit Einzelbuchungen
+    // Drilldown-Dialog mit Trend-Prognose-Diagramm & Einzelbuchungen
     if (drilldownTitle != null) {
         AlertDialog(
-            onDismissRequest = { drilldownTitle = null },
+            onDismissRequest = {
+                drilldownTitle = null
+                drilldownForecast = null
+            },
             title = { Text(drilldownTitle ?: "", fontWeight = FontWeight.Bold) },
             text = {
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = 340.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(drilldownItems, key = { it.id }) { tx ->
-                        val amt = com.example.easylife.data.util.SeriesDirtyFieldUpdater.parseGermanAmount(tx.betrag) ?: 0.0
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    drilldownForecast?.let { fc ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            TransactionIconBadge(
-                                zweck = tx.zweck,
-                                notiz = tx.notiz,
-                                isExpense = amt < 0.0,
-                                size = 32.dp,
-                                customRules = iconRules
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = tx.notiz?.takeIf { it.isNotBlank() } ?: tx.zweck ?: "Buchung",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                CategoryForecastBarChart(forecast = fc, compact = true)
+                            }
+                        }
+                    }
+
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 280.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(drilldownItems, key = { it.id }) { tx ->
+                            val amt = com.example.easylife.data.util.SeriesDirtyFieldUpdater.parseGermanAmount(tx.betrag) ?: 0.0
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TransactionIconBadge(
+                                    zweck = tx.zweck,
+                                    notiz = tx.notiz,
+                                    isExpense = amt < 0.0,
+                                    size = 32.dp,
+                                    customRules = iconRules
                                 )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = tx.notiz?.takeIf { it.isNotBlank() } ?: tx.zweck ?: "Buchung",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = tx.datumanzeige ?: DateTimeUtils.ticksToFormattedString(tx.datum),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text(
-                                    text = tx.datumanzeige ?: DateTimeUtils.ticksToFormattedString(tx.datum),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = discreteEuroText(FixedCostsCalculator.formatEuro(abs(amt))),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFD32F2F)
                                 )
                             }
-                            Text(
-                                text = FixedCostsCalculator.formatEuro(abs(amt)),
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFD32F2F)
-                            )
+                            HorizontalDivider(modifier = Modifier.padding(top = 6.dp))
                         }
-                        HorizontalDivider(modifier = Modifier.padding(top = 6.dp))
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { drilldownTitle = null }) {
+                TextButton(
+                    onClick = {
+                        drilldownTitle = null
+                        drilldownForecast = null
+                    }
+                ) {
                     Text("Schließen")
                 }
             }
         )
+    }
+}
+
+/**
+ * Balkendiagramm im Stil von „Ausgaben nach Wochentag“:
+ * Farbige Balken zeigen den bisherigen Verlauf, graue umrandete Balken (*) zeigen
+ * die berechnete Zukunfts-Prognose für den ausgewählten Zweck.
+ */
+@Composable
+private fun CategoryForecastBarChart(
+    forecast: CategoryTimelineForecast,
+    compact: Boolean = false
+) {
+    val isDiscrete = LocalDiscreteMode.current
+    val maxAmount = forecast.bars.maxOfOrNull { it.amount }?.coerceAtLeast(1.0) ?: 1.0
+    val chartHeight = if (compact) 104.dp else 128.dp
+    val maxBarHeightPx = if (compact) 58f else 76f
+    val forecastGray = Color(0xFF9E9E9E)
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(chartHeight),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            forecast.bars.forEach { bar ->
+                val ratio = if (bar.amount <= 0.0) 0.04f else (bar.amount / maxAmount).toFloat().coerceIn(0.06f, 1f)
+                val barShape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)
+                val amountLabel = when {
+                    isDiscrete -> "•••"
+                    bar.amount >= 1000.0 -> String.format(Locale.GERMAN, "%.1fk", bar.amount / 1000.0)
+                    bar.amount >= 1.0 -> "${bar.amount.toInt()}€"
+                    else -> "0€"
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = if (bar.isForecast && !isDiscrete) "~$amountLabel" else amountLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (bar.isForecast) forecastGray else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (bar.isForecast) FontWeight.Medium else FontWeight.Normal,
+                        maxLines = 1
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(if (forecast.bars.size >= 8) 18.dp else 22.dp)
+                            .height((maxBarHeightPx * ratio).dp)
+                            .clip(barShape)
+                            .background(
+                                when {
+                                    bar.isForecast -> forecastGray.copy(alpha = 0.42f)
+                                    bar.amount >= maxAmount * 0.99 -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                }
+                            )
+                            .then(
+                                if (bar.isForecast) {
+                                    Modifier.border(
+                                        BorderStroke(1.dp, forecastGray.copy(alpha = 0.85f)),
+                                        barShape
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = bar.shortLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (bar.isForecast) FontWeight.SemiBold else FontWeight.Bold,
+                        color = if (bar.isForecast) forecastGray else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        // Legende + berechnete Trend-Zusammenfassung
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
+                    )
+                    Text(
+                        text = "Bisher",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(forecastGray.copy(alpha = 0.45f))
+                            .border(1.dp, forecastGray, RoundedCornerShape(3.dp))
+                    )
+                    Text(
+                        text = "Zukunft (Prognose*)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = forecastGray,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+
+        val trendColor = when {
+            forecast.isRising -> Color(0xFFD32F2F)
+            forecast.isFalling -> Color(0xFF2E7D32)
+            else -> MaterialTheme.colorScheme.primary
+        }
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = trendColor.copy(alpha = 0.11f),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = if (isDiscrete) "Trend-Verlauf aktiv" else forecast.trendDirectionLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = trendColor,
+                    modifier = Modifier.weight(1f)
+                )
+                if (!isDiscrete && forecast.nextForecastAmount > 0.0) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Nächster Schritt: ~${FixedCostsCalculator.formatEuro(forecast.nextForecastAmount)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
     }
 }
