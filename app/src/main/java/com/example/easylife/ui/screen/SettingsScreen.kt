@@ -1048,11 +1048,12 @@ private val betaFeatureCatalog: List<BetaFeatureSpec> = listOf(
         summary = "Restgeld, wichtigstes Budget und häufige Buchungen direkt vom Android-Startbildschirm aus bedienen.",
         icon = Icons.Default.Widgets,
         subFeatures = listOf(
-            "Android-Startbildschirm-Widget (Jetpack Glance) mit Restgeld & Budget-Balken",
+            "Android-Startbildschirm-Widget mit Restgeld & Budget-Balken",
             "Direkt-Buttons für „+ Buchung“ und „Bon scannen“ vom Startbildschirm",
             "1-Tipp-Schnellbuchungen / Favoriten-Vorlagen (z. B. Bäcker, Kantine, Tanken)",
             "Konfigurierbare Widget-Ansicht inkl. optionalem Diskret-Modus"
-        )
+        ),
+        route = "beta_widget_quick_actions"
     ),
     BetaFeatureSpec(
         id = "privacy_security",

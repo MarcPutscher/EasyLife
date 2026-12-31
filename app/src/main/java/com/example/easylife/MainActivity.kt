@@ -15,10 +15,13 @@ import com.example.easylife.data.repository.StylingThemeState
 import com.example.easylife.data.util.CustomIconStorage
 import com.example.easylife.data.util.ExtraInfoState
 import com.example.easylife.data.util.IncomingReceiptPayload
+import com.example.easylife.data.util.QuickBookingTemplateState
 import com.example.easylife.data.util.ReceiptArchiveStorage
 import com.example.easylife.data.util.ReceiptScannerHelper
 import com.example.easylife.data.util.SharedReceiptBridge
 import com.example.easylife.data.util.TransactionIconRuleState
+import com.example.easylife.data.util.WidgetLaunchAction
+import com.example.easylife.data.util.WidgetLaunchBridge
 import com.example.easylife.ui.screen.MasterFinancialBookScreen
 import com.example.easylife.ui.theme.EasyLifeTheme
 
@@ -31,6 +34,7 @@ class MainActivity : ComponentActivity() {
         TransactionIconRuleState.init(applicationContext)
         CustomIconStorage.init(applicationContext)
         ReceiptArchiveStorage.init(applicationContext)
+        QuickBookingTemplateState.init(applicationContext)
 
         if (savedInstanceState == null) {
             handleIncomingReceiptIntent(intent)
@@ -56,6 +60,29 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIncomingReceiptIntent(intent: Intent?) {
         if (intent == null) return
+
+        // Deep-Link-Aktionen vom Startbildschirm-Widget (+ Buchung, Bon scannen, 1-Tipp-Vorlage)
+        when (intent.getStringExtra(WidgetLaunchBridge.EXTRA_WIDGET_ACTION)) {
+            WidgetLaunchBridge.ACTION_OPEN_ADD_BOOKING -> {
+                WidgetLaunchBridge.submit(WidgetLaunchAction.OpenAddBooking)
+                intent.removeExtra(WidgetLaunchBridge.EXTRA_WIDGET_ACTION)
+                return
+            }
+            WidgetLaunchBridge.ACTION_OPEN_SCANNER -> {
+                WidgetLaunchBridge.submit(WidgetLaunchAction.OpenReceiptScanner)
+                intent.removeExtra(WidgetLaunchBridge.EXTRA_WIDGET_ACTION)
+                return
+            }
+            WidgetLaunchBridge.ACTION_APPLY_TEMPLATE -> {
+                val templateId = intent.getStringExtra(WidgetLaunchBridge.EXTRA_QUICK_TEMPLATE_ID)
+                if (!templateId.isNullOrBlank()) {
+                    WidgetLaunchBridge.submit(WidgetLaunchAction.ApplyQuickTemplate(templateId))
+                }
+                intent.removeExtra(WidgetLaunchBridge.EXTRA_WIDGET_ACTION)
+                return
+            }
+        }
+
         val action = intent.action ?: return
         val mimeType = intent.type
 

@@ -90,6 +90,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -105,14 +106,18 @@ import com.example.easylife.data.util.DateTimeUtils
 import com.example.easylife.data.util.ExtraInfoState
 import com.example.easylife.data.util.GroupingMode
 import com.example.easylife.data.util.HomeViewPeriod
+import com.example.easylife.data.util.QuickBookingTemplateState
 import com.example.easylife.data.util.SearchFilterConfig
 import com.example.easylife.data.util.SharedReceiptBridge
 import com.example.easylife.data.util.TransactionIconRuleState
+import com.example.easylife.data.util.WidgetLaunchAction
+import com.example.easylife.data.util.WidgetLaunchBridge
 import com.example.easylife.ui.components.EasyLifeTopBar
 import com.example.easylife.ui.components.TransactionIconBadge
 import com.example.easylife.ui.viewmodel.AccountFilter
 import com.example.easylife.ui.viewmodel.SaldoUiState
 import com.example.easylife.ui.viewmodel.TransaktionViewModel
+import com.example.easylife.widget.EasyLifeAppWidgetProvider
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.Date
@@ -144,6 +149,10 @@ fun TransaktionenScreen(
     val pendingReceiptDraft by SharedReceiptBridge.pendingDraft.collectAsState()
     val reviewQueue by SharedReceiptBridge.reviewQueue.collectAsState()
     val splitSavedMessage by SharedReceiptBridge.splitSavedMessage.collectAsState()
+    val quickTemplates by QuickBookingTemplateState.templates.collectAsState()
+    val widgetConfig by QuickBookingTemplateState.widgetConfig.collectAsState()
+    val pendingWidgetAction by WidgetLaunchBridge.pendingAction.collectAsState()
+    val context = LocalContext.current
 
     LaunchedEffect(pendingReceiptDraft) {
         if (pendingReceiptDraft != null) {
@@ -154,6 +163,23 @@ fun TransaktionenScreen(
     LaunchedEffect(reviewQueue.hasActiveEntry) {
         if (reviewQueue.hasActiveEntry) {
             viewModel.openCreateBottomSheet()
+        }
+    }
+
+    LaunchedEffect(pendingWidgetAction) {
+        when (val action = pendingWidgetAction) {
+            WidgetLaunchAction.OpenAddBooking,
+            WidgetLaunchAction.OpenReceiptScanner -> {
+                WidgetLaunchBridge.consume()
+                viewModel.openCreateBottomSheet()
+            }
+            is WidgetLaunchAction.ApplyQuickTemplate -> {
+                WidgetLaunchBridge.consume()
+                QuickBookingTemplateState.findById(action.templateId)?.let { tpl ->
+                    SharedReceiptBridge.startReviewQueue(QuickBookingTemplateState.toReviewQueue(tpl))
+                } ?: viewModel.openCreateBottomSheet()
+            }
+            null -> Unit
         }
     }
 
@@ -671,6 +697,50 @@ fun TransaktionenScreen(
                     }
                 }
 
+                // 4b. Kompakte 1-Tipp-Schnellbuchungs-Leiste (nur wenn Vorlagen existieren & aktiviert)
+                if (widgetConfig.showQuickBarOnHome && quickTemplates.isNotEmpty()) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(
+                            items = quickTemplates,
+                            key = { "quick_${it.id}" }
+                        ) { tpl ->
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                                modifier = Modifier.clickable {
+                                    SharedReceiptBridge.startReviewQueue(
+                                        QuickBookingTemplateState.toReviewQueue(tpl)
+                                    )
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    TransactionIconBadge(
+                                        zweck = tpl.zweck.ifBlank { tpl.label },
+                                        notiz = tpl.notiz.ifBlank { tpl.label },
+                                        isExpense = tpl.isExpense,
+                                        customRules = iconRules,
+                                        size = 20.dp
+                                    )
+                                    Text(
+                                        text = if (tpl.amountText.isNotBlank()) "${tpl.label} · ${tpl.amountText} €" else tpl.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // 5. Summenrechner-Leiste (nur wenn über Menü aktiviert)
                 AnimatedVisibility(visible = calculatorState.isEnabled) {
                     val calcColor = when {
@@ -1175,6 +1245,7 @@ fun TransaktionenScreen(
                         balanceVisibilityChanged = balanceVisibilityChanged,
                         keepBottomSheetOpen = hasMoreInQueue,
                         onSaved = {
+                            EasyLifeAppWidgetProvider.requestRefresh(context)
                             if (queueActive) {
                                 val nextQueue = SharedReceiptBridge.advanceReviewQueue()
                                 if (nextQueue.hasActiveEntry) {
@@ -1196,6 +1267,7 @@ fun TransaktionenScreen(
                 },
                 onDelete = { id, orderId, deleteEntireSeries ->
                     viewModel.softDeleteTransaction(id, orderId, deleteEntireSeries)
+                    EasyLifeAppWidgetProvider.requestRefresh(context)
                 },
                 onDeleteSeriesFromDate = { orderPrefix, fromTicks ->
                     viewModel.softDeleteOrderSeriesFromDate(orderPrefix, fromTicks)

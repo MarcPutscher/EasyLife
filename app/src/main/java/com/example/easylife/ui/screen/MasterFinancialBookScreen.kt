@@ -38,6 +38,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -79,6 +81,19 @@ fun MasterFinancialBookScreen() {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    val pendingWidgetAction by com.example.easylife.data.util.WidgetLaunchBridge.pendingAction.collectAsState()
+
+    LaunchedEffect(pendingWidgetAction) {
+        if (pendingWidgetAction != null && currentRoute != BottomNavItem.Home.route) {
+            navController.navigate(BottomNavItem.Home.route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
 
     val bottomNavItems = listOf(
         BottomNavItem.Home,
@@ -178,6 +193,21 @@ fun MasterFinancialBookScreen() {
             composable("beta_receipt_archive") {
                 ReceiptArchiveScreen(
                     onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            composable("beta_widget_quick_actions") {
+                WidgetAndQuickBookingScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onApplyTemplateToHome = {
+                        navController.navigate(BottomNavItem.Home.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
                 )
             }
 

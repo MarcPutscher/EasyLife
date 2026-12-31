@@ -146,7 +146,7 @@ Alle 6 folgenden Funktionen sind bereits als eigener Einstiegs-Bereich **„Beta
   - Unit-Tests: `ReceiptArchiveCalculatorUnitTest.kt`
 
 ### 4. Startbildschirm-Widget & 1-Tipp
-- **Status:** [ ] Geplant (Einstiegs-Button in Optionen vorhanden)
+- **Status:** [x] Fertiggestellt (`EasyLifeAppWidgetProvider.kt`, `widget_easylife.xml`, `QuickBookingTemplateState.kt`, `WidgetAndQuickBookingScreen.kt`, Route `beta_widget_quick_actions`, `QuickBookingTemplateUnitTest.kt`)
 - **Unterfunktionen:**
   - **Android-Startbildschirm-Widget (Jetpack Glance):** Kompakte & mittlere Widget-Größen mit aktuellem Restgeld (Konto / Bar / Gesamt), Fortschrittsbalken des wichtigsten Budgets sowie Direkt-Buttons für *„+ Buchung“* und *„Bon scannen“*
   - **1-Tipp-Schnellbuchungen (Vorlagen / Favoriten):** Eigene Vorlagen anlegen (z. B. *„Bäcker – 3,50 € – Bar“*, *„Kantine – 6,50 €“*, *„Tanken – 60 €“*) inkl. Icon-Vorschau; 1 Tipp öffnet vorausgefülltes Formular oder bucht direkt
