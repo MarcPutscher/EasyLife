@@ -121,7 +121,7 @@ Alle 6 folgenden Funktionen sind bereits als eigener Einstiegs-Bereich **„Beta
   - Unit-Tests: `FixedCostsCalculatorUnitTest.kt`
 
 ### 2. Top-Händler & Ausgaben-Insights
-- **Status:** [ ] Geplant (Einstiegs-Button in Optionen vorhanden)
+- **Status:** [x] Fertiggestellt (`SpendingInsightsCalculator.kt`, `SpendingInsightsViewModel.kt`, `SpendingInsightsScreen.kt`, Route `beta_spending_insights`, `SpendingInsightsCalculatorUnitTest.kt`)
 - **Unterfunktionen:**
   - Top-5 / Top-10 Händler & Unternehmen des ausgewählten Monats oder Jahres (mit echten Marken-Logos, Anzahl Besuche, Gesamtsumme & Durchschnittsbetrag pro Einkauf)
   - Automatische Trend-Hinweise gegen den eigenen 3- bzw. 6-Monats-Durchschnitt (z. B. *„Einkauf liegt diesen Monat 12 % unter deinem Schnitt“* oder *„Tanken +18 % über dem Schnitt“*)

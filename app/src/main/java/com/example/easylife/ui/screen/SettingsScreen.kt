@@ -1026,7 +1026,8 @@ private val betaFeatureCatalog: List<BetaFeatureSpec> = listOf(
             "Besuchsanzahl, Gesamtsumme & Durchschnittsbon pro Händler",
             "Automatische Trend-Hinweise im Vergleich zum 3-/6-Monats-Schnitt",
             "Wochentags-Auswertung & Direkt-Drilldown zu allen Einzelbuchungen"
-        )
+        ),
+        route = "beta_spending_insights"
     ),
     BetaFeatureSpec(
         id = "receipt_warranty_archive",

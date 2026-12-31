@@ -169,6 +169,12 @@ fun MasterFinancialBookScreen() {
                 )
             }
 
+            composable("beta_spending_insights") {
+                SpendingInsightsScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
             composable("help_guide") {
                 HelpGuideScreen(
                     onNavigateBack = { navController.popBackStack() },
