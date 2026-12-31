@@ -100,6 +100,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.example.easylife.data.entity.TransaktionWithZweck
+import com.example.easylife.data.util.BackupAndBudgetAutomationHelper
 import com.example.easylife.data.util.BudgetHealth
 import com.example.easylife.data.util.CustomTransactionIconRule
 import com.example.easylife.data.util.DateTimeUtils
@@ -1247,6 +1248,9 @@ fun TransaktionenScreen(
                         keepBottomSheetOpen = hasMoreInQueue,
                         onSaved = {
                             EasyLifeAppWidgetProvider.requestRefresh(context)
+                            coroutineScope.launch {
+                                BackupAndBudgetAutomationHelper.checkAndNotifyBudgetAlerts(context)
+                            }
                             if (queueActive) {
                                 val nextQueue = SharedReceiptBridge.advanceReviewQueue()
                                 if (nextQueue.hasActiveEntry) {

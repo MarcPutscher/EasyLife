@@ -217,6 +217,12 @@ fun MasterFinancialBookScreen() {
                 )
             }
 
+            composable("beta_automation_settings") {
+                AutomationSettingsScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
             composable("help_guide") {
                 HelpGuideScreen(
                     onNavigateBack = { navController.popBackStack() },

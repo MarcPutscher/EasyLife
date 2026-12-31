@@ -21,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.easylife.data.repository.StylingThemeState
+import com.example.easylife.data.util.AutomationSettingsState
+import com.example.easylife.data.util.BackupAndBudgetAutomationHelper
 import com.example.easylife.data.util.CustomIconStorage
 import com.example.easylife.data.util.DeviceAuthHelper
 import com.example.easylife.data.util.ExtraInfoState
@@ -49,6 +51,7 @@ class MainActivity : ComponentActivity() {
         ReceiptArchiveStorage.init(applicationContext)
         QuickBookingTemplateState.init(applicationContext)
         PrivacySettingsState.init(applicationContext)
+        AutomationSettingsState.init(applicationContext)
 
         if (savedInstanceState == null) {
             handleIncomingReceiptIntent(intent)
@@ -69,6 +72,10 @@ class MainActivity : ComponentActivity() {
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 }
+            }
+
+            LaunchedEffect(Unit) {
+                BackupAndBudgetAutomationHelper.checkBackupReminderOrAutoBackupOnStartup(applicationContext)
             }
 
             LaunchedEffect(isAppLocked) {

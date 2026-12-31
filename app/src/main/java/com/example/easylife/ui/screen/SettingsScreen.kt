@@ -1078,7 +1078,8 @@ private val betaFeatureCatalog: List<BetaFeatureSpec> = listOf(
             "Optionales automatisches Ordner-Backup (SAF) inkl. Backup-Rotation",
             "Budget-Warnungen per Benachrichtigung bei 80 % (Vorwarnung) und 100 %",
             "Optionaler Restbudget-Übertrag (Rollover) in den Folgemonat"
-        )
+        ),
+        route = "beta_automation_settings"
     )
 )
 

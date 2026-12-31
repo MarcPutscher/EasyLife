@@ -168,7 +168,7 @@ Alle 6 folgenden Funktionen sind bereits als eigener Einstiegs-Bereich **„Beta
   - Lifecycle-Observer (`ProcessLifecycleOwner` / `onStop`+`onStart`) für den Sperr-Overlay und `window.setFlags(FLAG_SECURE, FLAG_SECURE)` in `MainActivity.kt`
 
 ### 6. Automatische Backup-Erinnerung & Budget-Warnung
-- **Status:** [ ] Geplant (Einstiegs-Button in Optionen vorhanden)
+- **Status:** [x] Fertiggestellt (`BudgetAlertEvaluator.kt`, `BackupAndBudgetAutomationHelper.kt`, `AutomationSettingsScreen.kt`, Route `beta_automation_settings`, SAF-Auto-Backup mit Rotation, 80 %/100 % Budget-Warnungen, Rollover, `BudgetAlertEvaluatorUnitTest.kt`)
 - **Unterfunktionen:**
   - **Regelmäßige Backup-Erinnerung:** Konfigurierbares Intervall (z. B. wöchentlich / alle 14 Tage / monatlich) mit lokaler Benachrichtigung & 1-Tipp-Sprung direkt zum Backup-Export
   - **Optionales automatisches Ordner-Backup:** Einmalig vom Nutzer gewählter Zielordner über Android SAF (`OpenDocumentTree` + `takePersistableUriPermission`), in den EasyLife im Hintergrund regelmäßig eine saubere WAL-gecheckpointete `.db`-Sicherung ablegt (inkl. Rotation, z. B. letzte 5 Backups behalten)
