@@ -1039,7 +1039,8 @@ private val betaFeatureCatalog: List<BetaFeatureSpec> = listOf(
             "Vollbild-Vorschau mit Zoom & Teilen-Funktion für Reklamation oder Steuer",
             "Garantie-Markierung mit Ablaufdatum & eigener Garantie-Übersicht",
             "Suche nach Händler, Zweck oder Datum inkl. automatischer Aufräum-Logik"
-        )
+        ),
+        route = "beta_receipt_archive"
     ),
     BetaFeatureSpec(
         id = "widget_quick_actions",

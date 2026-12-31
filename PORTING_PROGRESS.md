@@ -133,7 +133,7 @@ Alle 6 folgenden Funktionen sind bereits als eigener Einstiegs-Bereich **„Beta
   - Unit-Tests: `SpendingInsightsCalculatorUnitTest.kt`
 
 ### 3. Beleg- & Garantie-Archiv
-- **Status:** [ ] Geplant (Einstiegs-Button in Optionen vorhanden)
+- **Status:** [x] Fertiggestellt (`ReceiptArchiveStorage.kt`, `ReceiptArchiveScreen.kt`, Route `beta_receipt_archive`, Buchungs- & Scanner-Integration, `ReceiptArchiveUnitTest.kt`)
 - **Unterfunktionen:**
   - Optionale Schaltfläche beim Kassenbon-Scannen & in den Buchungsdetails: *„Bon-Foto als Beleg anhängen“* (auch nachträglich aus Kamera, Galerie oder PDF-Seite)
   - Platzsparende lokale WebP-Kompression (~80–150 KB pro Beleg) im internen App-Ordner (`files/receipts/`), 100 % offline

@@ -9,4 +9,7 @@
     <cache-path
         name="updates"
         path="updates/" />
+    <files-path
+        name="receipt_archive"
+        path="receipt_archive/" />
 </paths>

@@ -86,6 +86,7 @@ import com.example.easylife.data.dao.EasyLifeDatabase
 import com.example.easylife.data.entity.ReceiptItemRuleEntity
 import com.example.easylife.data.util.ExtraInfoState
 import com.example.easylife.data.util.IncomingReceiptPayload
+import com.example.easylife.data.util.ReceiptArchiveStorage
 import com.example.easylife.data.util.ReceiptItemConfidence
 import com.example.easylife.data.util.ReceiptParseResult
 import com.example.easylife.data.util.ReceiptParser
@@ -119,12 +120,14 @@ fun ReceiptScannerButton(
     var scanProgressText by remember { mutableStateOf("Kassenzettel wird gelesen...") }
     var scanError by remember { mutableStateOf<String?>(null) }
     var parsedResult by remember { mutableStateOf<ReceiptParseResult?>(null) }
+    var lastScannedUri by remember { mutableStateOf<Uri?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var pendingScanParts by remember { mutableStateOf<List<Pair<Uri, String>>>(emptyList()) }
     var showMultiPartDialog by remember { mutableStateOf(false) }
 
     fun processParts(parts: List<Pair<Uri, String>>) {
         if (parts.isEmpty()) return
+        lastScannedUri = parts.first().first
         showMultiPartDialog = false
         isScanning = true
         scanError = null
@@ -536,6 +539,7 @@ fun ReceiptScannerButton(
         ReceiptPreviewConfirmDialog(
             result = currentResult,
             defaultZweckHint = defaultZweckHint,
+            sourceReceiptUri = lastScannedUri,
             onDismiss = { parsedResult = null },
             onConfirmQueue = { queue, rulesToSave ->
                 parsedResult = null
@@ -570,12 +574,18 @@ fun IncomingSharedReceiptOverlay(
     var scanProgressMessage by remember { mutableStateOf("Geteilter Kassenbon wird offline ausgelesen...") }
     var scanError by remember { mutableStateOf<String?>(null) }
     var parsedResult by remember { mutableStateOf<ReceiptParseResult?>(null) }
+    var lastSharedUri by remember { mutableStateOf<Uri?>(null) }
 
     LaunchedEffect(incomingPayload) {
         val payload = incomingPayload ?: return@LaunchedEffect
         SharedReceiptBridge.consumeIncoming()
         scanError = null
         parsedResult = null
+        lastSharedUri = when (payload) {
+            is IncomingReceiptPayload.MediaUri -> payload.uri
+            is IncomingReceiptPayload.MultipleMediaUris -> payload.items.firstOrNull()?.first
+            is IncomingReceiptPayload.PlainText -> null
+        }
         isScanning = true
         scanProgressMessage = "Geteilter Kassenbon wird offline ausgelesen..."
 
@@ -667,6 +677,7 @@ fun IncomingSharedReceiptOverlay(
         ReceiptPreviewConfirmDialog(
             result = currentResult,
             defaultZweckHint = null,
+            sourceReceiptUri = lastSharedUri,
             onDismiss = { parsedResult = null },
             onConfirmQueue = { queue, rulesToSave ->
                 parsedResult = null
@@ -698,11 +709,14 @@ fun IncomingSharedReceiptOverlay(
 fun ReceiptPreviewConfirmDialog(
     result: ReceiptParseResult,
     defaultZweckHint: String? = null,
+    sourceReceiptUri: Uri? = null,
     onDismiss: () -> Unit,
     onConfirmQueue: (queue: ReceiptReviewQueueState, rulesToSave: List<ReceiptItemRuleEntity>) -> Unit
 ) {
     val context = LocalContext.current
+    val dialogScope = rememberCoroutineScope()
     val showExtraInfo by ExtraInfoState.showExtraInfo.collectAsState()
+    var saveToArchive by remember(result, sourceReceiptUri) { mutableStateOf(false) }
 
     var availableZwecke by remember { mutableStateOf<List<String>>(emptyList()) }
     var learnedRules by remember { mutableStateOf<List<ReceiptItemRuleEntity>>(emptyList()) }
@@ -1492,6 +1506,34 @@ fun ReceiptPreviewConfirmDialog(
                     }
                 }
 
+                // Optional: Bon-Foto direkt im lokalen Beleg- & Garantie-Archiv speichern
+                if (sourceReceiptUri != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { saveToArchive = !saveToArchive }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = saveToArchive,
+                            onCheckedChange = { saveToArchive = it }
+                        )
+                        Column {
+                            Text(
+                                text = "Foto im Beleg-Archiv speichern",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Platzsparend als lokales WebP (für Garantie & Nachweise)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
                 // Optionaler Roh-Text-Blick zum Gegenprüfen (nur bei aktivierten „Zusätzlichen Infos“)
                 if (showExtraInfo) {
                     Surface(
@@ -1536,10 +1578,35 @@ fun ReceiptPreviewConfirmDialog(
             }
         },
         confirmButton = {
+            val archiveIfRequested = {
+                val uriToArchive = sourceReceiptUri
+                if (saveToArchive && uriToArchive != null) {
+                    val archiveTitle = result.merchantName?.takeIf { it.isNotBlank() }
+                        ?: defaultZweck.takeIf { it.isNotBlank() }
+                        ?: "Kassenbon"
+                    val archiveAmount = editedAmount.trim().let { if (it.isNotBlank()) "$it €" else "" }
+                    val purchaseMillis = (if (applyDetectedDate) result.detectedDate?.time else null)
+                        ?: System.currentTimeMillis()
+                    dialogScope.launch(Dispatchers.IO) {
+                        ReceiptArchiveStorage.saveReceiptFromUri(
+                            context = context,
+                            uri = uriToArchive,
+                            title = archiveTitle,
+                            zweckName = defaultZweck,
+                            amountText = archiveAmount,
+                            purchaseDateMillis = purchaseMillis,
+                            warrantyMonths = 0,
+                            note = editedNote.trim()
+                        )
+                    }
+                }
+            }
+
             if (hasLineItems) {
                 Button(
                     enabled = groupedPreview.isNotEmpty() && !isEditedTotalInvalid,
                     onClick = {
+                        archiveIfRequested()
                         val dateToApply = if (applyDetectedDate) result.detectedDate else null
                         val queue = SplitReceiptCalculator.buildReviewQueue(
                             groups = groupedPreview,
@@ -1558,6 +1625,7 @@ fun ReceiptPreviewConfirmDialog(
             } else {
                 Button(
                     onClick = {
+                        archiveIfRequested()
                         val entry = ReceiptQueueEntry(
                             zweckName = defaultZweck.takeIf { it.isNotBlank() },
                             amountText = editedAmount.trim().takeIf { it.isNotBlank() },

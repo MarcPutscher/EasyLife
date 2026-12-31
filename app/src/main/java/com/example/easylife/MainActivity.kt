@@ -15,6 +15,7 @@ import com.example.easylife.data.repository.StylingThemeState
 import com.example.easylife.data.util.CustomIconStorage
 import com.example.easylife.data.util.ExtraInfoState
 import com.example.easylife.data.util.IncomingReceiptPayload
+import com.example.easylife.data.util.ReceiptArchiveStorage
 import com.example.easylife.data.util.ReceiptScannerHelper
 import com.example.easylife.data.util.SharedReceiptBridge
 import com.example.easylife.data.util.TransactionIconRuleState
@@ -29,6 +30,7 @@ class MainActivity : ComponentActivity() {
         ExtraInfoState.init(applicationContext)
         TransactionIconRuleState.init(applicationContext)
         CustomIconStorage.init(applicationContext)
+        ReceiptArchiveStorage.init(applicationContext)
 
         if (savedInstanceState == null) {
             handleIncomingReceiptIntent(intent)

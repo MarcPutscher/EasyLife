@@ -175,6 +175,12 @@ fun MasterFinancialBookScreen() {
                 )
             }
 
+            composable("beta_receipt_archive") {
+                ReceiptArchiveScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
             composable("help_guide") {
                 HelpGuideScreen(
                     onNavigateBack = { navController.popBackStack() },
