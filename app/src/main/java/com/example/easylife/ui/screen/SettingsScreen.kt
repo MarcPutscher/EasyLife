@@ -1065,7 +1065,8 @@ private val betaFeatureCatalog: List<BetaFeatureSpec> = listOf(
             "Einstellbare Sperr-Verzögerung beim App-Wechsel (sofort / 1 Min / 5 Min)",
             "Diskret-Modus (Auge-Icon in der TopBar) zum Ausblenden aller Beträge (•••,•• €)",
             "Optionaler App-Switcher- & Screenshot-Schutz (FLAG_SECURE)"
-        )
+        ),
+        route = "beta_privacy_security"
     ),
     BetaFeatureSpec(
         id = "auto_backup_budget_alerts",

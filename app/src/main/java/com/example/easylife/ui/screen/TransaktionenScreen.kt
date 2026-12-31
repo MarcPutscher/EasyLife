@@ -233,6 +233,7 @@ fun TransaktionenScreen(
                 title = "EasyLife",
                 subtitle = if (showExtraInfo) "· ${lazyPagingItems.itemCount} Einträge" else null,
                 actions = {
+                    DiscreteModeTopBarAction(modifier = Modifier.size(36.dp))
                     IconButton(
                         onClick = { isSearchExpanded = !isSearchExpanded },
                         modifier = Modifier.size(36.dp)
@@ -1350,7 +1351,7 @@ fun SaldoHeaderCard(
                 }
 
                 Text(
-                    text = String.format(Locale.GERMANY, "%.2f €", saldoUiState.mainSaldo),
+                    text = discreteEuroText(String.format(Locale.GERMANY, "%.2f €", saldoUiState.mainSaldo)),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = mainSaldoColor
@@ -1391,7 +1392,7 @@ fun SaldoHeaderCard(
 
                         val letterColor = if (saldoUiState.letterSaldo < 0) Color(0xFFD32F2F) else Color(0xFF2E7D32)
                         Text(
-                            text = String.format(Locale.GERMANY, "%.2f €", saldoUiState.letterSaldo),
+                            text = discreteEuroText(String.format(Locale.GERMANY, "%.2f €", saldoUiState.letterSaldo)),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = letterColor
@@ -1532,7 +1533,7 @@ fun TransaktionRow(
                 }
 
                 Text(
-                    text = "$betragStr €",
+                    text = discreteEuroText("$betragStr €"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = amountColor

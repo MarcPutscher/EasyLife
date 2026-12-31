@@ -211,6 +211,12 @@ fun MasterFinancialBookScreen() {
                 )
             }
 
+            composable("beta_privacy_security") {
+                PrivacySecurityScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
             composable("help_guide") {
                 HelpGuideScreen(
                     onNavigateBack = { navController.popBackStack() },

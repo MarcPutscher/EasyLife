@@ -119,6 +119,7 @@ fun BalanceScreen(
                 title = "Bilanz",
                 subtitle = "· ${uiState.periodTitle}",
                 actions = {
+                    DiscreteModeTopBarAction()
                     IconButton(onClick = { viewModel.toggleChartsMode() }) {
                         Icon(
                             imageVector = if (uiState.isChartsMode) Icons.Default.TableRows else Icons.Default.BarChart,
@@ -445,7 +446,7 @@ private fun BalanceChart1Card(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("${item.zweckName} (${item.count})", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-                        Text(BalanceCalculator.formatEuro(item.sum), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = barColor)
+                        Text(discreteEuro(item.sum), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = barColor)
                     }
                     Box(
                         modifier = Modifier
@@ -472,7 +473,7 @@ private fun BalanceChart1Card(
             ) {
                 Text("Kategorien: ${items.size}", style = MaterialTheme.typography.labelMedium)
                 Text(
-                    text = "Summe: ${BalanceCalculator.formatEuro(gesamtRestgeld)}",
+                    text = "Summe: ${discreteEuro(gesamtRestgeld)}",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = amountEvaluationColor(gesamtRestgeld)
@@ -538,7 +539,7 @@ private fun BalanceChart2Card(
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                text = BalanceCalculator.formatEuro(amount),
+                                text = discreteEuro(amount),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
                                 color = color
@@ -570,7 +571,7 @@ private fun BalanceChart2Card(
             ) {
                 Text("Anzahl: ${transactions.size}", style = MaterialTheme.typography.labelMedium)
                 Text(
-                    text = "Summe: ${BalanceCalculator.formatEuro(sum)}",
+                    text = "Summe: ${discreteEuro(sum)}",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = amountEvaluationColor(sum)
@@ -753,7 +754,7 @@ private fun BalanceSummaryHeaderCard(
                     )
                 }
                 Text(
-                    text = BalanceCalculator.formatEuro(gesamtRestgeld),
+                    text = discreteEuro(gesamtRestgeld),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = amountEvaluationColor(gesamtRestgeld)
@@ -790,7 +791,7 @@ private fun MiniBalanceMetric(
             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
         )
         Text(
-            text = BalanceCalculator.formatEuro(amount),
+            text = discreteEuro(amount),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             color = amountEvaluationColor(amount)
@@ -853,7 +854,7 @@ private fun BucketDetailCard(
                             modifier = Modifier.width(44.dp)
                         )
                         Text(
-                            text = BalanceCalculator.formatEuro(item.sum),
+                            text = discreteEuro(item.sum),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = amountEvaluationColor(item.sum),
@@ -885,7 +886,7 @@ private fun BucketDetailCard(
                                             modifier = Modifier.weight(1f)
                                         )
                                         Text(
-                                            text = "${tx.betrag ?: "0,00"} €",
+                                            text = discreteEuroText("${tx.betrag ?: "0,00"} €"),
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Medium
                                         )
@@ -911,7 +912,7 @@ private fun BucketDetailCard(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = BalanceCalculator.formatEuro(summary.total),
+                    text = discreteEuro(summary.total),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = amountEvaluationColor(summary.total)
@@ -943,7 +944,7 @@ private fun GroupRestRowCard(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = BalanceCalculator.formatEuro(amount),
+                text = discreteEuro(amount),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = amountEvaluationColor(amount)

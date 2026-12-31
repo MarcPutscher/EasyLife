@@ -157,7 +157,7 @@ Alle 6 folgenden Funktionen sind bereits als eigener Einstiegs-Bereich **„Beta
   - Deep-Link-Intent-Extras (`EXTRA_OPEN_ADD_BOOKING`, `EXTRA_OPEN_SCANNER`, `EXTRA_TEMPLATE_ID`) in `MainActivity.kt`
 
 ### 5. Privatsphäre & Sicherheit
-- **Status:** [ ] Geplant (Einstiegs-Button in Optionen vorhanden)
+- **Status:** [x] Fertiggestellt (`PrivacySettingsState.kt`, `PrivacySecurityScreen.kt`, Route `beta_privacy_security`, Biometrie/PIN-Sperre, `FLAG_SECURE`, Diskret-Modus-Auge auf Home/Bilanz/Vergleich, `PrivacySettingsUnitTest.kt`)
 - **Unterfunktionen:**
   - **Biometrie- & PIN-App-Sperre:** Fingerabdruck, Gesichtserkennung oder Geräte-PIN beim Öffnen der App (mit konfigurierbarer Sperr-Verzögerung beim App-Wechsel: sofort / nach 1 Min / nach 5 Min)
   - **Diskret-Modus (Beträge verschleiern):** 1-Tipp-Schalter (Auge-Icon in der TopBar auf Home/Bilanz/Vergleich), der alle Euro-Summen und Salden sofort als `•••,•• €` maskiert — ideal, wenn jemand kurz mit aufs Handy schaut

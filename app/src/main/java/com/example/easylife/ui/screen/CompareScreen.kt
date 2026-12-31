@@ -104,6 +104,7 @@ fun CompareScreen(
             EasyLifeTopBar(
                 title = "Vergleich & Statistik",
                 actions = {
+                    DiscreteModeTopBarAction()
                     if (uiState.profiles.size > 1) {
                         Box {
                             TextButton(onClick = { profileMenuExpanded = true }) {
@@ -520,7 +521,7 @@ private fun CompareMetricRowCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = BalanceCalculator.formatEuro(row.valueA),
+                        text = discreteEuro(row.valueA),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
@@ -535,7 +536,7 @@ private fun CompareMetricRowCard(
                             else -> ""
                         }
                         Text(
-                            text = "$signPrefix${BalanceCalculator.formatEuro(row.absDiff)}",
+                            text = if (LocalDiscreteMode.current) discreteEuro(row.absDiff) else "$signPrefix${BalanceCalculator.formatEuro(row.absDiff)}",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = diffColor,
@@ -543,7 +544,7 @@ private fun CompareMetricRowCard(
                         )
                     }
                     Text(
-                        text = BalanceCalculator.formatEuro(row.valueB),
+                        text = discreteEuro(row.valueB),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.End,
@@ -741,7 +742,7 @@ private fun ZweckShareDrilldownItem(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = BalanceCalculator.formatEuro(activeAmount),
+                            text = discreteEuro(activeAmount),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -786,7 +787,7 @@ private fun ZweckShareDrilldownItem(
                     else -> ""
                 }
                 Text(
-                    text = "Vergleichs-Diff: $diffSign${BalanceCalculator.formatEuro(abs(item.signedDiff))}",
+                    text = if (LocalDiscreteMode.current) "Vergleichs-Diff: ${discreteEuro(abs(item.signedDiff))}" else "Vergleichs-Diff: $diffSign${BalanceCalculator.formatEuro(abs(item.signedDiff))}",
                     style = MaterialTheme.typography.labelSmall,
                     color = diffEvaluationColor(item.signedDiff)
                 )
@@ -1015,7 +1016,7 @@ private fun CompareDrilldownTxRow(tx: TransaktionEntity) {
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "$betragStr €",
+                text = discreteEuroText("$betragStr €"),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = amountColor
