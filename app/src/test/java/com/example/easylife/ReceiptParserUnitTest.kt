@@ -597,4 +597,172 @@ class ReceiptParserUnitTest {
         assertEquals("2,50", groups.first { it.zweckName == "Einkauf" }.formattedAmount)
         assertEquals("6,99", groups.first { it.zweckName == "Tiere" }.formattedAmount)
     }
+
+    @Test
+    fun applyTotalOverride_usesRealReceiptTotalWithoutBalancingItem() {
+        val bon = """
+            REWE Markt GmbH
+            Brot                         2,49 A
+            Katzenstreu                  6,99 B
+            SUMME EUR                   15,00
+        """.trimIndent()
+
+        val parsed = ReceiptParser.parse(bon)
+        val rules = listOf(ReceiptItemRuleEntity("katzenstreu", "Tiere"))
+        val selections = SplitReceiptCalculator.buildInitialSelections(
+            lineItems = parsed.lineItems,
+            defaultZweck = "Einkauf",
+            rules = rules,
+            availableZweckNames = listOf("Einkauf", "Tiere")
+        )
+        // Erkannte Artikelsumme (9,48 €) weicht vom echten Endbetrag (15,00 €) ab
+        assertEquals(9.48, SplitReceiptCalculator.calculateSelectedTotal(selections), 0.001)
+
+        val baseGroups = SplitReceiptCalculator.groupSelectedItemsByZweck(selections, parsed.merchantName)
+        val adjustedGroups = SplitReceiptCalculator.applyTotalOverride(
+            groups = baseGroups,
+            targetTotal = parsed.totalAmount,
+            primaryZweck = "Einkauf",
+            fallbackMerchantName = parsed.merchantName
+        )
+
+        // Kein Ausgleichs-Item nötig: Tiere bleibt exakt 6,99 €, Einkauf übernimmt den Rest (8,01 €) -> Summe 15,00 €
+        assertEquals(2, adjustedGroups.size)
+        assertEquals("8,01", adjustedGroups.first { it.zweckName == "Einkauf" }.formattedAmount)
+        assertEquals("6,99", adjustedGroups.first { it.zweckName == "Tiere" }.formattedAmount)
+        assertEquals(1, adjustedGroups.first { it.zweckName == "Einkauf" }.items.size)
+
+        // Auch manuelle Endbetrag-Änderung (z. B. 16,50 €) greift direkt ohne Ausgleichs-Item
+        val manualGroups = SplitReceiptCalculator.applyTotalOverride(
+            groups = baseGroups,
+            targetTotal = 16.50,
+            primaryZweck = "Einkauf",
+            fallbackMerchantName = parsed.merchantName
+        )
+        assertEquals("9,51", manualGroups.first { it.zweckName == "Einkauf" }.formattedAmount)
+        assertEquals("6,99", manualGroups.first { it.zweckName == "Tiere" }.formattedAmount)
+    }
+
+    @Test
+    fun merchantRules_matchDeutschePostAndDoNotCollideWithItemRules() {
+        val postBon = """
+            Deutsche Post AG
+            Filiale 512
+            Standardbrief                0,95
+            Einschreiben                 2,65
+            SUMME EUR                    3,60
+            Datum: 29.12.2026
+        """.trimIndent()
+
+        val parsed = ReceiptParser.parse(postBon)
+        assertEquals("Deutsche Post", parsed.merchantName)
+        assertEquals(3.60, parsed.totalAmount ?: 0.0, 0.001)
+
+        val postRule = SplitReceiptCalculator.buildNormalizedRule(
+            rawKeyword = "Deutsche Post",
+            zweckName = "Sonstiges",
+            isMerchantRule = true
+        )
+        assertNotNull(postRule)
+        assertEquals("merchant:deutsche post", postRule!!.keyword)
+        assertTrue(SplitReceiptCalculator.isMerchantRule(postRule))
+        assertEquals("deutsche post", SplitReceiptCalculator.getDisplayKeyword(postRule))
+
+        val itemRule = SplitReceiptCalculator.buildNormalizedRule("katzenstreu", "Tiere")!!
+        val allRules = listOf(postRule, itemRule)
+
+        // Händler-Regel matcht über merchantName -> Sonstiges
+        val matchedMerchant = SplitReceiptCalculator.findMatchingMerchantRule(
+            merchantName = parsed.merchantName,
+            rawText = parsed.rawText,
+            rules = allRules
+        )
+        assertEquals("Sonstiges", matchedMerchant?.zweckName)
+
+        // Artikel-Suche ignoriert Händler-Regeln (keine Fehlzuordnung)
+        assertNull(SplitReceiptCalculator.findMatchingRule("Deutsche Post Briefmarke", allRules))
+
+        // Auch lokale Händler ohne Eintrag in knownMerchants matchen über die Kopfzeilen im rawText
+        val localRule = SplitReceiptCalculator.buildNormalizedRule("Bäcker Schmidt", "Bäckerei", isMerchantRule = true)!!
+        val localMatch = SplitReceiptCalculator.findMatchingMerchantRule(
+            merchantName = null,
+            rawText = "Bäcker Schmidt GmbH\nBrötchen 1,20\nSUMME 1,20",
+            rules = listOf(localRule)
+        )
+        assertEquals("Bäckerei", localMatch?.zweckName)
+    }
+
+    @Test
+    fun itemConfidence_flagsOcrRepairsAmbiguousDigitsQtyMismatchAndExceedingTotal() {
+        // 1. Sauberer Bon -> alle Artikel HIGH (keine Fehlalarme)
+        val cleanBon = """
+            REWE Markt GmbH
+            Vollmilch                    1,49 A
+            Bauernbrot                   2,99 A
+            SUMME EUR                    4,48
+        """.trimIndent()
+        val cleanParsed = ReceiptParser.parse(cleanBon)
+        assertEquals(2, cleanParsed.lineItems.size)
+        assertTrue(cleanParsed.lineItems.all { it.confidence == com.example.easylife.data.util.ReceiptItemConfidence.HIGH })
+
+        // 2. OCR-Ziffernreparatur (l,49 -> 1,49) & verklebter Preis -> UNSURE
+        val unsureBon = """
+            EDEKA
+            Vollmilch                    l,49 A
+            ButterBio2,39 EUR
+            SUMME EUR                    3,88
+        """.trimIndent()
+        val unsureParsed = ReceiptParser.parse(unsureBon)
+        assertEquals(2, unsureParsed.lineItems.size)
+        assertEquals(com.example.easylife.data.util.ReceiptItemConfidence.UNSURE, unsureParsed.lineItems[0].confidence)
+        assertNotNull(unsureParsed.lineItems[0].warningReason)
+        assertEquals(com.example.easylife.data.util.ReceiptItemConfidence.UNSURE, unsureParsed.lineItems[1].confidence)
+        assertNotNull(unsureParsed.lineItems[1].warningReason)
+
+        // 3. Eindeutig selbstgeheilter 1-Ziffer-OCR-Fehler -> UNSURE mit Korrektur-Hinweis
+        val reconciledBon = """
+            REWE
+            Bio Joghurt                  1,59 A
+            Rabatt                      -9,32 A
+            Brot                         2,49 A
+            SUMME EUR                    3,76
+        """.trimIndent()
+        val reconciledParsed = ReceiptParser.parse(reconciledBon)
+        val discountItem = reconciledParsed.lineItems.first { it.isDiscount }
+        assertEquals(-0.32, discountItem.totalPrice, 0.001)
+        assertEquals(com.example.easylife.data.util.ReceiptItemConfidence.UNSURE, discountItem.confidence)
+        assertTrue(discountItem.warningReason?.contains("korrigiert") == true)
+
+        // 4. Mehrdeutiger 1-Ziffer-OCR-Fehler (2 Artikel können +3,00 € Abweichung erklären) -> beide ERROR (rot)
+        val ambiguousBon = """
+            REWE
+            Kaffee                       5,99 A
+            Schokolade                   5,49 A
+            SUMME EUR                   14,48
+        """.trimIndent()
+        val ambiguousParsed = ReceiptParser.parse(ambiguousBon)
+        assertEquals(2, ambiguousParsed.lineItems.size)
+        assertEquals(com.example.easylife.data.util.ReceiptItemConfidence.ERROR, ambiguousParsed.lineItems[0].confidence)
+        assertEquals(com.example.easylife.data.util.ReceiptItemConfidence.ERROR, ambiguousParsed.lineItems[1].confidence)
+
+        // 5. Menge x Einzelpreis weicht vom Zeilenpreis ab -> ERROR (rot)
+        val mismatchBon = """
+            REWE
+            Avocado Hass
+            3 x 1,49                     9,99 A
+            SUMME EUR                    9,99
+        """.trimIndent()
+        val mismatchParsed = ReceiptParser.parse(mismatchBon)
+        assertEquals(1, mismatchParsed.lineItems.size)
+        assertEquals(com.example.easylife.data.util.ReceiptItemConfidence.ERROR, mismatchParsed.lineItems[0].confidence)
+
+        // 6. Konfidenz wird sauber in SplitReceiptItemSelection durchgereicht
+        val selections = SplitReceiptCalculator.buildInitialSelections(
+            lineItems = ambiguousParsed.lineItems,
+            defaultZweck = "Einkauf",
+            rules = emptyList()
+        )
+        assertTrue(selections.all { it.hasRecognitionWarning })
+        assertTrue(selections.all { it.confidence == com.example.easylife.data.util.ReceiptItemConfidence.ERROR })
+    }
 }

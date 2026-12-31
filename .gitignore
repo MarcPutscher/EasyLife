@@ -49,3 +49,8 @@ local.properties
 *.keystore
 keystore.properties
 *.b64
+
+# Lokale OCR-Python-Umgebung & temporäre Benchmark-Bilder
+.venv-ocr/
+scripts/tmp_receipt_images/
+

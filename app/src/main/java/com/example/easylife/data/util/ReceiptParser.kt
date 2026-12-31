@@ -8,9 +8,23 @@ import java.util.Date
 import java.util.Locale
 
 /**
+ * Erkennungssicherheit einer einzelnen Artikelzeile aus der Kassenbon-OCR.
+ * Dient zur farbigen Hervorhebung unsicherer oder problematischer Positionen in der Prüfliste.
+ */
+enum class ReceiptItemConfidence {
+    /** Sicher erkannt – keine Auffälligkeit. */
+    HIGH,
+    /** Unsicher oder automatisch korrigiert – kurz gegenprüfen (gelb/amber). */
+    UNSURE,
+    /** Wahrscheinliches Problem / Unstimmigkeit – Prüfung empfohlen (rot). */
+    ERROR
+}
+
+/**
  * Einzelne erkannte Position auf einem Kassenbon inkl. Menge, Gesamtpreis dieser Zeile,
- * Kennzeichnung für Rabatt-/Pfandzeilen sowie optionaler Verknüpfung zum zugehörigen
- * Artikel (für automatische Zweck-Vererbung bei artikelbezogenen Rabatten).
+ * Kennzeichnung für Rabatt-/Pfandzeilen, optionaler Verknüpfung zum zugehörigen
+ * Artikel (für automatische Zweck-Vererbung bei artikelbezogenen Rabatten) sowie
+ * Konfidenzstufe und Hinweisgrund bei möglichen OCR-/Erkennungsproblemen.
  */
 data class ReceiptLineItem(
     val name: String,
@@ -18,7 +32,9 @@ data class ReceiptLineItem(
     val totalPrice: Double,
     val isDiscountOrDeposit: Boolean = false,
     val isDiscount: Boolean = false,
-    val linkedParentIndex: Int? = null
+    val linkedParentIndex: Int? = null,
+    val confidence: ReceiptItemConfidence = ReceiptItemConfidence.HIGH,
+    val warningReason: String? = null
 )
 
 data class ReceiptParseResult(
@@ -95,6 +111,13 @@ object ReceiptParser {
         KnownMerchant(Regex("\\bburger\\s*king\\b", RegexOption.IGNORE_CASE), "Burger King"),
         KnownMerchant(Regex("\\bbackwerk\\b", RegexOption.IGNORE_CASE), "BackWerk"),
         KnownMerchant(Regex("\\bkamps\\b", RegexOption.IGNORE_CASE), "Kamps"),
+        KnownMerchant(Regex("\\bdeutsche\\s*post\\b", RegexOption.IGNORE_CASE), "Deutsche Post"),
+        KnownMerchant(Regex("\\bdhl\\b", RegexOption.IGNORE_CASE), "DHL"),
+        KnownMerchant(Regex("\\bhermes\\b", RegexOption.IGNORE_CASE), "Hermes"),
+        KnownMerchant(Regex("\\bdpd\\b", RegexOption.IGNORE_CASE), "DPD"),
+        KnownMerchant(Regex("\\bgls\\b", RegexOption.IGNORE_CASE), "GLS"),
+        KnownMerchant(Regex("\\bfressnapf\\b", RegexOption.IGNORE_CASE), "Fressnapf"),
+        KnownMerchant(Regex("\\bfutterhaus\\b", RegexOption.IGNORE_CASE), "Futterhaus"),
         KnownMerchant(Regex("\\bapotheke\\b", RegexOption.IGNORE_CASE), "Apotheke"),
         KnownMerchant(Regex("\\bb[aä]ckerei\\b", RegexOption.IGNORE_CASE), "Bäckerei")
     )
@@ -148,45 +171,51 @@ object ReceiptParser {
         "(?<![\\d.,])([0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+,\\s?[0-9]{2}|[0-9]+\\.[0-9]{2})(?![\\d.,%])"
     )
 
-    // Preis am Ende einer Artikelzeile (inkl. optionalem Minus, Tausenderpunkte, EUR/€ und Steuerklasse A/B/1/2)
+    // Preis am Ende einer Artikelzeile (inkl. optionalem Minus, Tausenderpunkte, Steuerklasse vor/nach EUR/€ wie "6,98B EUR" / "19,98 BEUR" / "12,99 1EUR")
     private val trailingItemPriceRegex = Regex(
-        "\\s+(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?\\s*$",
+        "\\s+(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:(?:[A-Z0-9*#]\\s*)?(?:EUR|€)(?:\\s*[A-Z0-9*#]{1,2})?|[A-Z0-9*#]{1,2})?\\s*$",
+        RegexOption.IGNORE_CASE
+    )
+
+    // Direkt an einen langen Artikelnamen angeklebter EUR-Preis (z. B. "DUCK ESYLNR ADHES SRFCS1,49 EUR", "TRNSTNTDYES DARKVINT19,98 EUR")
+    private val gluedTrailingEurPriceRegex = Regex(
+        "(?<=[A-Za-zÄÖÜäöüß])(-?[0-9]{1,3},\\s?[0-9]{2})\\s*(?:[A-Z0-9*#]\\s*)?(?:EUR|€)(?:\\s*[A-Z0-9*#]{1,2})?\\s*$",
         RegexOption.IGNORE_CASE
     )
 
     // Eigenständige Preiszeile direkt unter einem Artikelnamen ("3,99 A", "1,49 €", "-1,50 B")
     private val standaloneItemPriceLineRegex = Regex(
-        "^\\s*(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?\\s*$",
+        "^\\s*(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:(?:[A-Z0-9*#]\\s*)?(?:EUR|€)(?:\\s*[A-Z0-9*#]{1,2})?|[A-Z0-9*#]{1,2})?\\s*$",
         RegexOption.IGNORE_CASE
     )
 
     // Gewichts-/Volumen-/Meter-Folgezeile (mit oder ohne Einzelpreis: "0,842 kg x 1,99 EUR/kg 1,68 A" ODER "0,380 kg 1,33 B")
     private val weightOrMeasureLineRegex = Regex(
-        "^\\s*[0-9]+[.,][0-9]+\\s*(?:kg|g|mg|l|ml|cl|m|qm|m2)(?:\\s*[x*]\\s*(?:EUR|€)?\\s*[0-9]+[.,][0-9]{2,3}(?:\\s*(?:EUR|€)?(?:/(?:kg|g|l|ml|m|qm|stk))?)?)?(?:\\s+(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?)?\\s*$",
+        "^\\s*[0-9]+[.,][0-9]+\\s*(?:kg|g|mg|l|ml|cl|m|qm|m2)(?:\\s*[x×*]\\s*(?:EUR|€)?\\s*[0-9]+[.,][0-9]{2,3}(?:\\s*(?:EUR|€)?(?:/(?:kg|g|l|ml|m|qm|stk))?)?)?(?:\\s+(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?)?\\s*$",
         RegexOption.IGNORE_CASE
     )
 
-    // Reine Stück-Multiplikationszeile ("2 x 1,49   2,98 A", "3 Stk x 1,29   3,87 B", "6 x 0,317   1,90 B", "2 x 1,49")
+    // Reine Stück-Multiplikationszeile ("2 x 1,49   2,98 A", "2×24,99EUR", "3 Stk x 1,29   3,87 B", "6 x 0,317   1,90 B", "2 x 1,49")
     private val qtyMultLineWithOptionalTotalRegex = Regex(
-        "^\\s*(\\d{1,3})\\s*(?:stk\\.?|st\\.?|x|\\*)\\s*(?:x|\\*)?\\s*(?:EUR|€)?\\s*([0-9]+[.,]\\s?[0-9]{2,3})(?:\\s*(?:EUR|€)?(?:/stk)?)?(?:\\s+(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?)?\\s*$",
+        "^\\s*(\\d{1,3})\\s*(?:stk\\.?|st\\.?|x|×|\\*)\\s*(?:x|×|\\*)?\\s*(?:EUR|€)?\\s*([0-9]+[.,]\\s?[0-9]{2,3})(?:\\s*(?:EUR|€)?(?:/stk)?)?(?:\\s+(?:EUR|€)?\\s*(-?(?:[0-9]{1,3}(?:\\.[0-9]{3})*,\\s?[0-9]{2}|[0-9]+[.,]\\s?[0-9]{2}))\\s*(?:EUR|€)?\\s*(?:[A-Z0-9*#]{1,2})?)?\\s*$",
         RegexOption.IGNORE_CASE
     )
 
-    // Führende Menge am Zeilenanfang: "2x Vollmilch", "2 x Vollmilch", "3 Stk Brötchen"
+    // Führende Menge am Zeilenanfang: "2x Vollmilch", "2× Vollmilch", "3 Stk Brötchen"
     private val leadingQuantityRegex = Regex(
-        "^\\s*(\\d{1,3})\\s*(?:x|\\*|stk\\.?|st\\.?)\\s+",
+        "^\\s*(\\d{1,3})\\s*(?:x|×|\\*|stk\\.?|st\\.?)\\s+",
         RegexOption.IGNORE_CASE
     )
 
     // Eingebettete Mengen-Multiplikation am Ende des Artikelnamens: "Avocado Hass 3 x 1,49"
     private val inlineQuantityMultRegex = Regex(
-        "\\s+(\\d{1,3})\\s*(?:stk\\.?|st\\.?)?\\s*[x*]\\s*[0-9]+[.,]\\s?[0-9]{2,3}\\s*$",
+        "\\s+(\\d{1,3})\\s*(?:stk\\.?|st\\.?)?\\s*[x×*]\\s*[0-9]+[.,]\\s?[0-9]{2,3}\\s*$",
         RegexOption.IGNORE_CASE
     )
 
     // Eingebettete Liter-/Gewichts-Multiplikation am Ende des Namens: "Super E10 42,15 L x 1,77"
     private val inlineMeasureMultRegex = Regex(
-        "\\s+[0-9]+[.,][0-9]+\\s*(?:kg|g|l|ml|m)\\s*[x*]\\s*[0-9]+[.,][0-9]{2,3}(?:\\s*(?:EUR|€)?(?:/[a-z]+)?)?\\s*$",
+        "\\s+[0-9]+[.,][0-9]+\\s*(?:kg|g|l|ml|m)\\s*[x×*]\\s*[0-9]+[.,][0-9]{2,3}(?:\\s*(?:EUR|€)?(?:/[a-z]+)?)?\\s*$",
         RegexOption.IGNORE_CASE
     )
 
@@ -198,13 +227,13 @@ object ReceiptParser {
 
     // Nachgestellte Stückzahl im Artikelnamen: "Brötchen 3 Stk" oder "Brötchen 3x"
     private val trailingQuantityUnitRegex = Regex(
-        "\\s+(\\d{1,3})\\s*(?:stk\\.?|st\\.?|x)\\s*$",
+        "\\s+(\\d{1,3})\\s*(?:stk\\.?|st\\.?|x|×)\\s*$",
         RegexOption.IGNORE_CASE
     )
 
     // Gewichts-/Mengenzeilen allgemein
     private val unitOrCalcLineRegex = Regex(
-        "\\b([0-9]+[.,][0-9]+\\s*(kg|g|mg|l|ml|cl|m|stk|st\\.?|x)|[0-9]+\\s*[x*]\\s*[0-9]+[.,][0-9]{2,3})\\b",
+        "\\b([0-9]+[.,][0-9]+\\s*(kg|g|mg|l|ml|cl|m|stk|st\\.?|x|×)|[0-9]+\\s*[x×*]\\s*[0-9]+[.,][0-9]{2,3})\\b",
         RegexOption.IGNORE_CASE
     )
 
@@ -398,6 +427,7 @@ object ReceiptParser {
 
         // Stufe 1: Chirurgische OCR-Ziffernreparatur (nur auf Zahlen-/Preis-/Datumstokens)
         val lines = rawLines.map { repairOcrNumericTokens(it) }
+        val ocrRepairedIndices = rawLines.indices.filter { idx -> rawLines[idx] != lines[idx] }.toSet()
 
         val merchantName = extractMerchantName(lines)
         val detectedDate = extractDate(lines)
@@ -406,7 +436,7 @@ object ReceiptParser {
         }
 
         // Stufe 2: Kontextsensitiver Zustands-Parser für Einzelartikel, Mehrzeiler, Rabatte & Pfand
-        val rawLineItems = extractLineItems(lines, merchantName)
+        val rawLineItems = extractLineItems(lines, merchantName, ocrRepairedIndices)
 
         // Stufe 3: Gesamtsumme mit Plausibilitätsabgleich gegen die Artikelsumme
         val rawItemsSum = if (rawLineItems.isNotEmpty()) {
@@ -419,7 +449,10 @@ object ReceiptParser {
 
         // Stufe 4: Mathematische 1-Ziffer-OCR-Selbstheilung gegen die erkannte Bon-Summe
         // (z. B. heilt ML-Kit-Verwechslung "-9,32" unter 1,59 € Artikel automatisch zu "-0,32", wenn exakt +9,00 € zur Summe 69,81 € fehlen!)
-        val lineItems = reconcileSingleDigitOcrError(rawLineItems, totalAmount)
+        val reconciledItems = reconcileSingleDigitOcrError(rawLineItems, totalAmount)
+
+        // Stufe 5: Finale Plausibilitäts- & Problemprüfung pro Artikel (für farbige Markierung in der UI)
+        val lineItems = evaluateItemConfidences(reconciledItems, totalAmount)
         val formattedAmount = totalAmount?.let { formatGermanAmount(it) }
 
         val compactItemNames = lineItems
@@ -728,13 +761,23 @@ object ReceiptParser {
      * Kontextsensitiver Zustands-Parser (Vorzeile + Folgezeile) für alle Artikel, Mehrzeiler,
      * Rabatte sowie Pfand/Leergut vor dem Summen-/Zahlungs-Footer.
      */
-    private fun extractLineItems(lines: List<String>, merchantName: String?): List<ReceiptLineItem> {
+    private fun extractLineItems(
+        lines: List<String>,
+        merchantName: String?,
+        ocrRepairedIndices: Set<Int> = emptySet()
+    ): List<ReceiptLineItem> {
         val result = mutableListOf<ReceiptLineItem>()
         var pendingNameOnly: String? = null
         var lastNormalItemIndex: Int? = null
         var seenSubtotal = false
 
-        fun addClassifiedItem(name: String, quantity: Int, price: Double) {
+        fun addClassifiedItem(
+            name: String,
+            quantity: Int,
+            price: Double,
+            initialConfidence: ReceiptItemConfidence = ReceiptItemConfidence.HIGH,
+            initialReason: String? = null
+        ) {
             val isDepositOrReturn = depositOrReturnRegex.containsMatchIn(name)
             val isDiscountLine = !isDepositOrReturn && (discountRegex.containsMatchIn(name) || price < 0.0)
             val isDiscOrDep = isDepositOrReturn || isDiscountLine
@@ -743,14 +786,31 @@ object ReceiptParser {
             val parentIdx = if (isDiscountLine && !seenSubtotal) lastNormalItemIndex else null
 
             val compactName = if (name.length > 46) name.take(46).trimEnd() else name
+            val safeQty = quantity.coerceAtLeast(1)
+
+            var confidence = initialConfidence
+            var reason = initialReason
+
+            if (confidence == ReceiptItemConfidence.HIGH) {
+                if (safeQty >= 20) {
+                    confidence = ReceiptItemConfidence.UNSURE
+                    reason = "Ungewöhnlich hohe Menge (${safeQty}x) – bitte prüfen"
+                } else if (!isDiscOrDep && isSuspiciousItemName(compactName)) {
+                    confidence = ReceiptItemConfidence.UNSURE
+                    reason = "Artikelname evtl. unvollständig oder schwer lesbar"
+                }
+            }
+
             result.add(
                 ReceiptLineItem(
                     name = compactName,
-                    quantity = quantity.coerceAtLeast(1),
+                    quantity = safeQty,
                     totalPrice = price,
                     isDiscountOrDeposit = isDiscOrDep,
                     isDiscount = isDiscountLine,
-                    linkedParentIndex = parentIdx
+                    linkedParentIndex = parentIdx,
+                    confidence = confidence,
+                    warningReason = reason
                 )
             )
             if (!isDiscOrDep && price > 0.0) {
@@ -760,6 +820,7 @@ object ReceiptParser {
 
         for (i in lines.indices) {
             var line = lines[i]
+            var rescuedFromSubtotal = false
 
             // 0. Spezialfall Zwischensumme:
             //    a) Eigenständige Zeile "Zwischensumme 76,81" -> überspringen, NICHT stoppen (damit globale Rabatte danach folgen können!)
@@ -776,6 +837,7 @@ object ReceiptParser {
                         .replace(Regex("\\s{2,}"), " ")
                         .trim()
                     line = "$prefixCleaned$endPriceSuffix"
+                    rescuedFromSubtotal = true
                 } else {
                     pendingNameOnly = null
                     continue
@@ -806,7 +868,10 @@ object ReceiptParser {
                 pendingNameOnly = null
                 continue
             }
-            if (germanDateRegex.containsMatchIn(line) || isoDateRegex.containsMatchIn(line)) {
+            if ((germanDateRegex.containsMatchIn(line) || isoDateRegex.containsMatchIn(line)) &&
+                trailingItemPriceRegex.find(line) == null &&
+                gluedTrailingEurPriceRegex.find(line) == null
+            ) {
                 pendingNameOnly = null
                 continue
             }
@@ -820,7 +885,9 @@ object ReceiptParser {
             if (measureMatch != null) {
                 val explicitTotal = measureMatch.groupValues[1].takeIf { it.isNotBlank() }?.let { parseFlexibleAmount(it) }
                 if (pendingNameOnly != null && explicitTotal != null) {
-                    addClassifiedItem(pendingNameOnly, 1, explicitTotal)
+                    val lineConfidence = if (i in ocrRepairedIndices) ReceiptItemConfidence.UNSURE else ReceiptItemConfidence.HIGH
+                    val lineReason = if (i in ocrRepairedIndices) "OCR-Zeichen im Preis bereinigt – bitte prüfen" else null
+                    addClassifiedItem(pendingNameOnly, 1, explicitTotal, lineConfidence, lineReason)
                     pendingNameOnly = null
                 }
                 continue
@@ -833,19 +900,45 @@ object ReceiptParser {
                 val unitPrice = parseFlexibleAmount(qtyMultMatch.groupValues[2])
                 val explicitTotal = qtyMultMatch.groupValues[3].takeIf { it.isNotBlank() }?.let { parseFlexibleAmount(it) }
 
-                val computedTotal = explicitTotal ?: unitPrice?.let {
+                val expectedFromUnit = unitPrice?.let {
                     BigDecimal.valueOf(it).multiply(BigDecimal.valueOf(qty.toLong()))
                         .setScale(2, RoundingMode.HALF_UP).toDouble()
                 }
+                val computedTotal = explicitTotal ?: expectedFromUnit
 
                 if (pendingNameOnly != null && computedTotal != null) {
-                    addClassifiedItem(pendingNameOnly, qty, computedTotal)
+                    val hasQtyMismatch = explicitTotal != null &&
+                        expectedFromUnit != null &&
+                        kotlin.math.abs(explicitTotal - expectedFromUnit) > 0.02
+                    val lineConfidence = when {
+                        hasQtyMismatch -> ReceiptItemConfidence.ERROR
+                        i in ocrRepairedIndices -> ReceiptItemConfidence.UNSURE
+                        else -> ReceiptItemConfidence.HIGH
+                    }
+                    val lineReason = when {
+                        hasQtyMismatch && unitPrice != null ->
+                            "Menge × Einzelpreis (${qty}×${formatGermanAmount(unitPrice)} €) weicht vom Zeilenpreis ab"
+                        i in ocrRepairedIndices ->
+                            "OCR-Zeichen im Preis bereinigt – bitte prüfen"
+                        else -> null
+                    }
+                    addClassifiedItem(pendingNameOnly, qty, computedTotal, lineConfidence, lineReason)
                     pendingNameOnly = null
                 } else if (result.isNotEmpty() && explicitTotal == null) {
                     // Preis stand oben, "2 x 1,49" darunter -> Menge an Vorartikel anhängen
                     val last = result.last()
                     if (last.quantity == 1) {
-                        result[result.lastIndex] = last.copy(quantity = qty)
+                        val hasQtyMismatch = expectedFromUnit != null &&
+                            kotlin.math.abs(last.totalPrice - expectedFromUnit) > 0.02
+                        result[result.lastIndex] = last.copy(
+                            quantity = qty,
+                            confidence = if (hasQtyMismatch) ReceiptItemConfidence.ERROR else last.confidence,
+                            warningReason = if (hasQtyMismatch && unitPrice != null) {
+                                "Menge × Einzelpreis (${qty}×${formatGermanAmount(unitPrice)} €) weicht vom Zeilenpreis ab"
+                            } else {
+                                last.warningReason
+                            }
+                        )
                     }
                 }
                 continue
@@ -856,7 +949,9 @@ object ReceiptParser {
             if (standalonePriceMatch != null) {
                 val price = parseFlexibleAmount(standalonePriceMatch.groupValues[1])
                 if (pendingNameOnly != null && price != null && kotlin.math.abs(price) in 0.01..50_000.0) {
-                    addClassifiedItem(pendingNameOnly, 1, price)
+                    val lineConfidence = if (i in ocrRepairedIndices) ReceiptItemConfidence.UNSURE else ReceiptItemConfidence.HIGH
+                    val lineReason = if (i in ocrRepairedIndices) "OCR-Zeichen im Preis bereinigt – bitte prüfen" else null
+                    addClassifiedItem(pendingNameOnly, 1, price, lineConfidence, lineReason)
                     pendingNameOnly = null
                 } else if (pendingNameOnly == null && result.isNotEmpty() && price != null) {
                     // Eigenständige Zahl ohne Artikelnamen darüber (z. B. Gesamtsumme ohne Summenwort wie "9,70") -> Artikelblock zu Ende
@@ -875,7 +970,9 @@ object ReceiptParser {
             }
 
             // 5. Standard-Artikel-, Rabatt- oder Pfandzeile mit Preis am Ende
-            val priceMatch = trailingItemPriceRegex.find(line)
+            val trailingMatch = trailingItemPriceRegex.find(line)
+            val gluedMatch = if (trailingMatch == null) gluedTrailingEurPriceRegex.find(line) else null
+            val priceMatch = trailingMatch ?: gluedMatch
             if (priceMatch != null) {
                 // Lookahead: Folgt direkt eine Rechenzeile mit Gesamtpreis (z. B. "Pfand 0,25" -> nächste Zeile "6 x 0,25  1,50 B")?
                 // Dann ist diese Zeile in Wahrheit der Artikelname (z. B. "Pfand 0,25") für die Folgezeile!
@@ -899,6 +996,7 @@ object ReceiptParser {
 
                 var rawName = line.substring(0, priceMatch.range.first).trim()
                 var qty = 1
+                var inlineUnitPrice: Double? = null
 
                 // Führende Menge ("2x Vollmilch", "2 x Vollmilch", "3 Stk Brötchen")
                 val leadMatch = leadingQuantityRegex.find(rawName)
@@ -911,6 +1009,7 @@ object ReceiptParser {
                 val inlineMult = inlineQuantityMultRegex.find(rawName)
                 if (inlineMult != null) {
                     qty = inlineMult.groupValues[1].toIntOrNull()?.coerceIn(1, 999) ?: qty
+                    inlineUnitPrice = inlineMult.groupValues.getOrNull(2)?.let { parseFlexibleAmount(it) }
                     rawName = rawName.removeRange(inlineMult.range).trim()
                 }
 
@@ -951,7 +1050,32 @@ object ReceiptParser {
                     } else {
                         cleanName
                     }
-                    addClassifiedItem(finalName, qty, parsedPrice)
+
+                    val expectedInline = inlineUnitPrice?.let {
+                        BigDecimal.valueOf(it).multiply(BigDecimal.valueOf(qty.toLong()))
+                            .setScale(2, RoundingMode.HALF_UP).toDouble()
+                    }
+                    val hasInlineMismatch = expectedInline != null &&
+                        qty > 1 &&
+                        kotlin.math.abs(parsedPrice - expectedInline) > 0.02
+
+                    val lineConfidence = when {
+                        hasInlineMismatch -> ReceiptItemConfidence.ERROR
+                        rescuedFromSubtotal || gluedMatch != null || i in ocrRepairedIndices -> ReceiptItemConfidence.UNSURE
+                        else -> ReceiptItemConfidence.HIGH
+                    }
+                    val lineReason = when {
+                        hasInlineMismatch && inlineUnitPrice != null ->
+                            "Menge × Einzelpreis (${qty}×${formatGermanAmount(inlineUnitPrice)} €) weicht vom Zeilenpreis ab"
+                        rescuedFromSubtotal ->
+                            "Zeile mit Zwischensumme verschmolzen – bitte prüfen"
+                        gluedMatch != null ->
+                            "Preis war mit Artikelnamen verklebt – bitte prüfen"
+                        i in ocrRepairedIndices ->
+                            "OCR-Zeichen im Preis bereinigt – bitte prüfen"
+                        else -> null
+                    }
+                    addClassifiedItem(finalName, qty, parsedPrice, lineConfidence, lineReason)
                 }
                 pendingNameOnly = null
                 continue
@@ -1066,10 +1190,105 @@ object ReceiptParser {
             highConfidence.size == 1 -> highConfidence.first()
             candidates.size == 1 -> candidates.first()
             else -> null
-        } ?: return items
+        }
 
-        return items.toMutableList().apply {
-            this[chosen.index] = this[chosen.index].copy(totalPrice = chosen.newPrice)
+        if (chosen != null) {
+            return items.toMutableList().apply {
+                val oldItem = this[chosen.index]
+                val oldStr = formatSignedGermanAmount(oldItem.totalPrice)
+                val newStr = formatSignedGermanAmount(chosen.newPrice)
+                this[chosen.index] = oldItem.copy(
+                    totalPrice = chosen.newPrice,
+                    confidence = maxConfidence(oldItem.confidence, ReceiptItemConfidence.UNSURE),
+                    warningReason = "Preis automatisch korrigiert ($oldStr → $newStr €) – kurz prüfen"
+                )
+            }
+        }
+
+        // 2. Mehrdeutige 1-Ziffer-Kandidaten (2–4 verschiedene Artikel könnten die Summenabweichung erklären):
+        //    Nicht blind überschreiben, sondern genau diese Artikel rot als mögliche Fehlerquelle markieren!
+        val distinctCandidatesByIndex = candidates.groupBy { it.index }
+        if (distinctCandidatesByIndex.size in 2..4) {
+            return items.toMutableList().apply {
+                for ((idx, candList) in distinctCandidatesByIndex) {
+                    val item = this[idx]
+                    val bestCand = candList.maxByOrNull { it.score } ?: continue
+                    val oldStr = formatSignedGermanAmount(item.totalPrice)
+                    val altStr = formatSignedGermanAmount(bestCand.newPrice)
+                    this[idx] = item.copy(
+                        confidence = ReceiptItemConfidence.ERROR,
+                        warningReason = "Möglicher Ziffern-Lesefehler ($oldStr ↔ $altStr €)"
+                    )
+                }
+            }
+        }
+
+        return items
+    }
+
+    /**
+     * Stufe 5: Abschließende Plausibilitätsprüfung jeder Position (z. B. Rabatt > Artikelpreis,
+     * positiver Rabattbetrag, Einzelpreis > Bon-Endbetrag) für die farbige Hervorhebung in der UI.
+     */
+    internal fun evaluateItemConfidences(
+        items: List<ReceiptLineItem>,
+        totalAmount: Double?
+    ): List<ReceiptLineItem> {
+        if (items.isEmpty()) return items
+
+        return items.map { item ->
+            var confidence = item.confidence
+            var reason = item.warningReason
+
+            val parentPrice = item.linkedParentIndex?.let { items.getOrNull(it)?.totalPrice }
+
+            when {
+                item.isDiscount && parentPrice != null && parentPrice > 0.0 &&
+                    kotlin.math.abs(item.totalPrice) > parentPrice + 0.01 -> {
+                    confidence = ReceiptItemConfidence.ERROR
+                    reason = "Rabatt höher als Artikelpreis (${formatGermanAmount(parentPrice)} €) – bitte prüfen"
+                }
+                item.isDiscount && item.totalPrice > 0.0 -> {
+                    confidence = ReceiptItemConfidence.ERROR
+                    reason = "Rabatt hat positiven Betrag – Vorzeichen prüfen"
+                }
+                totalAmount != null && totalAmount > 0.0 &&
+                    !item.isDiscountOrDeposit && item.totalPrice > totalAmount + 0.01 -> {
+                    confidence = ReceiptItemConfidence.ERROR
+                    reason = "Artikelpreis höher als der Bon-Endbetrag (${formatGermanAmount(totalAmount)} €)"
+                }
+            }
+
+            if (confidence != item.confidence || reason != item.warningReason) {
+                item.copy(confidence = confidence, warningReason = reason)
+            } else {
+                item
+            }
+        }
+    }
+
+    private fun isSuspiciousItemName(name: String): Boolean {
+        val compact = name.filterNot { it.isWhitespace() }
+        if (compact.isEmpty()) return true
+        val letters = compact.count { it.isLetter() }
+        val nonAlpha = compact.length - letters
+        // Sehr kurzer Name (< 3 Buchstaben) außer üblichen Kurzbegriffen wie "Öl"
+        val lower = name.trim().lowercase(Locale.GERMAN)
+        if (letters < 3 && lower != "öl" && lower != "oel" && lower != "ei") {
+            return true
+        }
+        // Überwiegend Zahlen/Sonderzeichen statt lesbarem Artikelnamen (z. B. OCR-Salat "X#9281!a")
+        if (compact.length >= 4 && nonAlpha.toDouble() / compact.length > 0.55) {
+            return true
+        }
+        return false
+    }
+
+    private fun maxConfidence(a: ReceiptItemConfidence, b: ReceiptItemConfidence): ReceiptItemConfidence {
+        return when {
+            a == ReceiptItemConfidence.ERROR || b == ReceiptItemConfidence.ERROR -> ReceiptItemConfidence.ERROR
+            a == ReceiptItemConfidence.UNSURE || b == ReceiptItemConfidence.UNSURE -> ReceiptItemConfidence.UNSURE
+            else -> ReceiptItemConfidence.HIGH
         }
     }
 

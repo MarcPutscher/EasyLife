@@ -90,6 +90,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -99,17 +100,25 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.example.easylife.data.entity.TransaktionWithZweck
+import com.example.easylife.data.util.BackupAndBudgetAutomationHelper
 import com.example.easylife.data.util.BudgetHealth
+import com.example.easylife.data.util.CustomTransactionIconRule
 import com.example.easylife.data.util.DateTimeUtils
 import com.example.easylife.data.util.ExtraInfoState
 import com.example.easylife.data.util.GroupingMode
 import com.example.easylife.data.util.HomeViewPeriod
+import com.example.easylife.data.util.QuickBookingTemplateState
 import com.example.easylife.data.util.SearchFilterConfig
 import com.example.easylife.data.util.SharedReceiptBridge
+import com.example.easylife.data.util.TransactionIconRuleState
+import com.example.easylife.data.util.WidgetLaunchAction
+import com.example.easylife.data.util.WidgetLaunchBridge
 import com.example.easylife.ui.components.EasyLifeTopBar
+import com.example.easylife.ui.components.TransactionIconBadge
 import com.example.easylife.ui.viewmodel.AccountFilter
 import com.example.easylife.ui.viewmodel.SaldoUiState
 import com.example.easylife.ui.viewmodel.TransaktionViewModel
+import com.example.easylife.widget.EasyLifeAppWidgetProvider
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.Date
@@ -131,6 +140,7 @@ fun TransaktionenScreen(
     val budgets by viewModel.budgets.collectAsState()
     val showMoreDetails by viewModel.showMoreDetails.collectAsState()
     val showExtraInfo by ExtraInfoState.showExtraInfo.collectAsState()
+    val iconRules by TransactionIconRuleState.rules.collectAsState()
     val availableYears by viewModel.availableYears.collectAsState()
     val saldoUiState by viewModel.saldoUiState.collectAsState()
     val zweckeList by viewModel.zweckeList.collectAsState()
@@ -140,6 +150,10 @@ fun TransaktionenScreen(
     val pendingReceiptDraft by SharedReceiptBridge.pendingDraft.collectAsState()
     val reviewQueue by SharedReceiptBridge.reviewQueue.collectAsState()
     val splitSavedMessage by SharedReceiptBridge.splitSavedMessage.collectAsState()
+    val quickTemplates by QuickBookingTemplateState.templates.collectAsState()
+    val widgetConfig by QuickBookingTemplateState.widgetConfig.collectAsState()
+    val pendingWidgetAction by WidgetLaunchBridge.pendingAction.collectAsState()
+    val context = LocalContext.current
 
     LaunchedEffect(pendingReceiptDraft) {
         if (pendingReceiptDraft != null) {
@@ -150,6 +164,23 @@ fun TransaktionenScreen(
     LaunchedEffect(reviewQueue.hasActiveEntry) {
         if (reviewQueue.hasActiveEntry) {
             viewModel.openCreateBottomSheet()
+        }
+    }
+
+    LaunchedEffect(pendingWidgetAction) {
+        when (val action = pendingWidgetAction) {
+            WidgetLaunchAction.OpenAddBooking,
+            WidgetLaunchAction.OpenReceiptScanner -> {
+                WidgetLaunchBridge.consume()
+                viewModel.openCreateBottomSheet()
+            }
+            is WidgetLaunchAction.ApplyQuickTemplate -> {
+                WidgetLaunchBridge.consume()
+                QuickBookingTemplateState.findById(action.templateId)?.let { tpl ->
+                    SharedReceiptBridge.startReviewQueue(QuickBookingTemplateState.toReviewQueue(tpl))
+                } ?: viewModel.openCreateBottomSheet()
+            }
+            null -> Unit
         }
     }
 
@@ -203,6 +234,7 @@ fun TransaktionenScreen(
                 title = "EasyLife",
                 subtitle = if (showExtraInfo) "· ${lazyPagingItems.itemCount} Einträge" else null,
                 actions = {
+                    DiscreteModeTopBarAction(modifier = Modifier.size(36.dp))
                     IconButton(
                         onClick = { isSearchExpanded = !isSearchExpanded },
                         modifier = Modifier.size(36.dp)
@@ -667,6 +699,50 @@ fun TransaktionenScreen(
                     }
                 }
 
+                // 4b. Kompakte 1-Tipp-Schnellbuchungs-Leiste (nur wenn Vorlagen existieren & aktiviert)
+                if (widgetConfig.showQuickBarOnHome && quickTemplates.isNotEmpty()) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(
+                            items = quickTemplates,
+                            key = { "quick_${it.id}" }
+                        ) { tpl ->
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                                modifier = Modifier.clickable {
+                                    SharedReceiptBridge.startReviewQueue(
+                                        QuickBookingTemplateState.toReviewQueue(tpl)
+                                    )
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    TransactionIconBadge(
+                                        zweck = tpl.zweck.ifBlank { tpl.label },
+                                        notiz = tpl.notiz.ifBlank { tpl.label },
+                                        isExpense = tpl.isExpense,
+                                        customRules = iconRules,
+                                        size = 20.dp
+                                    )
+                                    Text(
+                                        text = if (tpl.amountText.isNotBlank()) "${tpl.label} · ${discreteEuroText("${tpl.amountText} €")}" else tpl.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // 5. Summenrechner-Leiste (nur wenn über Menü aktiviert)
                 AnimatedVisibility(visible = calculatorState.isEnabled) {
                     val calcColor = when {
@@ -695,7 +771,7 @@ fun TransaktionenScreen(
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                                 Text(
-                                    text = String.format(Locale.GERMANY, "%.2f €", calculatorState.totalSum),
+                                    text = discreteEuroText(String.format(Locale.GERMANY, "%.2f €", calculatorState.totalSum)),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = calcColor
@@ -731,7 +807,8 @@ fun TransaktionenScreen(
             ) {
                 items(
                     count = lazyPagingItems.itemCount,
-                    key = lazyPagingItems.itemKey { it.transaktion.id }
+                    key = lazyPagingItems.itemKey { it.transaktion.id },
+                    contentType = { "transaktion_row" }
                 ) { index ->
                     val item = lazyPagingItems[index]
                     if (item != null) {
@@ -764,6 +841,7 @@ fun TransaktionenScreen(
                                 showMoreDetails = showMoreDetails,
                                 calculatorModeEnabled = calculatorState.isEnabled,
                                 isInCalculator = calculatorState.contains(item.transaktion.id),
+                                iconRules = iconRules,
                                 onCalculatorAdd = { viewModel.calculatorAdd(item.transaktion) },
                                 onCalculatorRemove = { viewModel.calculatorRemove(item.transaktion.id) },
                                 onClick = { viewModel.onTransactionClicked(item) }
@@ -857,7 +935,7 @@ fun TransaktionenScreen(
                                         Text(tx.zweck ?: "Ohne Zweck", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                         Text(tx.datumanzeige ?: "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                                     }
-                                    Text("${tx.betrag ?: "0,00"} €", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                    Text(discreteEuroText("${tx.betrag ?: "0,00"} €"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                                     IconButton(
                                         onClick = { viewModel.calculatorRemove(tx.id) },
                                         modifier = Modifier.size(32.dp)
@@ -873,7 +951,7 @@ fun TransaktionenScreen(
                             ) {
                                 Text("Summe:", fontWeight = FontWeight.Bold)
                                 Text(
-                                    text = String.format(Locale.GERMANY, "%.2f €", calculatorState.totalSum),
+                                    text = discreteEuroText(String.format(Locale.GERMANY, "%.2f €", calculatorState.totalSum)),
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -1169,6 +1247,10 @@ fun TransaktionenScreen(
                         balanceVisibilityChanged = balanceVisibilityChanged,
                         keepBottomSheetOpen = hasMoreInQueue,
                         onSaved = {
+                            EasyLifeAppWidgetProvider.requestRefresh(context)
+                            coroutineScope.launch {
+                                BackupAndBudgetAutomationHelper.checkAndNotifyBudgetAlerts(context)
+                            }
                             if (queueActive) {
                                 val nextQueue = SharedReceiptBridge.advanceReviewQueue()
                                 if (nextQueue.hasActiveEntry) {
@@ -1190,6 +1272,7 @@ fun TransaktionenScreen(
                 },
                 onDelete = { id, orderId, deleteEntireSeries ->
                     viewModel.softDeleteTransaction(id, orderId, deleteEntireSeries)
+                    EasyLifeAppWidgetProvider.requestRefresh(context)
                 },
                 onDeleteSeriesFromDate = { orderPrefix, fromTicks ->
                     viewModel.softDeleteOrderSeriesFromDate(orderPrefix, fromTicks)
@@ -1272,7 +1355,7 @@ fun SaldoHeaderCard(
                 }
 
                 Text(
-                    text = String.format(Locale.GERMANY, "%.2f €", saldoUiState.mainSaldo),
+                    text = discreteEuroText(String.format(Locale.GERMANY, "%.2f €", saldoUiState.mainSaldo)),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = mainSaldoColor
@@ -1313,7 +1396,7 @@ fun SaldoHeaderCard(
 
                         val letterColor = if (saldoUiState.letterSaldo < 0) Color(0xFFD32F2F) else Color(0xFF2E7D32)
                         Text(
-                            text = String.format(Locale.GERMANY, "%.2f €", saldoUiState.letterSaldo),
+                            text = discreteEuroText(String.format(Locale.GERMANY, "%.2f €", saldoUiState.letterSaldo)),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = letterColor
@@ -1331,6 +1414,7 @@ fun TransaktionRow(
     showMoreDetails: Boolean = false,
     calculatorModeEnabled: Boolean = false,
     isInCalculator: Boolean = false,
+    iconRules: List<CustomTransactionIconRule>? = null,
     onCalculatorAdd: () -> Unit = {},
     onCalculatorRemove: () -> Unit = {},
     onClick: () -> Unit
@@ -1379,8 +1463,17 @@ fun TransaktionRow(
                             tint = if (isInCalculator) MaterialTheme.colorScheme.error else Color(0xFF2E7D32)
                         )
                     }
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                 }
+
+                TransactionIconBadge(
+                    zweck = transaktion.zweck,
+                    notiz = transaktion.notiz,
+                    isExpense = isAusgabe,
+                    size = 40.dp,
+                    customRules = iconRules
+                )
+                Spacer(modifier = Modifier.width(12.dp))
 
                 Column(
                     modifier = Modifier.weight(1f)
@@ -1444,7 +1537,7 @@ fun TransaktionRow(
                 }
 
                 Text(
-                    text = "$betragStr €",
+                    text = discreteEuroText("$betragStr €"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = amountColor

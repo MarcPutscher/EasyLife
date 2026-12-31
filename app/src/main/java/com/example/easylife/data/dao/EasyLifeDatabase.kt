@@ -91,7 +91,7 @@ abstract class EasyLifeDatabase : RoomDatabase() {
                         EasyLifeDatabase::class.java,
                         DATABASE_NAME
                     )
-                        .createFromAsset("database/EasyLife-Backup-26.12.2026.db")
+                        .createFromAsset("database/EasyLife-Empty.db")
                         .addMigrations(MIGRATION_1_2)
                         .build()
                     INSTANCE = instance

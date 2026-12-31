@@ -6,6 +6,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,6 +38,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -78,6 +81,19 @@ fun MasterFinancialBookScreen() {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    val pendingWidgetAction by com.example.easylife.data.util.WidgetLaunchBridge.pendingAction.collectAsState()
+
+    LaunchedEffect(pendingWidgetAction) {
+        if (pendingWidgetAction != null && currentRoute != BottomNavItem.Home.route) {
+            navController.navigate(BottomNavItem.Home.route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
 
     val bottomNavItems = listOf(
         BottomNavItem.Home,
@@ -96,9 +112,14 @@ fun MasterFinancialBookScreen() {
             .statusBarsPadding()
     ) {
         // Volle Bildschirmhöhe bis ganz nach unten – Listen laufen nahtlos hinter der schwebenden Pill-Bar durch
+        // Kurze Übergangszeiten (110 ms / 80 ms statt 700 ms Standard-Crossfade) für sofortigen Seitenwechsel
         NavHost(
             navController = navController,
             startDestination = BottomNavItem.Home.route,
+            enterTransition = { fadeIn(animationSpec = tween(durationMillis = 110)) },
+            exitTransition = { fadeOut(animationSpec = tween(durationMillis = 80)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 110)) },
+            popExitTransition = { fadeOut(animationSpec = tween(durationMillis = 80)) },
             modifier = Modifier.fillMaxSize()
         ) {
             composable("home") {
@@ -149,7 +170,56 @@ fun MasterFinancialBookScreen() {
                     onOpenCategoriesAndProfiles = { tab ->
                         navController.navigate("manage_categories_profiles?tab=$tab")
                     },
-                    onOpenHelpGuide = { navController.navigate("help_guide") }
+                    onOpenHelpGuide = { navController.navigate("help_guide") },
+                    onOpenBetaFeature = { route -> navController.navigate(route) }
+                )
+            }
+
+            composable("beta_fixed_costs") {
+                FixedCostsScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onEditOrder = { txId, orderPrefix ->
+                        navController.navigate("add_order?transaktionId=$txId&orderId=$orderPrefix")
+                    }
+                )
+            }
+
+            composable("beta_spending_insights") {
+                SpendingInsightsScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            composable("beta_receipt_archive") {
+                ReceiptArchiveScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            composable("beta_widget_quick_actions") {
+                WidgetAndQuickBookingScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onApplyTemplateToHome = {
+                        navController.navigate(BottomNavItem.Home.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                )
+            }
+
+            composable("beta_privacy_security") {
+                PrivacySecurityScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            composable("beta_automation_settings") {
+                AutomationSettingsScreen(
+                    onNavigateBack = { navController.popBackStack() }
                 )
             }
 

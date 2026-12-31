@@ -21,8 +21,13 @@ data class SplitReceiptItemSelection(
     val isCustomZweck: Boolean = false,
     val rememberRule: Boolean = false,
     val matchedRuleKeyword: String? = null,
-    val isDiscountOrDeposit: Boolean = false
-)
+    val isDiscountOrDeposit: Boolean = false,
+    val confidence: ReceiptItemConfidence = ReceiptItemConfidence.HIGH,
+    val warningReason: String? = null
+) {
+    val hasRecognitionWarning: Boolean
+        get() = confidence != ReceiptItemConfidence.HIGH
+}
 
 /**
  * Eine nach Zweck gruppierte Transaktion, die aus dem Split-Kassenzettel erzeugt wird.
@@ -80,10 +85,24 @@ data class ReceiptReviewQueueState(
  */
 object SplitReceiptCalculator {
 
+    const val MERCHANT_RULE_PREFIX = "merchant:"
+
     private val trailingUnitSuffixRegex = Regex(
         "\\s+\\d+(?:[.,]\\d+)?\\s*(?:kg|g|mg|l|ml|cl|stk\\.?|st\\.?|%|er)\\b.*$",
         RegexOption.IGNORE_CASE
     )
+
+    fun isMerchantRule(rule: ReceiptItemRuleEntity): Boolean {
+        return rule.keyword.startsWith(MERCHANT_RULE_PREFIX, ignoreCase = true)
+    }
+
+    fun getDisplayKeyword(rule: ReceiptItemRuleEntity): String {
+        return if (isMerchantRule(rule)) {
+            rule.keyword.substring(MERCHANT_RULE_PREFIX.length).trim()
+        } else {
+            rule.keyword
+        }
+    }
 
     /**
      * Normalisiert einen Artikelnamen in ein wiederverwendbares Schlüsselwort
@@ -102,16 +121,27 @@ object SplitReceiptCalculator {
 
     /**
      * Erstellt eine bereinigte Regel aus Nutzereingabe (Stichwort lowercase getrimmt + gewählter Zweck).
+     * Bei `isMerchantRule = true` wird das Stichwort mit `merchant:` gespeichert (z. B. `merchant:deutsche post`).
      * Gibt null zurück, falls Stichwort (< 2 Zeichen) oder Zweck leer ist.
      */
-    fun buildNormalizedRule(rawKeyword: String, zweckName: String): ReceiptItemRuleEntity? {
-        val normalizedKeyword = rawKeyword
+    fun buildNormalizedRule(
+        rawKeyword: String,
+        zweckName: String,
+        isMerchantRule: Boolean = false
+    ): ReceiptItemRuleEntity? {
+        val strippedPrefix = if (rawKeyword.trim().startsWith(MERCHANT_RULE_PREFIX, ignoreCase = true)) {
+            rawKeyword.trim().substring(MERCHANT_RULE_PREFIX.length)
+        } else {
+            rawKeyword
+        }
+        val normalizedKeyword = strippedPrefix
             .trim()
             .lowercase(Locale.GERMAN)
             .replace(Regex("\\s+"), " ")
         val cleanZweck = zweckName.substringBefore(':').trim()
         if (normalizedKeyword.length < 2 || cleanZweck.isBlank()) return null
-        return ReceiptItemRuleEntity(keyword = normalizedKeyword, zweckName = cleanZweck)
+        val storedKey = if (isMerchantRule) "$MERCHANT_RULE_PREFIX$normalizedKeyword" else normalizedKeyword
+        return ReceiptItemRuleEntity(keyword = storedKey, zweckName = cleanZweck)
     }
 
     /**
@@ -121,9 +151,10 @@ object SplitReceiptCalculator {
         existingRules: List<ReceiptItemRuleEntity>,
         oldKeyword: String?,
         rawNewKeyword: String,
-        newZweckName: String
+        newZweckName: String,
+        isMerchantRule: Boolean = false
     ): List<ReceiptItemRuleEntity> {
-        val normalized = buildNormalizedRule(rawNewKeyword, newZweckName) ?: return existingRules
+        val normalized = buildNormalizedRule(rawNewKeyword, newZweckName, isMerchantRule) ?: return existingRules
         val filtered = existingRules.filterNot { rule ->
             (oldKeyword != null && rule.keyword.equals(oldKeyword, ignoreCase = true)) ||
                 rule.keyword.equals(normalized.keyword, ignoreCase = true)
@@ -132,25 +163,86 @@ object SplitReceiptCalculator {
     }
 
     /**
-     * Sucht die beste gespeicherte Lern-Regel für einen Artikelnamen:
+     * Sucht die beste gespeicherte Händler-Regel (`merchant:...`) anhand des erkannten
+     * Händlernamens oder der obersten Kopfzeilen des Bon-Texts (z. B. "Deutsche Post" -> "Sonstiges").
+     */
+    fun findMatchingMerchantRule(
+        merchantName: String?,
+        rawText: String?,
+        rules: List<ReceiptItemRuleEntity>
+    ): ReceiptItemRuleEntity? {
+        val merchantRules = rules.filter { isMerchantRule(it) }
+        if (merchantRules.isEmpty()) return null
+
+        val normMerchant = merchantName
+            ?.trim()
+            ?.lowercase(Locale.GERMAN)
+            ?.replace(Regex("\\s+"), " ")
+            .orEmpty()
+
+        if (normMerchant.isNotEmpty()) {
+            val exact = merchantRules.firstOrNull { rule ->
+                val kw = getDisplayKeyword(rule).lowercase(Locale.GERMAN)
+                kw.isNotEmpty() && kw == normMerchant
+            }
+            if (exact != null) return exact
+
+            val contained = merchantRules
+                .filter { rule ->
+                    val kw = getDisplayKeyword(rule).lowercase(Locale.GERMAN)
+                    kw.length >= 2 && (
+                        normMerchant.contains(kw) ||
+                            (normMerchant.length >= 3 && kw.contains(normMerchant))
+                        )
+                }
+                .maxByOrNull { getDisplayKeyword(it).length }
+            if (contained != null) return contained
+        }
+
+        if (!rawText.isNullOrBlank()) {
+            val headerWindow = rawText
+                .replace("\r\n", "\n")
+                .replace('\r', '\n')
+                .split('\n')
+                .map { it.trim().lowercase(Locale.GERMAN).replace(Regex("\\s+"), " ") }
+                .filter { it.isNotEmpty() }
+                .take(10)
+                .joinToString("\n")
+
+            if (headerWindow.isNotEmpty()) {
+                return merchantRules
+                    .filter { rule ->
+                        val kw = getDisplayKeyword(rule).lowercase(Locale.GERMAN)
+                        kw.length >= 3 && headerWindow.contains(kw)
+                    }
+                    .maxByOrNull { getDisplayKeyword(it).length }
+            }
+        }
+        return null
+    }
+
+    /**
+     * Sucht die beste gespeicherte Artikel-Lern-Regel für einen Artikelnamen:
      * 1. Exakter Treffer auf normalisiertem Namen
      * 2. Längstes enthaltenes Regel-Schlüsselwort (z. B. Regel "katzenstreu" matcht "Bio Katzenstreu 10L")
+     * Händler-Regeln (`merchant:...`) werden hierbei bewusst ignoriert.
      */
     fun findMatchingRule(
         itemName: String,
         rules: List<ReceiptItemRuleEntity>
     ): ReceiptItemRuleEntity? {
-        if (rules.isEmpty() || itemName.isBlank()) return null
+        val itemRules = rules.filterNot { isMerchantRule(it) }
+        if (itemRules.isEmpty() || itemName.isBlank()) return null
         val fullLower = itemName.trim().lowercase(Locale.GERMAN).replace(Regex("\\s+"), " ")
         val coreLower = extractRuleKeyword(itemName)
 
-        val exact = rules.firstOrNull { rule ->
+        val exact = itemRules.firstOrNull { rule ->
             val kw = rule.keyword.trim().lowercase(Locale.GERMAN)
             kw.isNotEmpty() && (kw == fullLower || kw == coreLower)
         }
         if (exact != null) return exact
 
-        return rules
+        return itemRules
             .filter { rule ->
                 val kw = rule.keyword.trim().lowercase(Locale.GERMAN)
                 kw.length >= 3 && (fullLower.contains(kw) || (coreLower.length >= 4 && kw.contains(coreLower)))
@@ -204,7 +296,9 @@ object SplitReceiptCalculator {
                     isCustomZweck = differsFromDefault,
                     rememberRule = false,
                     matchedRuleKeyword = if (resolvedRuleZweck != null) matchedRule?.keyword else null,
-                    isDiscountOrDeposit = item.isDiscountOrDeposit
+                    isDiscountOrDeposit = item.isDiscountOrDeposit,
+                    confidence = item.confidence,
+                    warningReason = item.warningReason
                 )
             )
         }
@@ -433,6 +527,93 @@ object SplitReceiptCalculator {
                     generatedNote = note
                 )
             }
+    }
+
+    /**
+     * Wendet den echten Bon-Endbetrag (oder einen direkt bearbeiteten Gesamtbetrag) auf die
+     * Zweck-Gruppen an – OHNE ein künstliches Ausgleichs-Item zu erzeugen:
+     * - Bei einer einzelnen Gruppe erhält diese direkt `targetTotal`.
+     * - Bei mehreren Zweck-Gruppen behalten abweichende Split-Gruppen (z. B. "Tiere") ihre exakte
+     *   Artikelsumme und der Haupt-Zweck (`primaryZweck`) übernimmt die Restsumme, sodass die
+     *   Gesamtsumme exakt `targetTotal` entspricht.
+     */
+    fun applyTotalOverride(
+        groups: List<SplitReceiptGroup>,
+        targetTotal: Double?,
+        primaryZweck: String,
+        fallbackMerchantName: String? = null
+    ): List<SplitReceiptGroup> {
+        if (targetTotal == null || abs(targetTotal) < 0.005) return groups
+        val roundedTarget = BigDecimal.valueOf(targetTotal)
+            .setScale(2, RoundingMode.HALF_UP)
+            .toDouble()
+
+        if (groups.isEmpty()) {
+            val cleanZweck = primaryZweck.trim()
+            if (cleanZweck.isEmpty()) return emptyList()
+            return listOf(
+                SplitReceiptGroup(
+                    zweckName = cleanZweck,
+                    totalAmount = roundedTarget,
+                    formattedAmount = ReceiptParser.formatGermanAmount(roundedTarget),
+                    items = emptyList(),
+                    generatedNote = fallbackMerchantName?.trim().orEmpty()
+                )
+            )
+        }
+
+        val currentSum = groups.fold(BigDecimal.ZERO) { acc, g ->
+            acc.add(BigDecimal.valueOf(g.totalAmount))
+        }.setScale(2, RoundingMode.HALF_UP).toDouble()
+
+        if (abs(currentSum - roundedTarget) < 0.005) return groups
+
+        if (groups.size == 1) {
+            val only = groups[0]
+            return listOf(
+                only.copy(
+                    totalAmount = roundedTarget,
+                    formattedAmount = ReceiptParser.formatGermanAmount(roundedTarget)
+                )
+            )
+        }
+
+        val primaryIdx = groups.indexOfFirst { it.zweckName.equals(primaryZweck, ignoreCase = true) }
+            .takeIf { it >= 0 }
+            ?: groups.indices.maxByOrNull { groups[it].totalAmount }
+            ?: 0
+
+        val othersSum = groups.withIndex()
+            .filter { it.index != primaryIdx }
+            .fold(BigDecimal.ZERO) { acc, (_, g) -> acc.add(BigDecimal.valueOf(g.totalAmount)) }
+
+        val adjustedPrimary = BigDecimal.valueOf(roundedTarget)
+            .subtract(othersSum)
+            .setScale(2, RoundingMode.HALF_UP)
+            .toDouble()
+
+        if (adjustedPrimary > 0.005) {
+            return groups.mapIndexed { idx, group ->
+                if (idx == primaryIdx) {
+                    group.copy(
+                        totalAmount = adjustedPrimary,
+                        formattedAmount = ReceiptParser.formatGermanAmount(adjustedPrimary)
+                    )
+                } else {
+                    group
+                }
+            }
+        }
+
+        // Falls der manuell eingegebene Endbetrag kleiner als die Summe der anderen Gruppen ist:
+        val cleanZweck = primaryZweck.trim().ifEmpty { groups[primaryIdx].zweckName }
+        return listOf(
+            groups[primaryIdx].copy(
+                zweckName = cleanZweck,
+                totalAmount = roundedTarget,
+                formattedAmount = ReceiptParser.formatGermanAmount(roundedTarget)
+            )
+        )
     }
 
     /**

@@ -121,9 +121,9 @@ fun SwipeableBudgetPagerCard(
                     )
                     Text(
                         text = if (budget.remaining >= 0) {
-                            "Rest: ${BalanceCalculator.formatEuro(budget.remaining)}"
+                            "Rest: ${discreteEuro(budget.remaining)}"
                         } else {
-                            "Über: ${BalanceCalculator.formatEuro(-budget.remaining)}"
+                            "Über: ${discreteEuro(-budget.remaining)}"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
@@ -210,15 +210,15 @@ fun BudgetProgressStripCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Ausgegeben: ${BalanceCalculator.formatEuro(primaryBudget.spent)} / ${BalanceCalculator.formatEuro(primaryBudget.goal)}",
+                    text = "Ausgegeben: ${discreteEuro(primaryBudget.spent)} / ${discreteEuro(primaryBudget.goal)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     text = if (primaryBudget.remaining >= 0) {
-                        "Rest: ${BalanceCalculator.formatEuro(primaryBudget.remaining)}"
+                        "Rest: ${discreteEuro(primaryBudget.remaining)}"
                     } else {
-                        "Überzogen: ${BalanceCalculator.formatEuro(-primaryBudget.remaining)}"
+                        "Überzogen: ${discreteEuro(-primaryBudget.remaining)}"
                     },
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
@@ -324,14 +324,14 @@ fun BudgetManagementDialog(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = "${BalanceCalculator.formatEuro(item.spent)} / ${BalanceCalculator.formatEuro(item.goal)} (${item.percentInt}%)",
+                                        text = "${discreteEuro(item.spent)} / ${discreteEuro(item.goal)} (${item.percentInt}%)",
                                         style = MaterialTheme.typography.labelSmall
                                     )
                                     Text(
                                         text = if (item.remaining >= 0) {
-                                            "Rest: ${BalanceCalculator.formatEuro(item.remaining)}"
+                                            "Rest: ${discreteEuro(item.remaining)}"
                                         } else {
-                                            "Über: ${BalanceCalculator.formatEuro(-item.remaining)}"
+                                            "Über: ${discreteEuro(-item.remaining)}"
                                         },
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,

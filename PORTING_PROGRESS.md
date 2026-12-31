@@ -78,13 +78,55 @@
   - Startseite (`TransaktionenScreen.kt`): Datums- & Budget-Leiste unter der Stand-Karte ausklappbar gemacht (standardmäßig kompakt eingeklappt mit Zeitraum- & Budget-Prozentvorschau)
   - Erweiterte Einstellungen – Schalter „Zusätzliche Infos“ (`ExtraInfoState`, `SettingsScreen.kt`, `TransaktionenScreen.kt`, `HelpGuideScreen.kt`, `BudgetDialog.kt`, `ReceiptScannerButton.kt`): Blendet technische/Entwickler-Angaben (Eintragszähler, Themenzähler, Budget-Anzahl, Datenbank-Statistiken & Metadaten, Benachrichtigungs-IDs, Regelzähler & OCR-Rohtext) standardmäßig aus
   - Interaktive Hilfe (`HelpGuideData.kt`, `HelpGuideScreen.kt`, `Phase4HelpGuideSearchUnitTest.kt`): Neue Guides + interaktive Mini-Demos für versteckte Funktionen & Aufklapp-Bereiche (`tip_hidden_features_and_expandables`) sowie „Zusätzliche Infos“ (`settings_extra_info`), neue Praxis-Tipps & aktualisierte Karten
+- [x] Phase 6.5: Release `v1.0.4` – Split-Bon-Endbetrag, Händler-Regeln, Perspektiv-Deskew & Bild-Box-Benchmark:
+  - Split-Bon-Prüfung – Echter Endbetrag zuerst & direkt bearbeitbar (`SplitReceiptCalculator.applyTotalOverride`, `ReceiptScannerButton.kt`): Es wird immer zuerst der erkannte Bon-Endbetrag vorausgefüllt und lässt sich direkt im Feld „Endbetrag (€)“ ohne Ausgleichs-Item anpassen; bei fehlenden Artikeln erscheint ein Hinweis mit der berechneten Artikel-Summe sowie dem Hinweis, dass dennoch der Endbetrag verwendet wird (inkl. 1-Tipp-Option zur Übernahme der Artikel-Summe)
+  - Händler-Regeln in den Kassenzettel-Erkennungsregeln (`SplitReceiptCalculator.kt`, `ReceiptParser.kt`, `ReceiptScannerButton.kt`): Einzelne Händler (z. B. `Deutsche Post → Sonstiges`) können als Händler-Regel (`Händler (ganzer Bon)` vs. `Artikel`) gespeichert, bearbeitet und direkt beim Scannen gemerkt werden; erkannte Händler (inkl. Deutsche Post, DHL, Hermes, DPD, GLS, Fressnapf, Futterhaus sowie lokale Händler) setzen den Haupt-Zweck des gesamten Bons automatisch
+  - Perspektiv- & Neigungskorrektur bei schrägen Kassenbon-Fotos (`ReceiptScannerHelper.reconstructLinesFromBoxes`): Automatische 2-stufige Baseline-Deskew-Schätzung (`s(y) = s0 + s1 * normY`) verhindert verrutschte Zeilen/Preise bei schrägen Fotos (Endbetrag-Accuracy im 60-Bon-Bild-Benchmark von 96,7 % auf 100,0 % gesteigert)
+  - OCR-Parser-Verbesserungen (`ReceiptParser.kt`): Unterstützung für Unicode-Multiplikationszeichen `×`, Steuerklassen vor `EUR`/`€` (`6,98B EUR`, `19,98 BEUR`, `12,99 1EUR`), angeklebte EUR-Preise (`SRFCS1,49 EUR`) und Artikelnamen mit führendem Datumsmuster (Artikel-Anzahl-Accuracy im 60-Bon-Bild-Benchmark von 81,7 % auf 98,3 % gesteigert)
+  - Kassenbon-Bild-Box-Benchmark (`scripts/extract_receipt_boxes.py`, `app/src/test/resources/receipt_image_boxes/`, `ReceiptImageBoxesBenchmarkUnitTest.kt`): Laptop-schonende & CI-kompatible 2-stufige JVM-Benchmark-Suite mit 60 echten RapidOCR-Box-Fixtures (30 `clean` + 30 `photo-degraded` deutsche Kassenbons) sowie JVM-testbarer Weißzeilen-Kachel-Logik (`findCleanWhitespaceSplitYFromDarkCounts`)
+- [x] Phase 6.6: Offline Marken- & Behörden-Icons, Eigene Bild-Icons mit Web-Suche, Bon-Fehler-Markierung, Seitenwechsel-Performance & Beta-Features-Gerüst:
+  - Datenbank-Asset bereinigt (`app/src/main/assets/database/EasyLife-Empty.db`, `EasyLifeDatabase.kt`): Persönliche Test-Datenbank entfernt und durch leere, schema-konforme Room-v2-Datenbank ersetzt
+  - 320 Original-Firmen- & Behördenlogos + 13 kommunale Ämter (`TransactionIconResolver.kt`, `TransactionIconBadge.kt`, `TransactionIconCatalog.kt`, `res/drawable-nodpi/ic_brand_*.webp`): 100 % offline verpackte `128×128`-WebP-Logos (~807 KB gesamt) aus allen Alltagsbereichen inkl. aller Einträge aus `Alltagsmarken_und_Firmen_Uebersicht.xlsx` & `Alltagsinstitutionen_Vertraege_Behoerden.xlsx` (gesamt über 515 Offline-Icons)
+  - Icon-Manager mit Mehrfach-Stichwörtern, Farbkreis, eigenen Galerie-Bildern & In-App-Web-Logo-Suche (`TransactionIconRulesDialog.kt`, `CustomIconStorage.kt`, `CustomIconWebSearch.kt`, `CustomIconEditorDialogs.kt`): Mehrere Zwecke & Stichwörter pro Icon-Regel, HSV-Farbkreis, eigene Bilder aus Galerie oder direkt per Web-Suche inkl. interaktivem Format-/Zuschnitt-Editor (`128×128`-WebP offline gespeichert & nachbearbeitbar)
+  - Kassenzettel-Prüfung – Farbige Fehler- & Unsicherheits-Markierung (`ReceiptParser.kt`, `SplitReceiptCalculator.kt`, `ReceiptScannerButton.kt`): Rote/gelbe Hervorhebung auffälliger Artikel mit Grund, Zähler-Badges am eingeklappten Header & 1-Tipp-Filter „Nur auffällige“
+  - Performance-Optimierung beim Seitenwechsel (`MasterFinancialBookScreen.kt`, `TransactionIconResolver.kt`, `TransactionIconBadge.kt`, `BalanceViewModel.kt`, `CompareViewModel.kt`, `TrashcanViewModel.kt`, `TransaktionenScreen.kt`, `TrashcanScreen.kt`): 110ms/80ms `NavHost`-Übergänge, O(1)-Icon-Cache + Bigram-Fast-Index, Icon-Renderer Fast-Path, gehoistete Flows, `contentType` & flackerfreies Hintergrund-Laden
+  - Interaktive Hilfe aktualisiert (`HelpGuideData.kt`, `HelpGuideScreen.kt`, `Phase4HelpGuideSearchUnitTest.kt`) & neuer Bereich „Beta-Features“ in `SettingsScreen.kt` angelegt
+- [x] Phase 6.7: Release `v1.0.5` – Alle 6 Phase-8-Beta-Features, Trend-Zukunftsprognosen, Widget-Schnellbuchungen, Privatsphäre & 12 neue Hilfe-Karten:
+  - **Fixkosten & Vertrags-Übersicht** (`FixedCostsCalculator.kt`, `FixedCostsViewModel.kt`, `FixedCostsScreen.kt`, `FixedCostsCalculatorUnitTest.kt`): Automatische Gruppierung aller Daueraufträge nach Rhythmus, Monats-/Jahres-Umrechnung, Monatsprognose „Frei verfügbar bis Monatsende“ inkl. Tagesbudget, 320+ Firmenlogos & Kündigungs-Notizen
+  - **Top-Händler & Ausgaben-Insights mit Zukunfts-Prognose** (`SpendingInsightsCalculator.kt`, `SpendingInsightsViewModel.kt`, `SpendingInsightsScreen.kt`, `SpendingInsightsCalculatorUnitTest.kt`): Top-10 Händler mit Logos & Drilldown, Wochentags-Auswertung, bis zu 12 6-Monats-Trends sowie neues **Verlauf- & Zukunfts-Prognose-Balkendiagramm** für jeden Zweck mit grauen Prognosebalken (`~…€` / `*`) & Monate/Wochen-Umschalter
+  - **Beleg- & Garantie-Archiv** (`ReceiptArchiveStorage.kt`, `ReceiptArchiveScreen.kt`, `ReceiptArchiveUnitTest.kt`, `ReceiptScannerButton.kt`, `EditTransactionBottomSheet.kt`, `TrashcanViewModel.kt`): Lokales Offline-WebP-Archiv (Kamera, Galerie & PDF), Vollbild-Zoom, Teilen via `FileProvider`, Garantie-Laufzeiten & Filter, Direkt-Speichern beim Bon-Scannen & in Buchungsdetails sowie automatisches Aufräumen verwaister Belege beim endgültigen Löschen im Papierkorb
+  - **Startbildschirm-Widget & 1-Tipp-Schnellbuchungen** (`EasyLifeAppWidgetProvider.kt`, `widget_easylife.xml`, `QuickBookingTemplateState.kt`, `WidgetAndQuickBookingScreen.kt`, `QuickBookingTemplateUnitTest.kt`): Android-Startbildschirm-Widget mit Restgeld, Budget-Balken, „+ Buchung“, „Bon scannen“ sowie bis zu 3 eigenen **1-Tipp-Schnellbuchungen** direkt im Widget und optional als Schnell-Leiste auf der Startseite
+  - **Privatsphäre & Sicherheit** (`PrivacySettingsState.kt`, `PrivacySecurityScreen.kt`, `MainActivity.kt`, `bg_privacy_window.xml`, `PrivacySettingsUnitTest.kt`): Biometrie-/PIN-App-Sperre (`USE_BIOMETRIC` + sicherer `KeyguardManager`-Fallback + Live-Prüfung vor dem Aktivieren), echter Vorab-Screenshot- & App-Switcher-Schutz (`FLAG_SECURE` + `setRecentsScreenshotEnabled(false)` + gebrandeter EasyLife2-Schutzschild-Fensterhintergrund) sowie durchgängiger **Diskret-Modus** (`•••,•• €` auf Startseite, Budgets, Bilanz, Vergleich, Fixkosten, Insights, Papierkorb, Beleg-Archiv, Backup-Vorschau & Widget)
+  - **Automatische Backup-Erinnerung & Budget-Warnung** (`BudgetAlertEvaluator.kt`, `BackupAndBudgetAutomationHelper.kt`, `AutomationSettingsScreen.kt`, `BudgetRepository.kt`, `BudgetAlertEvaluatorUnitTest.kt`): Backup-Erinnerung, optionales SAF-Ordner-Auto-Backup mit Rotation (letzte 3/5/10 Sicherungen), 80 %/100 %-Budget-Warnungen (mit Monats-Dedup) & Live-Restbudget-Übertrag (Rollover)
+  - **Interaktive Hilfe erweitert** (`HelpGuideData.kt`, `HelpGuideScreen.kt`, `Phase4HelpGuideSearchUnitTest.kt`): Neue Kategorie „Beta-Features & Extras“ mit 12 ausführlichen Hilfe-Karten (2 pro Feature), 12 interaktiven Mini-Demos & 4 neuen Praxis-Tipps
 
 ## Phase 7: Laufende Neuerungen & Bugfixes
 
 ### Neuerungen
-<!-- Neue Funktionen und Verbesserungen hier ergänzen -->
+<!-- Neue Funktionen & Verbesserungen hier ergänzen -->
 
 ### Bugfixes
 <!-- Behobene Fehler hier ergänzen -->
+
+---
+
+## Phase 8: Geplante Beta-Features (Abgeschlossen in Release `v1.0.5`)
+
+Alle 6 geplanten Beta-Features wurden 100 % offline & schema-frei umgesetzt, mit Unit-Tests verifiziert, im Hilfe-Center mit je 2 interaktiven Karten dokumentiert und mit Release **`v1.0.5`** ausgeliefert:
+- [x] **8.1 Fixkosten & Vertrags-Übersicht** (`beta_fixed_costs`)
+- [x] **8.2 Top-Händler & Ausgaben-Insights inkl. Zukunfts-Prognose** (`beta_spending_insights`)
+- [x] **8.3 Beleg- & Garantie-Archiv** (`beta_receipt_archive`)
+- [x] **8.4 Startbildschirm-Widget & 1-Tipp-Schnellbuchungen** (`beta_widget_quick_actions`)
+- [x] **8.5 Privatsphäre, App-Sperre, Screenshot-Schutz & Diskret-Modus** (`beta_privacy_security`)
+- [x] **8.6 Automatische Backup-Erinnerung, SAF-Auto-Backup, Budget-Warnung & Rollover** (`beta_automation_settings`)
+
+---
+
+## Phase 9: Zukünftige Ideen & Roadmap
+<!-- Neue Ideen & geplante Features für kommende Versionen hier sammeln -->
+
+
+
+
 
 

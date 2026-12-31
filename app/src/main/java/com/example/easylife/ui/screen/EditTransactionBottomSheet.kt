@@ -818,6 +818,17 @@ fun EditTransactionBottomSheet(
                 singleLine = true
             )
 
+            // 5b. Beleg- & Garantie-Archiv direkt an der Buchung (bei Bearbeitung)
+            if (isEditing && transaktion != null) {
+                TransactionReceiptAttachmentSection(
+                    transaktionId = transaktion.id,
+                    defaultTitle = notizText.ifBlank { selectedZweck },
+                    defaultZweck = selectedZweck,
+                    defaultAmountText = amountText.trim().let { if (it.isNotBlank()) "$it €" else "" },
+                    purchaseDateMillis = selectedDate.time
+                )
+            }
+
             // 6. Konto-Auswahl (Hauptkonto vs. Briefumschlag) & Bilanz-Sichtbarkeit
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -26,6 +26,7 @@ import java.io.FileOutputStream
 import java.util.Date
 import java.util.concurrent.Executors
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -615,13 +616,13 @@ object ReceiptScannerHelper {
         val height = bitmap.height
         val minY = (targetY - 140).coerceIn(1, height - 1)
         val maxY = (targetY + 140).coerceIn(minY, height - 1)
-
         val rowPixels = IntArray(width)
-        var bestY = targetY.coerceIn(minY, maxY)
-        var bestDarkCount = Int.MAX_VALUE
-        var bestDistance = Int.MAX_VALUE
 
-        for (y in minY..maxY) {
+        return findCleanWhitespaceSplitYFromDarkCounts(
+            minY = minY,
+            maxY = maxY,
+            targetY = targetY
+        ) { y ->
             bitmap.getPixels(rowPixels, 0, width, 0, y, width, 1)
             var darkCount = 0
             // Jedes 2. Pixel prüfen reicht völlig & ist doppelt so schnell
@@ -636,6 +637,29 @@ object ReceiptScannerHelper {
                 }
                 x += 2
             }
+            darkCount
+        }
+    }
+
+    /**
+     * Reine JVM-testbare Kernlogik für die Weißzeilen-Suche beim Kacheln langer Bons:
+     * Wählt im Bereich [minY..maxY] die Pixelzeile mit den wenigsten dunklen Pixeln
+     * (bei Gleichstand gewinnt die kleinste Distanz zu [targetY]).
+     */
+    internal fun findCleanWhitespaceSplitYFromDarkCounts(
+        minY: Int,
+        maxY: Int,
+        targetY: Int,
+        darkCountAtRow: (y: Int) -> Int
+    ): Int {
+        val clampedMin = minY.coerceAtLeast(0)
+        val clampedMax = maxY.coerceAtLeast(clampedMin)
+        var bestY = targetY.coerceIn(clampedMin, clampedMax)
+        var bestDarkCount = Int.MAX_VALUE
+        var bestDistance = Int.MAX_VALUE
+
+        for (y in clampedMin..clampedMax) {
+            val darkCount = darkCountAtRow(y)
             val dist = abs(y - targetY)
             if (darkCount < bestDarkCount || (darkCount == bestDarkCount && dist < bestDistance)) {
                 bestDarkCount = darkCount
@@ -700,31 +724,62 @@ object ReceiptScannerHelper {
     }
 
     /**
-     * Deterministische Zeilensortierung nach `top`-Koordinate + horizontalem Spalten-Schutz:
-     * Zwei Elemente werden nur dann zu einer Zeile verbunden, wenn sie vertikal stark überlappen
-     * UND horizontal getrennte Spalten bilden (verhindert das Verrutschen benachbarter Zeilen
-     * wie "Bananen kg" + "Zwischensumme" oder "Knoblauch Kg" + "Äpfel Pink Lady kg").
+     * Deterministische Zeilensortierung nach `top`-Koordinate + perspektivischer Neigungskorrektur
+     * (Deskew) + horizontalem Spalten-Schutz:
+     * 1. Schätzt aus nicht überlappenden Links↔Rechts-Boxpaaren die globale Zeilen-Steigung sowie
+     *    deren lineare Perspektiv-Änderung von oben nach unten (`s(y) = s0 + s1 * normY`).
+     *    Bei geraden/sauberen Bons bleibt `(s0, s1) == (0, 0)` unverändert.
+     * 2. Gruppiert anschließend Boxen anhand ihrer entzerrten Y-Koordinaten mit horizontalem
+     *    Spalten-Schutz (verhindert das Verrutschen benachbarter Zeilen bei schrägen Fotos).
      */
     fun reconstructLinesFromBoxes(boxes: List<OcrLineBox>): String {
         if (boxes.isEmpty()) return ""
 
-        val sortedByTop = boxes.sortedWith(compareBy<OcrLineBox> { it.top }.thenBy { it.left })
-        val groupedRows = mutableListOf<MutableList<OcrLineBox>>()
+        val (slopeS0, slopeS1, xRef, yMid, yHalfSpan) = estimatePerspectiveBaselineTilt(boxes)
+        val hasTilt = slopeS0 != 0f || slopeS1 != 0f
 
-        for (box in sortedByTop) {
-            var targetRow: MutableList<OcrLineBox>? = null
+        data class AdjustedBox(
+            val box: OcrLineBox,
+            val adjTop: Float,
+            val adjBottom: Float,
+            val adjCenterY: Float
+        ) {
+            val height: Float get() = max(adjBottom - adjTop, 1f)
+        }
 
-            // Nur die jüngsten 3 Zeilen prüfen, um O(n) & strikte vertikale Reihenfolge zu wahren
-            val searchStart = max(0, groupedRows.size - 3)
+        val adjustedBoxes = boxes.map { box ->
+            if (!hasTilt) {
+                AdjustedBox(box, box.top.toFloat(), box.bottom.toFloat(), box.centerY)
+            } else {
+                val normY = (box.centerY - yMid) / yHalfSpan
+                val slope = slopeS0 + slopeS1 * normY
+                val shift = slope * ((box.left + box.right) / 2f - xRef)
+                AdjustedBox(
+                    box = box,
+                    adjTop = box.top - shift,
+                    adjBottom = box.bottom - shift,
+                    adjCenterY = box.centerY - shift
+                )
+            }
+        }
+
+        val sortedByTop = adjustedBoxes.sortedWith(compareBy<AdjustedBox> { it.adjTop }.thenBy { it.box.left })
+        val groupedRows = mutableListOf<MutableList<AdjustedBox>>()
+
+        for (item in sortedByTop) {
+            var targetRow: MutableList<AdjustedBox>? = null
+
+            // Nur die jüngsten 4 Zeilen prüfen, um O(n) & strikte vertikale Reihenfolge zu wahren
+            val searchStart = max(0, groupedRows.size - 4)
             for (rIdx in groupedRows.lastIndex downTo searchStart) {
                 val row = groupedRows[rIdx]
-                val refTop = row.map { it.top }.average().toFloat()
-                val refBottom = row.map { it.bottom }.average().toFloat()
+                val refTop = row.map { it.adjTop.toDouble() }.average().toFloat()
+                val refBottom = row.map { it.adjBottom.toDouble() }.average().toFloat()
                 val refHeight = max(refBottom - refTop, 1f)
-                val minHeight = min(refHeight, box.height.toFloat())
+                val minHeight = min(refHeight, item.height)
 
-                val verticalOverlap = min(refBottom, box.bottom.toFloat()) - max(refTop, box.top.toFloat())
-                val centerDist = abs(((refTop + refBottom) / 2f) - box.centerY)
+                val verticalOverlap = min(refBottom, item.adjBottom) - max(refTop, item.adjTop)
+                val centerDist = abs(((refTop + refBottom) / 2f) - item.adjCenterY)
                 val sameVerticalLine = verticalOverlap >= minHeight * 0.45f && centerDist <= minHeight * 0.55f
 
                 if (!sameVerticalLine) continue
@@ -732,8 +787,8 @@ object ReceiptScannerHelper {
                 // Horizontaler Spalten-Schutz: überlappt die Box horizontal stark mit einem vorhandenen Element der Zeile,
                 // handelt es sich um die nächste Zeile darunter (nicht um eine Spalte rechts daneben)!
                 val overlapsHorizontally = row.any { existing ->
-                    val xOverlap = min(existing.right, box.right) - max(existing.left, box.left)
-                    val minW = min(existing.width, box.width).toFloat()
+                    val xOverlap = min(existing.box.right, item.box.right) - max(existing.box.left, item.box.left)
+                    val minW = min(existing.box.width, item.box.width).toFloat()
                     xOverlap > minW * 0.30f
                 }
 
@@ -744,18 +799,147 @@ object ReceiptScannerHelper {
             }
 
             if (targetRow != null) {
-                targetRow.add(box)
+                targetRow.add(item)
             } else {
-                groupedRows.add(mutableListOf(box))
+                groupedRows.add(mutableListOf(item))
             }
         }
 
-        // Zeilen final strikt nach ihrem kleinsten `top` sortieren, innerhalb jeder Zeile von links nach rechts
+        // Zeilen final strikt nach ihrem kleinsten entzerrten `top` sortieren, innerhalb jeder Zeile von links nach rechts
         return groupedRows
-            .sortedBy { row -> row.minOf { it.top } }
+            .sortedBy { row -> row.minOf { it.adjTop } }
             .joinToString("\n") { row ->
-                row.sortedBy { it.left }
-                    .joinToString("  ") { it.text }
+                row.sortedBy { it.box.left }
+                    .joinToString("  ") { it.box.text }
             }
+    }
+
+    private data class TiltModel(
+        val s0: Float,
+        val s1: Float,
+        val xRef: Float,
+        val yMid: Float,
+        val yHalfSpan: Float
+    )
+
+    /**
+     * Schätzt per zweistufiger Grob-/Fein-Raster-Suche (< 0,5 ms) die Zeilen-Neigung `s(y) = s0 + s1 * normY`
+     * für leicht gekippte oder perspektivisch verzerrte Kassenbon-Fotos.
+     * Gibt `(0f, 0f)` zurück, sobald ein Bon gerade ist oder zu wenige Spaltenpaare vorliegen.
+     */
+    private fun estimatePerspectiveBaselineTilt(boxes: List<OcrLineBox>): TiltModel {
+        if (boxes.size < 4) return TiltModel(0f, 0f, 0f, 0f, 1f)
+
+        val minX = boxes.minOf { it.left }.toFloat()
+        val maxX = boxes.maxOf { it.right }.toFloat()
+        val minY = boxes.minOf { it.top }.toFloat()
+        val maxY = boxes.maxOf { it.bottom }.toFloat()
+        val xSpan = maxX - minX
+        val ySpan = maxY - minY
+        if (xSpan < 100f || ySpan < 50f) return TiltModel(0f, 0f, minX, minY, 1f)
+
+        val heights = boxes.map { it.height }.sorted()
+        val medianHeight = max(heights[heights.size / 2].toFloat(), 8f)
+        val yMid = (minY + maxY) / 2f
+        val yHalfSpan = max(ySpan / 2f, 1f)
+
+        // Kandidaten-Paare aus horizontal getrennten Spalten (z. B. Artikelname links ↔ Preis rechts)
+        val dxList = ArrayList<Float>()
+        val dyList = ArrayList<Float>()
+        val normYList = ArrayList<Float>()
+        val minDx = xSpan * 0.22f
+        val maxDy = medianHeight * 2.4f
+
+        for (i in boxes.indices) {
+            val a = boxes[i]
+            val aCx = (a.left + a.right) / 2f
+            for (j in boxes.indices) {
+                if (i == j) continue
+                val b = boxes[j]
+                if (b.left <= a.left) continue
+                val bCx = (b.left + b.right) / 2f
+                val dx = bCx - aCx
+                if (dx < minDx) continue
+
+                val xOverlap = min(a.right, b.right) - max(a.left, b.left)
+                val minW = min(a.width, b.width).toFloat()
+                if (xOverlap > minW * 0.25f) continue
+
+                val dy = b.centerY - a.centerY
+                if (abs(dy) > maxDy) continue
+
+                dxList.add(dx)
+                dyList.add(dy)
+                normYList.add((((a.centerY + b.centerY) / 2f) - yMid) / yHalfSpan)
+            }
+        }
+
+        val pairCount = dxList.size
+        if (pairCount < 3) return TiltModel(0f, 0f, minX, yMid, yHalfSpan)
+
+        val sigma = max(medianHeight * 0.22f, 3f)
+        val invTwoSigmaSq = 1f / (2f * sigma * sigma)
+        val maxResidual = medianHeight * 0.65f
+
+        fun rawAlignmentScore(s0: Float, s1: Float): Double {
+            var score = 0.0
+            for (k in 0 until pairCount) {
+                val predictedDy = (s0 + s1 * normYList[k]) * dxList[k]
+                val residual = abs(dyList[k] - predictedDy)
+                if (residual <= maxResidual) {
+                    score += exp((-(residual * residual) * invTwoSigmaSq).toDouble())
+                }
+            }
+            return score
+        }
+
+        fun penalizedScore(s0: Float, s1: Float): Double {
+            return rawAlignmentScore(s0, s1) - (s0 * s0 * 4.0 + s1 * s1 * 2.0)
+        }
+
+        val zeroRaw = rawAlignmentScore(0f, 0f)
+        var bestS0 = 0f
+        var bestS1 = 0f
+        var bestPenalized = penalizedScore(0f, 0f)
+
+        // Grob-Raster: Neigung ±8° (s0 ∈ [-0.14, +0.14]), Perspektiv-Gradient s1 ∈ [-0.08, +0.08]
+        for (i0 in -14..14) {
+            val s0 = i0 * 0.01f
+            for (i1 in -4..4) {
+                val s1 = i1 * 0.02f
+                val sc = penalizedScore(s0, s1)
+                if (sc > bestPenalized) {
+                    bestPenalized = sc
+                    bestS0 = s0
+                    bestS1 = s1
+                }
+            }
+        }
+
+        // Fein-Raster rund um das Grob-Optimum
+        val centerS0 = bestS0
+        val centerS1 = bestS1
+        for (i0 in -5..5) {
+            val s0 = (centerS0 + i0 * 0.002f).coerceIn(-0.15f, 0.15f)
+            for (i1 in -5..5) {
+                val s1 = (centerS1 + i1 * 0.004f).coerceIn(-0.09f, 0.09f)
+                val sc = penalizedScore(s0, s1)
+                if (sc > bestPenalized) {
+                    bestPenalized = sc
+                    bestS0 = s0
+                    bestS1 = s1
+                }
+            }
+        }
+
+        val bestRaw = rawAlignmentScore(bestS0, bestS1)
+        val significantImprovement = bestRaw > zeroRaw + 0.35 &&
+            (abs(bestS0) >= 0.008f || abs(bestS1) >= 0.008f)
+
+        return if (significantImprovement) {
+            TiltModel(bestS0, bestS1, minX, yMid, yHalfSpan)
+        } else {
+            TiltModel(0f, 0f, minX, yMid, yHalfSpan)
+        }
     }
 }

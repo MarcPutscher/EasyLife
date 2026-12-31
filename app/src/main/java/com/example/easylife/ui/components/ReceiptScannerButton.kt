@@ -38,12 +38,14 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -53,6 +55,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -83,6 +86,8 @@ import com.example.easylife.data.dao.EasyLifeDatabase
 import com.example.easylife.data.entity.ReceiptItemRuleEntity
 import com.example.easylife.data.util.ExtraInfoState
 import com.example.easylife.data.util.IncomingReceiptPayload
+import com.example.easylife.data.util.ReceiptArchiveStorage
+import com.example.easylife.data.util.ReceiptItemConfidence
 import com.example.easylife.data.util.ReceiptParseResult
 import com.example.easylife.data.util.ReceiptParser
 import com.example.easylife.data.util.ReceiptQueueEntry
@@ -115,12 +120,14 @@ fun ReceiptScannerButton(
     var scanProgressText by remember { mutableStateOf("Kassenzettel wird gelesen...") }
     var scanError by remember { mutableStateOf<String?>(null) }
     var parsedResult by remember { mutableStateOf<ReceiptParseResult?>(null) }
+    var lastScannedUri by remember { mutableStateOf<Uri?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var pendingScanParts by remember { mutableStateOf<List<Pair<Uri, String>>>(emptyList()) }
     var showMultiPartDialog by remember { mutableStateOf(false) }
 
     fun processParts(parts: List<Pair<Uri, String>>) {
         if (parts.isEmpty()) return
+        lastScannedUri = parts.first().first
         showMultiPartDialog = false
         isScanning = true
         scanError = null
@@ -532,6 +539,7 @@ fun ReceiptScannerButton(
         ReceiptPreviewConfirmDialog(
             result = currentResult,
             defaultZweckHint = defaultZweckHint,
+            sourceReceiptUri = lastScannedUri,
             onDismiss = { parsedResult = null },
             onConfirmQueue = { queue, rulesToSave ->
                 parsedResult = null
@@ -566,12 +574,18 @@ fun IncomingSharedReceiptOverlay(
     var scanProgressMessage by remember { mutableStateOf("Geteilter Kassenbon wird offline ausgelesen...") }
     var scanError by remember { mutableStateOf<String?>(null) }
     var parsedResult by remember { mutableStateOf<ReceiptParseResult?>(null) }
+    var lastSharedUri by remember { mutableStateOf<Uri?>(null) }
 
     LaunchedEffect(incomingPayload) {
         val payload = incomingPayload ?: return@LaunchedEffect
         SharedReceiptBridge.consumeIncoming()
         scanError = null
         parsedResult = null
+        lastSharedUri = when (payload) {
+            is IncomingReceiptPayload.MediaUri -> payload.uri
+            is IncomingReceiptPayload.MultipleMediaUris -> payload.items.firstOrNull()?.first
+            is IncomingReceiptPayload.PlainText -> null
+        }
         isScanning = true
         scanProgressMessage = "Geteilter Kassenbon wird offline ausgelesen..."
 
@@ -663,6 +677,7 @@ fun IncomingSharedReceiptOverlay(
         ReceiptPreviewConfirmDialog(
             result = currentResult,
             defaultZweckHint = null,
+            sourceReceiptUri = lastSharedUri,
             onDismiss = { parsedResult = null },
             onConfirmQueue = { queue, rulesToSave ->
                 parsedResult = null
@@ -694,11 +709,14 @@ fun IncomingSharedReceiptOverlay(
 fun ReceiptPreviewConfirmDialog(
     result: ReceiptParseResult,
     defaultZweckHint: String? = null,
+    sourceReceiptUri: Uri? = null,
     onDismiss: () -> Unit,
     onConfirmQueue: (queue: ReceiptReviewQueueState, rulesToSave: List<ReceiptItemRuleEntity>) -> Unit
 ) {
     val context = LocalContext.current
+    val dialogScope = rememberCoroutineScope()
     val showExtraInfo by ExtraInfoState.showExtraInfo.collectAsState()
+    var saveToArchive by remember(result, sourceReceiptUri) { mutableStateOf(false) }
 
     var availableZwecke by remember { mutableStateOf<List<String>>(emptyList()) }
     var learnedRules by remember { mutableStateOf<List<ReceiptItemRuleEntity>>(emptyList()) }
@@ -707,14 +725,19 @@ fun ReceiptPreviewConfirmDialog(
 
     var defaultZweck by remember { mutableStateOf(defaultZweckHint ?: "") }
     var defaultZweckExpanded by remember { mutableStateOf(false) }
+    var matchedMerchantRule by remember(result) { mutableStateOf<ReceiptItemRuleEntity?>(null) }
+    var merchantZweckManuallyChanged by remember(result) { mutableStateOf(false) }
+    var rememberMerchantRule by remember(result) { mutableStateOf(false) }
 
     var itemSelections by remember(result) { mutableStateOf<List<SplitReceiptItemSelection>>(emptyList()) }
     var itemBeingEdited by remember { mutableStateOf<SplitReceiptItemSelection?>(null) }
     var showAddItemDialog by remember { mutableStateOf(false) }
     var showItemList by remember(result) { mutableStateOf(false) }
+    var showOnlyWarningItems by remember(result) { mutableStateOf(false) }
 
-    // Fallback-Felder für Bons ohne erkannte Einzelartikel
+    // Direkt bearbeitbarer Endbetrag (startet immer mit dem echten Bon-Endbetrag, falls erkannt)
     var editedAmount by remember(result) { mutableStateOf(result.formattedAmount ?: "") }
+    var isTotalManuallyEdited by remember(result) { mutableStateOf(false) }
     var editedNote by remember(result) { mutableStateOf(result.suggestedNote) }
     var applyDetectedDate by remember(result) { mutableStateOf(result.detectedDate != null) }
     var showRawText by remember { mutableStateOf(false) }
@@ -734,7 +757,23 @@ fun ReceiptPreviewConfirmDialog(
         availableZwecke = loadedZwecke
         learnedRules = loadedRules
 
+        val merchantRule = SplitReceiptCalculator.findMatchingMerchantRule(
+            merchantName = result.merchantName,
+            rawText = result.rawText,
+            rules = loadedRules
+        )
+        val resolvedMerchantZweck = merchantRule?.zweckName?.let { ruleZweck ->
+            if (loadedZwecke.isEmpty()) {
+                ruleZweck
+            } else {
+                loadedZwecke.firstOrNull { it.equals(ruleZweck, ignoreCase = true) }
+            }
+        }
+        matchedMerchantRule = if (resolvedMerchantZweck != null) merchantRule else null
+
         val initialDefault = when {
+            !isLoaded && resolvedMerchantZweck != null -> resolvedMerchantZweck
+            isLoaded && !merchantZweckManuallyChanged && resolvedMerchantZweck != null -> resolvedMerchantZweck
             defaultZweck.isNotBlank() && loadedZwecke.any { it.equals(defaultZweck, ignoreCase = true) } ->
                 loadedZwecke.first { it.equals(defaultZweck, ignoreCase = true) }
             !defaultZweckHint.isNullOrBlank() && loadedZwecke.any { it.equals(defaultZweckHint, ignoreCase = true) } ->
@@ -744,20 +783,31 @@ fun ReceiptPreviewConfirmDialog(
             loadedZwecke.isNotEmpty() -> loadedZwecke.first()
             else -> "Einkauf"
         }
+        val previousDefault = defaultZweck
         defaultZweck = initialDefault
 
         if (!isLoaded && result.lineItems.isNotEmpty()) {
-            itemSelections = SplitReceiptCalculator.buildInitialSelections(
+            val initialSelections = SplitReceiptCalculator.buildInitialSelections(
                 lineItems = result.lineItems,
                 defaultZweck = initialDefault,
                 rules = loadedRules,
                 availableZweckNames = loadedZwecke,
                 includeAllInNote = false
             )
+            itemSelections = initialSelections
+            if (result.totalAmount == null && editedAmount.isBlank()) {
+                val initialItemsTotal = SplitReceiptCalculator.calculateSelectedTotal(initialSelections)
+                editedAmount = ReceiptParser.formatGermanAmount(initialItemsTotal)
+            }
         } else if (isLoaded && itemSelections.isNotEmpty()) {
+            val withDefault = if (!previousDefault.equals(initialDefault, ignoreCase = true)) {
+                SplitReceiptCalculator.applyDefaultZweckChange(itemSelections, initialDefault)
+            } else {
+                itemSelections
+            }
             // Neue/geänderte Regeln aus dem Regel-Editor sofort auf noch nicht manuell überschriebene Zeilen anwenden
             itemSelections = SplitReceiptCalculator.reapplyRulesToUneditedItems(
-                items = itemSelections,
+                items = withDefault,
                 defaultZweck = initialDefault,
                 rules = loadedRules,
                 availableZweckNames = loadedZwecke
@@ -767,16 +817,28 @@ fun ReceiptPreviewConfirmDialog(
     }
 
     val hasLineItems = itemSelections.isNotEmpty()
-    val groupedPreview = remember(itemSelections, result.merchantName) {
-        SplitReceiptCalculator.groupSelectedItemsByZweck(itemSelections, result.merchantName)
-    }
     val selectedTotal = remember(itemSelections) {
         SplitReceiptCalculator.calculateSelectedTotal(itemSelections)
     }
-    val missingDiffToReceiptTotal = remember(result.totalAmount, selectedTotal, itemSelections.size) {
-        val total = result.totalAmount
-        if (total != null && itemSelections.isNotEmpty()) {
-            val diff = total - selectedTotal
+    val parsedEditedTotal = remember(editedAmount) {
+        ReceiptParser.parseFlexibleAmount(editedAmount.replace("€", ""))
+    }
+    val isEditedTotalInvalid = editedAmount.isNotBlank() && parsedEditedTotal == null
+    val effectiveTotal = parsedEditedTotal ?: result.totalAmount ?: selectedTotal
+    val baseGroupedPreview = remember(itemSelections, result.merchantName) {
+        SplitReceiptCalculator.groupSelectedItemsByZweck(itemSelections, result.merchantName)
+    }
+    val groupedPreview = remember(baseGroupedPreview, effectiveTotal, defaultZweck, result.merchantName) {
+        SplitReceiptCalculator.applyTotalOverride(
+            groups = baseGroupedPreview,
+            targetTotal = effectiveTotal,
+            primaryZweck = defaultZweck.ifBlank { "Einkauf" },
+            fallbackMerchantName = result.merchantName
+        )
+    }
+    val missingDiffToReceiptTotal = remember(effectiveTotal, selectedTotal, itemSelections.size) {
+        if (itemSelections.isNotEmpty()) {
+            val diff = effectiveTotal - selectedTotal
             if (kotlin.math.abs(diff) > 0.01) diff else null
         } else {
             null
@@ -787,8 +849,19 @@ fun ReceiptPreviewConfirmDialog(
         val selected = itemSelections.filter { it.isSelected }
         selected.isNotEmpty() && selected.all { it.includeInNote }
     }
-    val rulesToRemember = remember(itemSelections) {
-        SplitReceiptCalculator.collectRulesToRemember(itemSelections)
+    val rulesToRemember = remember(itemSelections, rememberMerchantRule, result.merchantName, defaultZweck) {
+        val itemRules = SplitReceiptCalculator.collectRulesToRemember(itemSelections)
+        val merchantName = result.merchantName?.trim()
+        val merchantRuleToSave = if (rememberMerchantRule && !merchantName.isNullOrBlank() && defaultZweck.isNotBlank()) {
+            SplitReceiptCalculator.buildNormalizedRule(
+                rawKeyword = merchantName,
+                zweckName = defaultZweck,
+                isMerchantRule = true
+            )
+        } else {
+            null
+        }
+        if (merchantRuleToSave != null) itemRules + merchantRuleToSave else itemRules
     }
 
     AlertDialog(
@@ -908,8 +981,8 @@ fun ReceiptPreviewConfirmDialog(
                     }
                 }
 
-                if (hasLineItems) {
-                    // Haupt-Zweck des Bons
+                // Haupt-Zweck des Bons (sowohl im Split-Bon- als auch im Fallback-Modus)
+                if (availableZwecke.isNotEmpty()) {
                     ExposedDropdownMenuBox(
                         expanded = defaultZweckExpanded,
                         onExpandedChange = { defaultZweckExpanded = !defaultZweckExpanded },
@@ -919,7 +992,15 @@ fun ReceiptPreviewConfirmDialog(
                             value = defaultZweck,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Haupt-Zweck für diesen Bon") },
+                            label = {
+                                Text(
+                                    if (matchedMerchantRule != null && !merchantZweckManuallyChanged) {
+                                        "Haupt-Zweck (Händler-Regel erkannt)"
+                                    } else {
+                                        "Haupt-Zweck für diesen Bon"
+                                    }
+                                )
+                            },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = defaultZweckExpanded) },
                             singleLine = true,
                             modifier = Modifier
@@ -935,16 +1016,49 @@ fun ReceiptPreviewConfirmDialog(
                                     text = { Text(zweck) },
                                     onClick = {
                                         defaultZweck = zweck
-                                        itemSelections = SplitReceiptCalculator.applyDefaultZweckChange(
-                                            items = itemSelections,
-                                            newDefaultZweck = zweck
-                                        )
+                                        merchantZweckManuallyChanged = true
+                                        if (!result.merchantName.isNullOrBlank()) {
+                                            val differsFromRule = matchedMerchantRule == null ||
+                                                !matchedMerchantRule!!.zweckName.equals(zweck, ignoreCase = true)
+                                            rememberMerchantRule = differsFromRule
+                                        }
+                                        if (itemSelections.isNotEmpty()) {
+                                            itemSelections = SplitReceiptCalculator.applyDefaultZweckChange(
+                                                items = itemSelections,
+                                                newDefaultZweck = zweck
+                                            )
+                                        }
                                         defaultZweckExpanded = false
                                     }
                                 )
                             }
                         }
                     }
+
+                    val merchantLabel = result.merchantName?.trim()
+                    if (!merchantLabel.isNullOrBlank() && merchantZweckManuallyChanged && defaultZweck.isNotBlank()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { rememberMerchantRule = !rememberMerchantRule },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = rememberMerchantRule,
+                                onCheckedChange = { rememberMerchantRule = it },
+                                modifier = Modifier.size(30.dp)
+                            )
+                            Text(
+                                text = "Händler '$merchantLabel' für zukünftige Bons merken (→ $defaultZweck)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                if (hasLineItems) {
 
                     // Globaler Hauptschalter: Alle Artikel in Notizen übernehmen
                     Surface(
@@ -994,7 +1108,7 @@ fun ReceiptPreviewConfirmDialog(
                         }
                     }
 
-                    // Live-Zusammenfassung & Zweck-Gruppen-Vorschau
+                    // Live-Zusammenfassung, direkt bearbeitbarer Endbetrag & Zweck-Gruppen-Vorschau
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
@@ -1002,7 +1116,7 @@ fun ReceiptPreviewConfirmDialog(
                     ) {
                         Column(
                             modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1015,28 +1129,64 @@ fun ReceiptPreviewConfirmDialog(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "${ReceiptParser.formatGermanAmount(selectedTotal)} €",
+                                    text = "${ReceiptParser.formatGermanAmount(effectiveTotal)} €",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            if (selectedCount == itemSelections.size &&
-                                result.totalAmount != null &&
-                                kotlin.math.abs(selectedTotal - result.totalAmount) > 0.01
-                            ) {
-                                val diff = kotlin.math.abs(result.totalAmount - selectedTotal)
+
+                            OutlinedTextField(
+                                value = editedAmount,
+                                onValueChange = {
+                                    editedAmount = it
+                                    isTotalManuallyEdited = true
+                                },
+                                label = { Text("Endbetrag (€) – direkt bearbeitbar") },
+                                placeholder = { Text("z. B. 24,50") },
+                                singleLine = true,
+                                isError = isEditedTotalInvalid,
+                                supportingText = if (isEditedTotalInvalid) {
+                                    { Text("Bitte einen gültigen Betrag eingeben (z. B. 24,50).") }
+                                } else null,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            if (kotlin.math.abs(effectiveTotal - selectedTotal) > 0.01) {
+                                val diff = kotlin.math.abs(effectiveTotal - selectedTotal)
+                                val formattedItemsSum = ReceiptParser.formatGermanAmount(selectedTotal)
+                                val formattedEffective = ReceiptParser.formatGermanAmount(effectiveTotal)
+                                val formattedDiff = ReceiptParser.formatGermanAmount(diff)
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
                                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(
-                                        text = "Hinweis: Bon-Summe (${ReceiptParser.formatGermanAmount(result.totalAmount)} €) weicht um ${ReceiptParser.formatGermanAmount(diff)} € ab – bitte Einzelpreise kurz prüfen.",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = if (!isTotalManuallyEdited && result.totalAmount != null) {
+                                                "Hinweis: Nicht alle Artikel wurden erfasst (berechnete Artikel-Summe: $formattedItemsSum €, Abweichung: $formattedDiff €). Es wird trotzdem der Endbetrag ($formattedEffective €) verwendet."
+                                            } else {
+                                                "Hinweis: Berechnete Artikel-Summe ist $formattedItemsSum € (Abweichung: $formattedDiff €). Es wird dein eingetragener Endbetrag ($formattedEffective €) verwendet."
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onErrorContainer
+                                        )
+                                        Text(
+                                            text = "Stattdessen Artikel-Summe ($formattedItemsSum €) übernehmen",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.clickable {
+                                                editedAmount = formattedItemsSum
+                                                isTotalManuallyEdited = false
+                                            }
+                                        )
+                                    }
                                 }
                             }
                             if (groupedPreview.isNotEmpty()) {
@@ -1070,10 +1220,23 @@ fun ReceiptPreviewConfirmDialog(
                     }
 
                     // Ausklappbare interaktive Artikel-Liste (standardmäßig eingeklappt)
+                    val errorItemCount = remember(itemSelections) {
+                        itemSelections.count { it.confidence == ReceiptItemConfidence.ERROR }
+                    }
+                    val unsureItemCount = remember(itemSelections) {
+                        itemSelections.count { it.confidence == ReceiptItemConfidence.UNSURE }
+                    }
+                    val warningItemCount = errorItemCount + unsureItemCount
+                    val headerBorderColor = when {
+                        errorItemCount > 0 -> MaterialTheme.colorScheme.error.copy(alpha = 0.65f)
+                        unsureItemCount > 0 -> Color(0xFFF57C00).copy(alpha = 0.65f)
+                        else -> MaterialTheme.colorScheme.outlineVariant
+                    }
+
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        border = BorderStroke(if (warningItemCount > 0) 1.5.dp else 1.dp, headerBorderColor),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
@@ -1096,10 +1259,72 @@ fun ReceiptPreviewConfirmDialog(
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     Text(
-                                        text = "Auswahl, Preise, Notiz, Zweck & fehlende Artikel",
+                                        text = if (warningItemCount > 0) {
+                                            "Farbig markierte Artikel kurz prüfen & antippen zum Korrigieren"
+                                        } else {
+                                            "Auswahl, Preise, Notiz, Zweck & fehlende Artikel"
+                                        },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    if (warningItemCount > 0) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (errorItemCount > 0) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = MaterialTheme.colorScheme.errorContainer
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.ErrorOutline,
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.error,
+                                                            modifier = Modifier.size(12.dp)
+                                                        )
+                                                        Text(
+                                                            text = if (errorItemCount == 1) "1 Problem" else "$errorItemCount Probleme",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.onErrorContainer
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            if (unsureItemCount > 0) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = Color(0xFFFFB300).copy(alpha = 0.24f)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.WarningAmber,
+                                                            contentDescription = null,
+                                                            tint = Color(0xFFE65100),
+                                                            modifier = Modifier.size(12.dp)
+                                                        )
+                                                        Text(
+                                                            text = "$unsureItemCount unsicher",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = Color(0xFFE65100)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                                 Icon(
                                     imageVector = if (showItemList) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -1116,8 +1341,36 @@ fun ReceiptPreviewConfirmDialog(
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.End
+                                        horizontalArrangement = if (warningItemCount > 0) {
+                                            Arrangement.SpaceBetween
+                                        } else {
+                                            Arrangement.End
+                                        },
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        if (warningItemCount > 0) {
+                                            FilterChip(
+                                                selected = showOnlyWarningItems,
+                                                onClick = { showOnlyWarningItems = !showOnlyWarningItems },
+                                                label = {
+                                                    Text(
+                                                        text = "Nur auffällige ($warningItemCount)",
+                                                        style = MaterialTheme.typography.labelSmall
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = if (errorItemCount > 0) {
+                                                            Icons.Default.ErrorOutline
+                                                        } else {
+                                                            Icons.Default.WarningAmber
+                                                        },
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
+                                            )
+                                        }
                                         TextButton(
                                             onClick = { showAddItemDialog = true },
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
@@ -1136,13 +1389,23 @@ fun ReceiptPreviewConfirmDialog(
                                         }
                                     }
 
+                                    val filterWarningsActive = showOnlyWarningItems && warningItemCount > 0
                                     itemSelections.forEachIndexed { idx, item ->
+                                        if (filterWarningsActive && !item.hasRecognitionWarning) {
+                                            return@forEachIndexed
+                                        }
                                         SplitReceiptItemRow(
                                             item = item,
                                             availableZwecke = availableZwecke,
                                             onToggleSelected = { checked ->
-                                                itemSelections = itemSelections.toMutableList().apply {
+                                                val updatedList = itemSelections.toMutableList().apply {
                                                     this[idx] = item.copy(isSelected = checked)
+                                                }
+                                                itemSelections = updatedList
+                                                if (!isTotalManuallyEdited) {
+                                                    val delta = if (checked) item.totalPrice else -item.totalPrice
+                                                    val adjusted = (effectiveTotal + delta).coerceAtLeast(0.0)
+                                                    editedAmount = ReceiptParser.formatGermanAmount(adjusted)
                                                 }
                                             },
                                             onToggleIncludeInNote = { include ->
@@ -1243,6 +1506,34 @@ fun ReceiptPreviewConfirmDialog(
                     }
                 }
 
+                // Optional: Bon-Foto direkt im lokalen Beleg- & Garantie-Archiv speichern
+                if (sourceReceiptUri != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { saveToArchive = !saveToArchive }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = saveToArchive,
+                            onCheckedChange = { saveToArchive = it }
+                        )
+                        Column {
+                            Text(
+                                text = "Foto im Beleg-Archiv speichern",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Platzsparend als lokales WebP (für Garantie & Nachweise)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
                 // Optionaler Roh-Text-Blick zum Gegenprüfen (nur bei aktivierten „Zusätzlichen Infos“)
                 if (showExtraInfo) {
                     Surface(
@@ -1287,10 +1578,35 @@ fun ReceiptPreviewConfirmDialog(
             }
         },
         confirmButton = {
+            val archiveIfRequested = {
+                val uriToArchive = sourceReceiptUri
+                if (saveToArchive && uriToArchive != null) {
+                    val archiveTitle = result.merchantName?.takeIf { it.isNotBlank() }
+                        ?: defaultZweck.takeIf { it.isNotBlank() }
+                        ?: "Kassenbon"
+                    val archiveAmount = editedAmount.trim().let { if (it.isNotBlank()) "$it €" else "" }
+                    val purchaseMillis = (if (applyDetectedDate) result.detectedDate?.time else null)
+                        ?: System.currentTimeMillis()
+                    dialogScope.launch(Dispatchers.IO) {
+                        ReceiptArchiveStorage.saveReceiptFromUri(
+                            context = context,
+                            uri = uriToArchive,
+                            title = archiveTitle,
+                            zweckName = defaultZweck,
+                            amountText = archiveAmount,
+                            purchaseDateMillis = purchaseMillis,
+                            warrantyMonths = 0,
+                            note = editedNote.trim()
+                        )
+                    }
+                }
+            }
+
             if (hasLineItems) {
                 Button(
-                    enabled = groupedPreview.isNotEmpty(),
+                    enabled = groupedPreview.isNotEmpty() && !isEditedTotalInvalid,
                     onClick = {
+                        archiveIfRequested()
                         val dateToApply = if (applyDetectedDate) result.detectedDate else null
                         val queue = SplitReceiptCalculator.buildReviewQueue(
                             groups = groupedPreview,
@@ -1309,6 +1625,7 @@ fun ReceiptPreviewConfirmDialog(
             } else {
                 Button(
                     onClick = {
+                        archiveIfRequested()
                         val entry = ReceiptQueueEntry(
                             zweckName = defaultZweck.takeIf { it.isNotBlank() },
                             amountText = editedAmount.trim().takeIf { it.isNotBlank() },
@@ -1317,7 +1634,7 @@ fun ReceiptPreviewConfirmDialog(
                         )
                         onConfirmQueue(
                             ReceiptReviewQueueState(entries = listOf(entry), currentIndex = 0),
-                            emptyList()
+                            rulesToRemember
                         )
                     }
                 ) {
@@ -1341,12 +1658,22 @@ fun ReceiptPreviewConfirmDialog(
             onSave = { updatedName, updatedQty, updatedPrice ->
                 val idx = itemSelections.indexOfFirst { it.id == editingItem.id }
                 if (idx >= 0) {
-                    itemSelections = itemSelections.toMutableList().apply {
+                    val oldItemsSum = selectedTotal
+                    val updatedList = itemSelections.toMutableList().apply {
                         this[idx] = editingItem.copy(
                             name = updatedName,
                             quantity = updatedQty,
-                            totalPrice = updatedPrice
+                            totalPrice = updatedPrice,
+                            confidence = ReceiptItemConfidence.HIGH,
+                            warningReason = null
                         )
+                    }
+                    itemSelections = updatedList
+                    if (!isTotalManuallyEdited &&
+                        (result.totalAmount == null || kotlin.math.abs(effectiveTotal - oldItemsSum) <= 0.01)
+                    ) {
+                        val newItemsSum = SplitReceiptCalculator.calculateSelectedTotal(updatedList)
+                        editedAmount = ReceiptParser.formatGermanAmount(newItemsSum)
                     }
                 }
                 itemBeingEdited = null
@@ -1364,7 +1691,8 @@ fun ReceiptPreviewConfirmDialog(
             onDismiss = { showAddItemDialog = false },
             onAdd = { addedName, addedQty, addedPrice, explicitlyChosenZweck ->
                 val wasEmpty = itemSelections.isEmpty()
-                itemSelections = SplitReceiptCalculator.addManualItem(
+                val oldItemsSum = selectedTotal
+                val updatedList = SplitReceiptCalculator.addManualItem(
                     items = itemSelections,
                     name = addedName,
                     quantity = addedQty,
@@ -1375,6 +1703,13 @@ fun ReceiptPreviewConfirmDialog(
                     availableZweckNames = availableZwecke,
                     includeInNote = itemSelections.any { it.includeInNote }
                 )
+                itemSelections = updatedList
+                if (!isTotalManuallyEdited &&
+                    (result.totalAmount == null || kotlin.math.abs(effectiveTotal - oldItemsSum) <= 0.01)
+                ) {
+                    val newItemsSum = SplitReceiptCalculator.calculateSelectedTotal(updatedList)
+                    editedAmount = ReceiptParser.formatGermanAmount(newItemsSum)
+                }
                 if (wasEmpty) {
                     showItemList = true
                 }
@@ -1403,21 +1738,25 @@ private fun SplitReceiptItemRow(
 ) {
     var zweckMenuExpanded by remember { mutableStateOf(false) }
 
+    val rowBackgroundColor = when {
+        !item.isSelected -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        item.confidence == ReceiptItemConfidence.ERROR -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.42f)
+        item.confidence == ReceiptItemConfidence.UNSURE -> Color(0xFFFFB300).copy(alpha = 0.16f)
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val rowBorderColor = when {
+        !item.isSelected -> MaterialTheme.colorScheme.outlineVariant
+        item.confidence == ReceiptItemConfidence.ERROR -> MaterialTheme.colorScheme.error.copy(alpha = 0.80f)
+        item.confidence == ReceiptItemConfidence.UNSURE -> Color(0xFFF57C00).copy(alpha = 0.78f)
+        item.isCustomZweck -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+        else -> MaterialTheme.colorScheme.outlineVariant
+    }
+    val rowBorderWidth = if (item.isSelected && item.hasRecognitionWarning) 1.5.dp else 1.dp
+
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = if (item.isSelected) {
-            MaterialTheme.colorScheme.surface
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-        },
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (item.isSelected && item.isCustomZweck) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            }
-        ),
+        color = rowBackgroundColor,
+        border = BorderStroke(width = rowBorderWidth, color = rowBorderColor),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -1444,6 +1783,26 @@ private fun SplitReceiptItemRow(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        if (item.hasRecognitionWarning) {
+                            Icon(
+                                imageVector = if (item.confidence == ReceiptItemConfidence.ERROR) {
+                                    Icons.Default.ErrorOutline
+                                } else {
+                                    Icons.Default.WarningAmber
+                                },
+                                contentDescription = if (item.confidence == ReceiptItemConfidence.ERROR) {
+                                    "Erkennungsproblem"
+                                } else {
+                                    "Unsichere Erkennung"
+                                },
+                                tint = if (item.confidence == ReceiptItemConfidence.ERROR) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    Color(0xFFE65100)
+                                },
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                         Text(
                             text = "${item.quantity}x ${item.name}",
                             style = MaterialTheme.typography.bodySmall,
@@ -1491,6 +1850,21 @@ private fun SplitReceiptItemRow(
                                 )
                             }
                         }
+                    }
+                    if (item.hasRecognitionWarning) {
+                        val isError = item.confidence == ReceiptItemConfidence.ERROR
+                        Text(
+                            text = item.warningReason ?: if (isError) {
+                                "Erkennungsproblem – zum Korrigieren antippen"
+                            } else {
+                                "Erkennung unsicher – kurz gegenprüfen"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isError) MaterialTheme.colorScheme.error else Color(0xFFE65100),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
@@ -1931,7 +2305,7 @@ fun ReceiptRulesManagerDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Diese Artikel ordnet EasyLife beim Scannen künftiger Kassenzettel automatisch dem gespeicherten Zweck zu:",
+                    text = "EasyLife ordnet erkannte Händler (gesamter Bon) und einzelne Artikel beim Scannen automatisch dem gespeicherten Zweck zu:",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1952,20 +2326,28 @@ fun ReceiptRulesManagerDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Noch keine Regeln gespeichert. Legen Sie oben manuell eine Regel an (z. B. 'katzenstreu → Tiere') oder haken Sie beim Scannen eines Bons 'Für zukünftige Bons merken' an.",
+                            text = "Noch keine Regeln gespeichert. Legen Sie oben manuell eine Regel an (z. B. Händler 'Deutsche Post → Sonstiges' oder Artikel 'katzenstreu → Tiere') oder merken Sie Zuordnungen direkt beim Scannen.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(12.dp)
                         )
                     }
                 } else {
+                    val sortedRules = remember(rules) {
+                        rules.sortedWith(
+                            compareByDescending<ReceiptItemRuleEntity> { SplitReceiptCalculator.isMerchantRule(it) }
+                                .thenBy { SplitReceiptCalculator.getDisplayKeyword(it).lowercase() }
+                        )
+                    }
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 260.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        items(rules, key = { it.keyword }) { rule ->
+                        items(sortedRules, key = { it.keyword }) { rule ->
+                            val isMerchant = SplitReceiptCalculator.isMerchantRule(rule)
+                            val displayKeyword = SplitReceiptCalculator.getDisplayKeyword(rule)
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -1978,12 +2360,42 @@ fun ReceiptRulesManagerDialog(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = rule.keyword,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(4.dp),
+                                                color = if (isMerchant) {
+                                                    MaterialTheme.colorScheme.primaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.secondaryContainer
+                                                }
+                                            ) {
+                                                Text(
+                                                    text = if (isMerchant) "Händler" else "Artikel",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (isMerchant) {
+                                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                                    },
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = displayKeyword,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                         Text(
                                             text = "→ ${rule.zweckName}",
                                             style = MaterialTheme.typography.labelSmall,
@@ -2098,7 +2510,12 @@ private fun EditReceiptRuleDialog(
     onDismiss: () -> Unit,
     onSave: (oldKeyword: String?, newRule: ReceiptItemRuleEntity) -> Unit
 ) {
-    var keywordText by remember(existingRule) { mutableStateOf(existingRule?.keyword ?: "") }
+    var isMerchantRule by remember(existingRule) {
+        mutableStateOf(existingRule?.let { SplitReceiptCalculator.isMerchantRule(it) } ?: false)
+    }
+    var keywordText by remember(existingRule) {
+        mutableStateOf(existingRule?.let { SplitReceiptCalculator.getDisplayKeyword(it) } ?: "")
+    }
     var selectedZweck by remember(existingRule, availableZwecke) {
         mutableStateOf(
             existingRule?.zweckName
@@ -2119,8 +2536,30 @@ private fun EditReceiptRuleDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = !isMerchantRule,
+                        onClick = { isMerchantRule = false },
+                        label = { Text("Artikel") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = isMerchantRule,
+                        onClick = { isMerchantRule = true },
+                        label = { Text("Händler (ganzer Bon)") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
                 Text(
-                    text = "Sobald ein Artikelname auf dem Kassenzettel dieses Stichwort enthält, wird automatisch der gewählte Zweck vorgeschlagen.",
+                    text = if (isMerchantRule) {
+                        "Sobald dieser Händler auf einem Kassenzettel erkannt wird, wird der gesamte Bon automatisch diesem Zweck zugeordnet (z. B. Deutsche Post → Sonstiges)."
+                    } else {
+                        "Sobald ein Artikelname auf dem Kassenzettel dieses Stichwort enthält, wird automatisch der gewählte Zweck vorgeschlagen."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2131,7 +2570,15 @@ private fun EditReceiptRuleDialog(
                         keywordText = it
                         keywordError = null
                     },
-                    label = { Text("Artikel-Stichwort (z. B. katzenstreu)") },
+                    label = {
+                        Text(
+                            if (isMerchantRule) {
+                                "Händlername (z. B. Deutsche Post)"
+                            } else {
+                                "Artikel-Stichwort (z. B. katzenstreu)"
+                            }
+                        )
+                    },
                     singleLine = true,
                     isError = keywordError != null,
                     supportingText = keywordError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
@@ -2174,9 +2621,13 @@ private fun EditReceiptRuleDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val normalized = SplitReceiptCalculator.buildNormalizedRule(keywordText, selectedZweck)
+                    val normalized = SplitReceiptCalculator.buildNormalizedRule(
+                        rawKeyword = keywordText,
+                        zweckName = selectedZweck,
+                        isMerchantRule = isMerchantRule
+                    )
                     if (normalized == null) {
-                        keywordError = "Bitte mindestens 2 Zeichen als Stichwort eingeben."
+                        keywordError = "Bitte mindestens 2 Zeichen eingeben."
                     } else {
                         onSave(existingRule?.keyword, normalized)
                     }

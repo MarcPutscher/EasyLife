@@ -10,7 +10,8 @@ enum class HelpCategory(val title: String) {
     SEARCH_CALC("Suche & Summenrechner"),
     BALANCE_COMPARE("Bilanz & Vergleich"),
     TRASH_BACKUP("Papierkorb, Hinweise & Sicherung"),
-    STYLING("Farben & Aussehen")
+    STYLING("Farben & Aussehen"),
+    BETA_FEATURES("Beta-Features & Extras")
 }
 
 enum class HelpDemoType {
@@ -51,7 +52,21 @@ enum class HelpDemoType {
     BACKUP_EXPORT_INSPECT_SHARE,
     APP_UPDATES_ONE_CLICK,
     STYLING_THEME_TEMPLATES,
-    STYLING_COLOR_PICKER
+    STYLING_COLOR_PICKER,
+    ICONS_AUTO_OFFLINE,
+    ICONS_CUSTOM_RULES_COLOR_WHEEL,
+    BETA_FIXED_COSTS,
+    BETA_FIXED_COSTS_REMINDERS,
+    BETA_SPENDING_INSIGHTS,
+    BETA_INSIGHTS_FORECAST_CHART,
+    BETA_RECEIPT_ARCHIVE,
+    BETA_RECEIPT_WARRANTY_TRACKING,
+    BETA_WIDGET_QUICK_BOOKING,
+    BETA_QUICK_TEMPLATES,
+    BETA_PRIVACY_SECURITY,
+    BETA_DISCRETE_MODE,
+    BETA_AUTO_BACKUP_ALERTS,
+    BETA_BUDGET_ALERTS_ROLLOVER
 }
 
 data class QuickTip(
@@ -90,6 +105,9 @@ object HelpGuideRepository {
 
     val quickChips: List<String> = listOf(
         "Erste Schritte",
+        "Beta-Features",
+        "Diskret-Modus",
+        "Widget",
         "Aufklappen",
         "Versteckt",
         "Kassenzettel",
@@ -104,6 +122,7 @@ object HelpGuideRepository {
         "PDF",
         "Papierkorb",
         "Backup",
+        "Icons",
         "Farben"
     )
 
@@ -185,6 +204,48 @@ object HelpGuideRepository {
             title = "Zusätzliche Infos ein- oder ausblenden",
             text = "Eintrags- & Themenzähler, Datenbank-Metadaten und erkannter Bon-Rohtext sind für eine ruhige Oberfläche standardmäßig ausgeblendet – in den erweiterten Einstellungen schalten Sie sie bei Bedarf ein.",
             linkedArticleId = "settings_extra_info"
+        ),
+        QuickTip(
+            id = "tip_14",
+            title = "320+ Original-Logos & Ämter-Icons (offline)",
+            text = "Jede Buchung bekommt automatisch das passende Original-Firmen- oder Behördenlogo (z. B. Kaufland, REWE, Netflix, Telekom, Allianz, Vonovia, GEZ oder Katze bei 'Tiere') – komplett offline.",
+            linkedArticleId = "icons_auto_offline"
+        ),
+        QuickTip(
+            id = "tip_15",
+            title = "Eigene Icons, Bilder, Web-Suche & Farbkreis",
+            text = "Unter Optionen → 'Transaktions-Icons & Regeln verwalten' ordnen Sie gleich mehrere Zwecke & Stichwörter einem Icon zu, färben per Farbkreis oder laden eigene Bilder aus Galerie & Web-Suche inklusive Zuschnitt-Editor.",
+            linkedArticleId = "icons_custom_rules_colors"
+        ),
+        QuickTip(
+            id = "tip_16",
+            title = "Unsichere Artikel beim Bon-Scan sofort finden",
+            text = "Erkennt der Kassenbon-Scanner bei einem Artikel ein Problem (rot) oder eine unsichere Stelle (gelb), zeigt er einen Zähler am Artikellisten-Kopf und den Schnellfilter 'Nur auffällige' zum direkten Korrigieren.",
+            linkedArticleId = "booking_receipt_scanner"
+        ),
+        QuickTip(
+            id = "tip_17",
+            title = "Zukunfts-Prognose für jeden Zweck ansehen",
+            text = "In den Ausgaben-Insights wählen Sie oben einen beliebigen Zweck aus und sehen im Balkendiagramm direkt die grauen Zukunfts-Balken für die nächsten Monate oder Wochen.",
+            linkedArticleId = "beta_insights_forecast_chart_guide"
+        ),
+        QuickTip(
+            id = "tip_18",
+            title = "Diskret-Modus per Auge-Symbol einschalten",
+            text = "Schaut jemand kurz mit aufs Handy? Ein Tipp auf das Auge-Symbol in der oberen Leiste blendet alle Beträge auf Startseite, Bilanz, Vergleich, Fixkosten, Insights & im Widget sofort als '•••,•• €' aus.",
+            linkedArticleId = "beta_discrete_mode_guide"
+        ),
+        QuickTip(
+            id = "tip_19",
+            title = "1-Tipp-Schnellbuchungen direkt im Widget",
+            text = "Legen Sie häufige Ausgaben wie Bäcker, Kantine oder Tanken als Vorlage an – bis zu 3 davon erscheinen automatisch als Direkt-Tasten im Startbildschirm-Widget.",
+            linkedArticleId = "beta_quick_templates_guide"
+        ),
+        QuickTip(
+            id = "tip_20",
+            title = "Automatisches Ordner-Backup mit Rotation",
+            text = "Wählen Sie unter Beta-Features einen eigenen Sicherungsordner – EasyLife2 erstellt dort automatisch saubere Datenbank-Backups und behält auf Wunsch die letzten 3, 5 oder 10 Sicherungen.",
+            linkedArticleId = "beta_auto_backup_alerts_guide"
         )
     )
 
@@ -555,16 +616,16 @@ object HelpGuideRepository {
         HelpArticle(
             id = "booking_receipt_scanner",
             category = HelpCategory.BOOKINGS_REASONS,
-            title = "Split-Kassenzettel-Scanner: Bons aufteilen, Artikel ergänzen & Regeln pflegen",
-            summary = "Scannen Sie Papierbons per Kamera, laden Sie Bilder oder PDF-Kassenbons aus Ihrer Galerie bzw. Ihren Dateien – oder senden Sie digitale Bons (z. B. aus der Kaufland-App) über 'Teilen → EasyLife2'. Die Artikelliste ist übersichtlich eingeklappt und Artikel werden standardmäßig nicht in die Notiz geschrieben – beides können Sie bei Bedarf mit einem Tipp zuschalten oder fehlende Artikel nachträglich ergänzen.",
+            title = "Split-Kassenzettel-Scanner: Bons aufteilen, Fehler finden & Regeln pflegen",
+            summary = "Scannen Sie Papierbons per Kamera, laden Sie Bilder oder PDF-Kassenbons aus Ihrer Galerie bzw. Ihren Dateien – oder senden Sie digitale Bons (z. B. aus der Kaufland-App) über 'Teilen → EasyLife2'. Der echte Bon-Endbetrag steht direkt bearbeitbar oben; unsichere (gelb) oder problematische (rot) Artikel werden in der Liste farbig hervorgehoben, damit Sie Erkennungsfehler sofort finden.",
             steps = listOf(
                 "Weg 1 (in EasyLife2): Tippen Sie auf der Startseite auf '+' → oben auf 'Kassenzettel scannen' und wählen Sie 'Foto aufnehmen', 'Aus Galerie wählen' oder 'PDF oder Datei wählen'. Weg 2 (andere App, z. B. Kaufland): Tippen Sie dort auf 'Teilen' → 'EasyLife2'.",
-                "Im Split-Bon-Fenster wählen Sie oben den Haupt-Zweck. 'Alle Artikel in Notizen übernehmen' ist standardmäßig aus (bei Bedarf einschalten). Die Artikelliste ist platzsparend eingeklappt – tippen Sie auf 'Artikel anzeigen & anpassen', wenn Sie einzelne Artikel bearbeiten, aufteilen oder für die Notiz auswählen möchten.",
-                "Fehlt ein Artikel auf dem gescannten Bon? Tippen Sie in der ausgeklappten Liste auf '+ Artikel' bzw. 'Fehlenden Artikel hinzufügen': Geben Sie Name, Menge, Preis (auch negativ für Pfand/Rabatt) und Zweck ein – bei einer Abweichung zur Bon-Summe können Sie den fehlenden Betrag mit einem Tipp übernehmen, und die Gesamtsumme aktualisiert sich sofort.",
-                "Tippen Sie auf 'Im Formular prüfen' (oder '2 Buchungen prüfen'): EasyLife2 öffnet das normale Buchungsformular vorausgefüllt Schritt für Schritt. Über das Zahnrad-Symbol (oder Optionen → 'Gelernte Kassenzettel-Regeln verwalten') pflegen Sie Ihre Artikel-Regeln."
+                "Im Split-Bon-Fenster steht oben der Haupt-Zweck (inkl. automatischer Händler-Regeln z. B. Deutsche Post → Sonstiges) sowie der echte, direkt bearbeitbare Endbetrag. 'Alle Artikel in Notizen übernehmen' ist standardmäßig aus und die Artikelliste übersichtlich eingeklappt.",
+                "Farbige Fehler- & Unsicherheits-Markierung: Gibt es bei der Erkennung Auffälligkeiten, erscheinen bereits am eingeklappten Listen-Kopf rote/gelbe Zähler (z. B. '1 Problem' oder '2 unsicher'). In der geöffneten Liste sind problematische Artikel rot (z. B. Ziffern-Lesefehler, Menge × Einzelpreis ≠ Zeilenpreis, Rabatt zu hoch) und unsichere bzw. automatisch bereinigte Artikel gelb hinterlegt – mit konkretem Hinweisgrund. Über den Filter 'Nur auffällige' springen Sie direkt zu diesen Zeilen; nach dem Antippen und Speichern verschwindet die Markierung automatisch.",
+                "Fehlt ein Artikel? Tippen Sie in der Liste auf '+ Artikel' bzw. 'Fehlenden Artikel hinzufügen' und übernehmen Sie bei Bedarf den fehlenden Differenzbetrag mit einem Tipp. Über 'Im Formular prüfen' gehen Sie die Buchungen Schritt für Schritt durch."
             ),
-            gestureTip = "Tipp zur Bedienung: Lange Kassenzettel können Sie in 2–3 Abschnitten abfotografieren ('Weiteres Foto aufnehmen') oder mehrere Bilder aus der Galerie wählen. In der ausgeklappten Artikelliste öffnet ein Tipp auf den Artikelnamen den Schnell-Editor; ganz unten klappt 'Erkannten Text anzeigen' den rohen Bon-Text auf.",
-            example = "Auf Ihrem REWE-Bon wurde 1 Artikel für 2,49 € abgeschnitten: Sie klappen 'Artikel anzeigen & anpassen' auf, tippen auf 'Fehlenden Artikel hinzufügen', übernehmen den fehlenden Betrag 2,49 € mit einem Tipp – die Summe stimmt sofort wieder und Sie übernehmen die Buchung ins Formular.",
+            gestureTip = "Tipp zur Bedienung: Lange Kassenzettel können Sie in 2–3 Abschnitten abfotografieren ('Weiteres Foto aufnehmen') oder mehrere Bilder aus der Galerie wählen. Ein Tipp auf einen markierten Artikel öffnet sofort den Korrektur-Dialog.",
+            example = "Auf einem langen Supermarkt-Bon weicht die Artikelsumme um 3,00 € ab: Am Listen-Kopf steht sofort '2 Probleme'. Sie klappen die Liste auf, tippen auf 'Nur auffällige', sehen die 2 rot markierten Kandidaten mit dem Hinweis auf einen möglichen Ziffern-Lesefehler, korrigieren den Preis mit einem Tipp – fertig.",
             navigationPath = "Startseite → '+' → 'Kassenzettel scannen' ODER aus anderer App → 'Teilen' → 'EasyLife2'",
             targetRoute = "home",
             targetButtonLabel = "Zur Startseite",
@@ -572,7 +633,9 @@ object HelpGuideRepository {
                 "kassenzettel", "split-bon", "bon aufteilen", "mehrere fotos", "langer bon",
                 "halbieren", "abschnitte", "artikel", "fehlender artikel", "artikel hinzufügen",
                 "artikel ergänzen", "artikelliste", "aufklappen", "ausklappbar", "einklappen",
-                "katzenstreu", "merken", "lernregel", "regel bearbeiten", "neue regel",
+                "farbig", "markiert", "unsicher", "problem", "fehler finden", "auffällige",
+                "nur auffällige", "rot", "gelb", "erkennungsfehler", "korrigieren",
+                "katzenstreu", "merken", "lernregel", "händler-regel", "regel bearbeiten", "neue regel",
                 "in notiz", "notiz auswählen", "notizen aus", "standard",
                 "warteschlange", "schrittweise prüfen", "überspringen", "zuordnung merken",
                 "bon", "kassenbon", "digitaler kassenbon", "quittung", "scannen", "scanner",
@@ -1065,6 +1128,320 @@ object HelpGuideRepository {
                 "farbcode", "hex", "regenbogen", "gedrückt halten", "ziehen", "anpassen", "stylingprofil"
             ),
             demoType = HelpDemoType.STYLING_COLOR_PICKER
+        ),
+        HelpArticle(
+            id = "icons_auto_offline",
+            category = HelpCategory.STYLING,
+            title = "Automatische Buchungs-Icons (320+ Original-Logos & Ämter, offline)",
+            summary = "Jede Buchung auf der Startseite, im Papierkorb und im Vergleich erhält automatisch ein detailgetreues Original-Firmenlogo oder Themen-Symbol – ganz ohne Internetverbindung. EasyLife erkennt 320 bekannte Marken, Firmen, Energieversorger, Wohnungsunternehmen, Banken, Versicherungen, Streaming-Dienste & Behörden (z. B. Kaufland, REWE, Netflix, Telekom, Allianz, Vonovia, E.ON, ELSTER, GEZ) sowie 13 kommunale Ämter und 25 Alltagsthemen.",
+            steps = listOf(
+                "Tragen Sie wie gewohnt eine Buchung ein oder scannen Sie einen Kassenbon – die App prüft blitzschnell Zweck und Notiz.",
+                "Bei einem allgemeinen Zweck wie 'Einkauf' oder 'Sonstiges' und einem bekannten Geschäft in der Notiz (z. B. 'Kaufland') erscheint automatisch das originale Firmenlogo auf weißer Kachel.",
+                "Bei einem klaren Spezial-Zweck wie 'Tiere' bleibt das passende Themen-Icon (Katze) erhalten – selbst wenn Sie das Katzenstreu bei Kaufland gekauft haben. Passende Fachanbieter (z. B. Fressnapf, Futterhaus, Aral beim Tanken, Allianz bei Versicherungen oder Vonovia bei Miete) zeigen dort ihr eigenes Original-Logo."
+            ),
+            gestureTip = "Tipp zur Bedienung: Alle über 515 Icons (320 Original-Logos, 13 kommunale Ämter & über 180 Themen-Symbole) sind direkt in der App verpackt und funktionieren jederzeit komplett offline.",
+            example = "Ihr gescannter Kaufland-Bon wird in 'Einkauf' (Notiz: 'Kaufland: Milch, Brot') und 'Tiere' (Notiz: 'Kaufland: Katzenstreu') aufgeteilt: Die erste Buchung zeigt automatisch das originale rote Kaufland-Logo auf weißem Grund, die zweite Buchung die niedliche Katze.",
+            navigationPath = "Automatisch sichtbar in jeder Buchungszeile auf Startseite, Papierkorb & Vergleich",
+            targetRoute = "home",
+            targetButtonLabel = "Zur Startseite",
+            keywords = listOf(
+                "icons", "icon", "symbole", "logo", "logos", "marken", "geschäfte", "firmen",
+                "behörden", "ämter", "finanzamt", "elster", "gez", "vonovia", "sachsenenergie",
+                "kaufland", "rewe", "lidl", "aldi", "edeka", "dm", "rossmann", "zalando", "hm",
+                "ikea", "obi", "amazon", "otto", "netflix", "spotify", "telekom", "allianz",
+                "katze", "tiere", "offline", "automatisch"
+            ),
+            demoType = HelpDemoType.ICONS_AUTO_OFFLINE
+        ),
+        HelpArticle(
+            id = "icons_custom_rules_colors",
+            category = HelpCategory.STYLING,
+            title = "Eigene Icons, Mehrfach-Stichwörter, eigene Bilder, Web-Suche & Farbkreis",
+            summary = "Ordnen Sie einem Icon beliebig viele Zwecke und Stichwörter gleichzeitig zu, wählen Sie aus über 515 Offline-Icons, laden Sie eigene Bilder aus Ihrer Galerie oder suchen Sie fehlende Logos direkt im Web – inklusive interaktivem Format- & Zuschnitt-Editor sowie freiem Farbkreis.",
+            steps = listOf(
+                "Öffnen Sie unten rechts 'Optionen' → 'Verwaltung & Module' → 'Transaktions-Icons & Regeln verwalten' und tippen Sie auf 'Neue Icon-Regel hinzufügen' (oder 'Standard-Icons anpassen').",
+                "Mehrere Zwecke & Stichwörter zuordnen: Tippen Sie mehrere Ihrer vorhandenen Zwecke an (mit Häkchen) und fügen Sie zusätzliche Stichwörter im Eingabefeld per '+', Enter oder Komma hinzu (z. B. 'Bäcker, Kamps, BackWerk'). Einzelne Begriffe entfernen Sie jederzeit über das '×'.",
+                "Icon wählen, eigenes Bild laden oder im Web suchen: Tippen Sie oben auf die große Icon-Vorschau. Neben den über 515 Offline-Icons finden Sie oben 'Aus Galerie' (eigenes Foto/Logo) und 'Im Web suchen' (sucht direkt nach Firmenlogos bei Wikipedia, im App Store und über Websites wie dvb.de).",
+                "Format zuschneiden & dauerhaft speichern: Im Bild-Editor verschieben und zoomen Sie das Bild direkt im Quadrat-Rahmen, passen Innenabstand, Drehung (90°) und Hintergrund (Weiß/Transparent) an und speichern es mit Namen – es steht ab sofort 100 % offline unter 'Eigene' bereit und kann dort jederzeit nachbearbeitet oder gelöscht werden.",
+                "Farbe bestimmen: Wählen Sie im runden Farbkreis (samt Helligkeits-Regler), aus 24 Farbvorlagen, per Hex-Code oder 'Standardfarbe' die gewünschte Farbe bzw. den farbigen Akzentrahmen und tippen Sie auf 'Speichern'."
+            ),
+            gestureTip = "Tipp zur Bedienung: Wenn Sie zuerst ein Stichwort (z. B. 'DVB') eintragen und dann im Icon-Wähler auf 'Im Web suchen' tippen, sucht die App automatisch direkt nach diesem Begriff. Im Bild-Editor sehen Sie neben dem großen Zuschnitt-Quadrat sofort die echte Listengröße.",
+            example = "Für Ihren regionalen Verkehrsbetrieb fehlt noch ein Logo: Tippen Sie im Regel-Editor auf das Icon → 'Im Web suchen' → 'DVB' → passendes Logo antippen → im Format-Editor zentrieren und speichern → Stichwörter 'DVB, Straßenbahn, Ticket' zuordnen – sofort tragen alle passenden Buchungen das echte Logo.",
+            navigationPath = "Unten 'Optionen' → 'Transaktions-Icons & Regeln verwalten'",
+            targetRoute = "settings",
+            targetButtonLabel = "Zu den Icon-Regeln",
+            keywords = listOf(
+                "icon ändern", "icon bearbeiten", "icon erstellen", "icon löschen", "icon-regel",
+                "icon regeln", "icons verwalten", "farbkreis", "icon farbe", "farbe ändern",
+                "mehrere stichwörter", "mehrere zwecke", "eigenes bild", "galerie", "bild zuschneiden",
+                "zuschnitt", "format bearbeiten", "web-suche", "im web suchen", "logo suchen",
+                "200 icons", "400 icons", "500 icons", "zuordnung", "marken", "symbol ändern", "eigenes icon"
+            ),
+            demoType = HelpDemoType.ICONS_CUSTOM_RULES_COLOR_WHEEL
+        ),
+        HelpArticle(
+            id = "beta_fixed_costs_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Fixkosten & Vertrags-Übersicht",
+            summary = "Sieht alle laufenden Daueraufträge, Abos und Versicherungen automatisch gebündelt, rechnet Jahresverträge anteilig pro Monat um und zeigt, was bis Monatsende noch frei verfügbar ist.",
+            steps = listOf(
+                "Öffnen Sie unten rechts 'Optionen' → 'Beta-Features' und tippen Sie auf 'Fixkosten & Vertrags-Übersicht'.",
+                "Oben sehen Sie sofort Ihre monatlichen Gesamt-Fixkosten (inkl. anteiliger Quartals- und Jahresverträge), die Jahresbelastung sowie den Restbetrag nach offenen Terminen dieses Monats.",
+                "Filtern Sie über die Chips nach 'Alle', 'Ausgaben', 'Einnahmen' oder 'Noch offen' und tippen Sie auf das Glocken-Symbol an einem Vertrag, um eine Kündigungs-Notiz oder Erinnerung zu hinterlegen.",
+                "Über das Stift-Symbol springen Sie direkt in die Bearbeitung des jeweiligen Dauerauftrags."
+            ),
+            gestureTip = "Tipp zur Bedienung: Alle Daten stammen direkt aus Ihren bestehenden Daueraufträgen – Sie müssen nichts doppelt pflegen.",
+            example = "Eine Kfz-Versicherung über 600 € jährlich wird automatisch mit 50,00 €/Monat in Ihre monatlichen Fixkosten eingerechnet.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Fixkosten & Vertrags-Übersicht'",
+            targetRoute = "beta_fixed_costs",
+            targetButtonLabel = "Fixkosten öffnen",
+            keywords = listOf(
+                "fixkosten", "verträge", "vertragsübersicht", "abo", "abos", "kündigung",
+                "monatsprognose", "frei verfügbar", "beta", "beta-features", "jahresvertrag"
+            ),
+            demoType = HelpDemoType.BETA_FIXED_COSTS
+        ),
+        HelpArticle(
+            id = "beta_fixed_costs_reminders_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Kündigungs-Notizen & Monatsprognose („Frei verfügbar“)",
+            summary = "Berechnet, wie viel Geld nach allen noch offenen Fixkosten bis zum Monatsende frei bleibt, und merkt sich Kündigungsfristen direkt am jeweiligen Vertrag.",
+            steps = listOf(
+                "Öffnen Sie 'Optionen' → 'Beta-Features' → 'Fixkosten & Vertrags-Übersicht'.",
+                "Prüfen Sie in der oberen Karte 'Frei verfügbar bis Monatsende' Ihren verbleibenden Spielraum sowie das berechnete Tagesbudget bis zum Monatsletzten.",
+                "Tippen Sie bei einem Vertrag auf das Glocken-Symbol, um eine Kündigungs-Notiz oder Frist (z. B. '3 Monate vor Jahresende') dauerhaft zu hinterlegen.",
+                "Über den Filter-Chip 'Noch offen' blenden Sie gezielt nur die Abbuchungen ein, die in diesem Monat noch bevorstehen."
+            ),
+            gestureTip = "Tipp zur Bedienung: Alle Kündigungs-Notizen werden separat gespeichert – Ihre normalen Datenbank-Backups bleiben zu 100 % unverändert kompatibel.",
+            example = "Beim Fitnessstudio tragen Sie die Kündigungsfrist 'Bis 30.09. kündbar' ein und sehen sie jederzeit direkt unter dem Vertrag.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Fixkosten & Vertrags-Übersicht'",
+            targetRoute = "beta_fixed_costs",
+            targetButtonLabel = "Verträge & Fristen öffnen",
+            keywords = listOf(
+                "kündigungsfrist", "kündigungs-notiz", "erinnerung vertrag", "tagesbudget",
+                "frei verfügbar", "noch offen", "monatsende", "fixkosten prognose"
+            ),
+            demoType = HelpDemoType.BETA_FIXED_COSTS_REMINDERS
+        ),
+        HelpArticle(
+            id = "beta_spending_insights_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Top-Händler & Wochentags-Auswertung",
+            summary = "Zeigt Ihre häufigsten Geschäfte mit echten Markenlogos, Anzahl der Besuche, Durchschnittsbon und an welchem Wochentag Sie am meisten ausgeben.",
+            steps = listOf(
+                "Öffnen Sie 'Optionen' → 'Beta-Features' → 'Top-Händler & Ausgaben-Insights'.",
+                "Wählen Sie oben den Zeitraum (Aktueller Monat, Letzter Monat, Letzte 6 Monate oder Dieses Jahr).",
+                "Prüfen Sie in der Top-10-Liste Gesamtsumme, Besuchsanzahl, Durchschnittsbon und Prozentanteil pro Händler.",
+                "Scrollen Sie nach unten zum Wochentags-Balkendiagramm (Mo–So) oder tippen Sie auf einen Händler, um alle zugehörigen Einzelbuchungen im Detail anzusehen."
+            ),
+            gestureTip = "Tipp zur Bedienung: Je klarer Händler in der Notiz stehen (z. B. durch den Kassenbon-Scanner), desto treffsicherer ordnet EasyLife2 die echten Firmenlogos zu.",
+            example = "Sie sehen auf einen Blick: 'Kaufland – 6 Besuche – Ø 41,20 €' und dass Samstag Ihr ausgabenstärkster Einkaufstag ist.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Top-Händler & Ausgaben-Insights'",
+            targetRoute = "beta_spending_insights",
+            targetButtonLabel = "Top-Händler öffnen",
+            keywords = listOf(
+                "top-händler", "händler", "ausgaben-insights", "insights", "wochentag",
+                "wochentagsverteilung", "durchschnittsbon", "statistik", "auswertung", "beta-features"
+            ),
+            demoType = HelpDemoType.BETA_SPENDING_INSIGHTS
+        ),
+        HelpArticle(
+            id = "beta_insights_forecast_chart_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Zweck-Trend & graue Zukunfts-Prognosebalken",
+            summary = "Stellt den Ausgabenverlauf für jeden beliebigen Zweck als Balkendiagramm dar und zeigt mit grauen Zukunfts-Balken, wie sich Ihre Ausgaben nach aktuellem Trend weiterentwickeln.",
+            steps = listOf(
+                "Öffnen Sie 'Optionen' → 'Beta-Features' → 'Top-Händler & Ausgaben-Insights' und schauen Sie auf die Karte 'Verlauf & Zukunfts-Prognose'.",
+                "Tippen Sie oben auf einen Zweck-Chip (z. B. 'Alle', 'Einkauf', 'Tanken' oder 'Freizeit'), um das Balkendiagramm sofort für genau diese Kategorie umzuschalten.",
+                "Bei einem Einzelmonat wechseln Sie oben rechts per Chip bequem zwischen 'Monate' (6-Monats-Verlauf) und 'Wochen' (W1–W4 im gewählten Monat).",
+                "Die farbigen Balken zeigen Ihre bisherigen Ausgaben, die grauen umrandeten Balken (*) die berechnete Prognose für die nächsten 2 Zeitschritte – auch beim Antippen jeder Trend-Karte unten im Detail-Dialog."
+            ),
+            gestureTip = "Tipp zur Bedienung: Einzelne Ausreißer werden bei der Trend-Berechnung automatisch sanft gedämpft, damit die grauen Prognosebalken realistisch bleiben.",
+            example = "Steigen Ihre Einkaufs-Ausgaben über mehrere Monate von 120 € auf 160 €, zeigt der graue Prognosebalken für den nächsten Monat direkt den steigenden Trend (~180 €).",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Top-Händler & Ausgaben-Insights'",
+            targetRoute = "beta_spending_insights",
+            targetButtonLabel = "Trend-Prognose öffnen",
+            keywords = listOf(
+                "zukunfts-prognose", "prognose", "zukunftsbalken", "graue balken", "balkendiagramm",
+                "zweck trend", "verlauf", "trends", "durchschnitt", "steigender trend", "fallender trend"
+            ),
+            demoType = HelpDemoType.BETA_INSIGHTS_FORECAST_CHART
+        ),
+        HelpArticle(
+            id = "beta_receipt_archive_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Beleg- & Garantie-Archiv (Offline-Fotos & Zoom)",
+            summary = "Speichert Kassenbons, Rechnungen und PDF-Seiten platzsparend und 100 % offline auf Ihrem Gerät – inklusive stufenlosem Vollbild-Zoom.",
+            steps = listOf(
+                "Öffnen Sie 'Optionen' → 'Beta-Features' → 'Beleg- & Garantie-Archiv' und tippen Sie unten rechts auf das Kamera-Symbol, um einen Beleg über Kamera, Galerie oder PDF hinzuzufügen.",
+                "Alternativ setzen Sie bereits beim Kassenbon-Scannen im Prüffenster das Häkchen bei 'Foto im Beleg-Archiv speichern'.",
+                "Auch direkt beim Bearbeiten einer bestehenden Buchung finden Sie unterhalb der Notiz den Bereich 'Beleg & Garantie' zum Anhängen oder Ansehen.",
+                "Tippen Sie auf einen gespeicherten Beleg, um ihn im Vollbild zu öffnen und mit zwei Fingern beliebig heranzuzoomen."
+            ),
+            gestureTip = "Tipp zur Bedienung: Jeder Beleg wird automatisch platzsparend komprimiert (~80–150 KB), sodass selbst hunderte Rechnungen kaum Speicherplatz verbrauchen.",
+            example = "Nach dem Kauf einer neuen Kaffeemaschine fotografieren Sie den Kassenbon direkt im Archiv ab – selbst wenn das Thermopapier verblasst, bleibt Ihr Beleg dauerhaft lesbar.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Beleg- & Garantie-Archiv'",
+            targetRoute = "beta_receipt_archive",
+            targetButtonLabel = "Beleg-Archiv öffnen",
+            keywords = listOf(
+                "beleg", "beleg-archiv", "rechnung", "foto anhängen", "quittung speichern",
+                "zoom", "vollbild", "offline beleg", "beta-features"
+            ),
+            demoType = HelpDemoType.BETA_RECEIPT_ARCHIVE
+        ),
+        HelpArticle(
+            id = "beta_receipt_warranty_tracking_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Garantie-Fristen prüfen, Belege teilen & aufräumen",
+            summary = "Überwacht laufende Garantien farbig nach Restlaufzeit, teilt Belege in Sekunden für Reklamationen oder Steuer und hält Ihren Speicher automatisch sauber.",
+            steps = listOf(
+                "Wählen Sie beim Speichern oder Bearbeiten eines Belegs die Garantie-Laufzeit (Keine, 12, 24, 36 oder 60 Monate) und ergänzen Sie optional Seriennummer oder Hinweise.",
+                "Nutzen Sie oben im Beleg-Archiv die Filter-Chips 'Mit Garantie', 'Bald ablaufend' (unter 60 Tage Restzeit) und 'Abgelaufen' sowie die Freitextsuche.",
+                "Tippen Sie im Vollbild-Beleg oben auf das Teilen-Symbol, um das Belegfoto direkt per E-Mail, Messenger oder an Ihre Steuer-App weiterzuleiten.",
+                "Über das Besen-Symbol oben rechts räumen Sie verwaiste Dateien auf – zusätzlich löscht EasyLife2 verknüpfte Belege automatisch, wenn eine Buchung endgültig aus dem Papierkorb entfernt wird."
+            ),
+            gestureTip = "Tipp zur Bedienung: Farbige Garantie-Hinweise (Grün = aktiv, Orange = läuft bald ab, Rot = abgelaufen) zeigen wichtige Fristen sofort in der Liste.",
+            example = "Bei einem defekten Kopfhörer suchen Sie im Archiv nach 'MediaMarkt', sehen 'Garantie bis 10/2027' und teilen den Beleg sofort für die Reklamation.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Beleg- & Garantie-Archiv'",
+            targetRoute = "beta_receipt_archive",
+            targetButtonLabel = "Garantien prüfen",
+            keywords = listOf(
+                "garantie", "garantie-archiv", "garantiefrist", "bald ablaufend", "reklamation",
+                "beleg teilen", "steuer", "aufräumen", "speicherplatz", "seriennummer"
+            ),
+            demoType = HelpDemoType.BETA_RECEIPT_WARRANTY_TRACKING
+        ),
+        HelpArticle(
+            id = "beta_widget_quick_booking_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Startbildschirm-Widget mit Restgeld, Budget & Schnellbuchungen",
+            summary = "Zeigt Ihren aktuellen Kontostand, Ihr wichtigstes Budget, Direkt-Buttons für '+ Buchung' / 'Bon scannen' sowie bis zu 3 Ihrer 1-Tipp-Schnellbuchungen direkt auf dem Android-Startbildschirm.",
+            steps = listOf(
+                "Öffnen Sie 'Optionen' → 'Beta-Features' → 'Startbildschirm-Widget & 1-Tipp'.",
+                "Wählen Sie unter 'Widget-Einstellungen', welcher Kontostand (Konto & Bar, Briefumschlag oder Gesamt) und welches Budget im Widget angezeigt werden sollen.",
+                "Tippen Sie auf 'Auf Startbildschirm' (oder fügen Sie 'EasyLife2' durch Gedrückthalten einer freien Stelle auf Ihrem Startbildschirm → Widgets hinzu).",
+                "Ziehen Sie das Widget bei Bedarf etwas größer, damit unter '+ Buchung' und 'Bon scannen' auch Ihre bis zu 3 '⚡'-Schnellbuchungen komplett sichtbar sind."
+            ),
+            gestureTip = "Tipp zur Bedienung: Über das kleine '↻'-Symbol oben rechts im Widget aktualisieren Sie Zahlen und Schnellbuchungen jederzeit manuell. Im Diskret-Modus maskiert sich das Widget automatisch mit.",
+            example = "Ein Blick auf Ihren Startbildschirm zeigt sofort das verbleibende Monatsbudget – und ein Tipp auf '⚡ Bäcker · 3,50€' öffnet das fertig vorausgefüllte Buchungsformular.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Startbildschirm-Widget & 1-Tipp'",
+            targetRoute = "beta_widget_quick_actions",
+            targetButtonLabel = "Widget einrichten",
+            keywords = listOf(
+                "widget", "startbildschirm", "homescreen", "restgeld widget", "budget balken",
+                "widget hinzufügen", "widget aktualisieren", "beta-features"
+            ),
+            demoType = HelpDemoType.BETA_WIDGET_QUICK_BOOKING
+        ),
+        HelpArticle(
+            id = "beta_quick_templates_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "1-Tipp-Schnellbuchungen anlegen & auf der Startseite nutzen",
+            summary = "Speichert wiederkehrende Alltags-Einkäufe wie Bäcker, Kantine oder Tanken als Vorlage, damit ein einziger Tipp das komplette Buchungsformular vorausfüllt.",
+            steps = listOf(
+                "Öffnen Sie 'Optionen' → 'Beta-Features' → 'Startbildschirm-Widget & 1-Tipp' und tippen Sie unten rechts auf '+' (oder auf 'Beispiele laden' für 3 fertige Start-Vorlagen).",
+                "Vergeben Sie einen kurzen Namen (z. B. 'Bäcker'), wählen Sie den Zweck, tragen Sie Betrag und optionale Notiz ein und speichern Sie die Vorlage.",
+                "Aktivieren Sie '1-Tipp-Leiste auf der Startseite', um Ihre Vorlagen zusätzlich als kompakte Schnell-Chips direkt über Ihrer Buchungsliste anzuzeigen.",
+                "Tippen Sie eine Vorlage auf der Startseite, im Widget oder in der Vorlagen-Liste an – das Formular öffnet sich sofort fertig ausgefüllt zum Speichern."
+            ),
+            gestureTip = "Tipp zur Bedienung: Die ersten 3 Vorlagen Ihrer Liste erscheinen automatisch auch direkt im Android-Startbildschirm-Widget.",
+            example = "Nach dem Mittagessen tippen Sie einfach auf 'Kantine · 6,50 €', passen den Betrag bei Bedarf kurz an und speichern in unter 3 Sekunden.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Startbildschirm-Widget & 1-Tipp'",
+            targetRoute = "beta_widget_quick_actions",
+            targetButtonLabel = "Vorlagen verwalten",
+            keywords = listOf(
+                "1-tipp", "schnellbuchung", "schnellbuchungen", "vorlagen", "favoriten",
+                "bäcker", "kantine", "tanken", "schnellleiste", "vorausfüllen"
+            ),
+            demoType = HelpDemoType.BETA_QUICK_TEMPLATES
+        ),
+        HelpArticle(
+            id = "beta_privacy_security_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Biometrie- & PIN-App-Sperre + Screenshot-Schutz",
+            summary = "Sichert EasyLife2 beim Öffnen per Fingerabdruck, Gesichtserkennung oder Geräte-PIN ab und blockiert Screenshots sowie Einblicke im App-Switcher.",
+            steps = listOf(
+                "Öffnen Sie 'Optionen' → 'Beta-Features' → 'Privatsphäre & Sicherheit'.",
+                "Aktivieren Sie 'Biometrie- & PIN-App-Sperre' – EasyLife2 prüft Ihre Entsperrung direkt einmal live, damit Sie sich niemals aussperren können.",
+                "Wählen Sie die gewünschte Sperr-Verzögerung beim App-Wechsel (Sofort, Nach 1 Min. oder Nach 5 Min.).",
+                "Schalten Sie 'Screenshot- & App-Switcher-Schutz' ein: Android blockiert Screenshots ab sofort bereits vor der Aufnahme und verdeckt Ihre Finanzdaten im App-Switcher."
+            ),
+            gestureTip = "Tipp zur Bedienung: Falls Biometrie einmal nicht verfügbar ist, springt EasyLife2 automatisch auf Ihre gewohnte Android-Geräte-PIN zurück.",
+            example = "Wenn Sie Ihr Handy kurz jemandem zum Fotos-Anschauen geben, bleibt EasyLife2 per Fingerabdruck gesperrt und zeigt im App-Switcher keinerlei Zahlen.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Privatsphäre & Sicherheit'",
+            targetRoute = "beta_privacy_security",
+            targetButtonLabel = "Sicherheit öffnen",
+            keywords = listOf(
+                "privatsphäre", "sicherheit", "app-sperre", "fingerabdruck", "biometrie", "pin",
+                "screenshot", "screenshot-schutz", "app-switcher", "schutzschild", "beta-features"
+            ),
+            demoType = HelpDemoType.BETA_PRIVACY_SECURITY
+        ),
+        HelpArticle(
+            id = "beta_discrete_mode_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Diskret-Modus: Alle Beträge mit 1 Tipp ausblenden",
+            summary = "Verwandelt sämtliche Euro-Beträge in der gesamten App und im Widget sofort in '•••,•• €' – perfekt, wenn unterwegs jemand mit aufs Display schaut.",
+            steps = listOf(
+                "Tippen Sie in der oberen Leiste auf Startseite, Bilanz, Vergleich, Fixkosten, Insights oder Papierkorb einfach auf das Auge-Symbol.",
+                "Sofort werden Kontostand, Briefumschlag, Budgets, Buchungszeilen, Summenrechner, Fixkosten, Insights, Backup-Vorschau und das Startbildschirm-Widget diskret maskiert.",
+                "Ein weiterer Tipp auf das durchgestrichene Auge-Symbol zeigt alle echten Beträge augenblicklich wieder an.",
+                "Alternativ finden Sie den Schalter inklusive Live-Vorschau auch unter 'Optionen' → 'Beta-Features' → 'Privatsphäre & Sicherheit'."
+            ),
+            gestureTip = "Tipp zur Bedienung: Der Diskret-Modus merkt sich Ihren Zustand über alle Reiter hinweg – Sie müssen ihn nicht auf jeder Seite neu drücken.",
+            example = "Sie möchten jemandem das App-Design oder ein Firmenlogo zeigen, ohne Ihr Gehalt oder Ihren Kontostand preiszugeben: Ein Tipp aufs Auge-Symbol genügt.",
+            navigationPath = "Auge-Symbol oben rechts (Startseite, Bilanz, Vergleich, Papierkorb, Fixkosten, Insights)",
+            targetRoute = "beta_privacy_security",
+            targetButtonLabel = "Diskret-Modus öffnen",
+            keywords = listOf(
+                "diskret", "diskret-modus", "beträge ausblenden", "zahlen verstecken", "auge",
+                "blickschutz", "maskieren", "privatsphäre", "geheim"
+            ),
+            demoType = HelpDemoType.BETA_DISCRETE_MODE
+        ),
+        HelpArticle(
+            id = "beta_auto_backup_alerts_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Automatisches Ordner-Backup & Backup-Erinnerung",
+            summary = "Erinnert Sie regelmäßig an Datensicherungen oder speichert Ihre komplette Datenbank automatisch in einen von Ihnen gewählten Ordner – inklusive intelligenter Rotation.",
+            steps = listOf(
+                "Öffnen Sie 'Optionen' → 'Beta-Features' → 'Automatische Backup-Erinnerung & Budget-Warnung'.",
+                "Wählen Sie Ihr gewünschtes Intervall (Wöchentlich, Alle 14 Tage oder Monatlich).",
+                "Tippen Sie optional auf 'Ordner wählen', um dauerhaft einen Sicherungsordner auf Ihrem Gerät festzulegen, und bestimmen Sie die Rotation (letzte 3, 5 oder 10 Sicherungen behalten).",
+                "Über 'Jetzt ins Auto-Backup sichern' testen Sie den Ordner sofort – ältere Sicherungen über dem gewählten Limit werden automatisch aufgeräumt."
+            ),
+            gestureTip = "Tipp zur Bedienung: Ohne gewählten Ordner erhalten Sie stattdessen rechtzeitig eine höfliche lokale Erinnerung (maximal einmal pro Tag).",
+            example = "Mit 'Wöchentlich' und 'Letzte 5' haben Sie jederzeit 5 aktuelle Sicherungen im gewählten Ordner, ohne selbst daran denken zu müssen.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Automatische Backup-Erinnerung & Budget-Warnung'",
+            targetRoute = "beta_automation_settings",
+            targetButtonLabel = "Auto-Backup öffnen",
+            keywords = listOf(
+                "auto-backup", "backup-erinnerung", "ordner-backup", "automatisch sichern",
+                "rotation", "datensicherung", "ordner wählen", "beta-features"
+            ),
+            demoType = HelpDemoType.BETA_AUTO_BACKUP_ALERTS
+        ),
+        HelpArticle(
+            id = "beta_budget_alerts_rollover_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Budget-Warnungen (80 % / 100 %) & Restbudget-Übertrag",
+            summary = "Warnt Sie nach dem Speichern einer Buchung rechtzeitig bei 80 % oder 100 % Budget-Auslastung und nimmt unverbrauchtes Restbudget auf Wunsch in den Folgemonat mit.",
+            steps = listOf(
+                "Öffnen Sie 'Optionen' → 'Beta-Features' → 'Automatische Backup-Erinnerung & Budget-Warnung'.",
+                "Aktivieren Sie 'Intelligente Budget-Warnungen' und legen Sie getrennt fest, ob Sie ab 80 % (Vorwarnung) und/oder ab 100 % (überschritten) benachrichtigt werden möchten.",
+                "Prüfen Sie bei Bedarf über 'Budgets jetzt prüfen' den aktuellen Stand – jede Schwelle meldet sich pro Budget und Monat höchstens einmal, damit kein Benachrichtigungs-Spam entsteht.",
+                "Aktivieren Sie darunter 'Restbudget-Übertrag (Rollover)', damit positives unverbrauchtes Vormonats-Budget live auf Ihr aktuelles Monatsbudget aufgeschlagen wird (ohne Ihr Grundlimit zu überschreiben)."
+            ),
+            gestureTip = "Tipp zur Bedienung: Bei negativem Vormonats-Saldo wird kein Minus übertragen – der Übertrag belohnt ausschließlich gespartes Restbudget.",
+            example = "Bleiben im Mai 45 € vom Einkaufs-Budget übrig, stehen Ihnen im Juni mit aktiviertem Übertrag live 445 € statt 400 € zur Verfügung.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Automatische Backup-Erinnerung & Budget-Warnung'",
+            targetRoute = "beta_automation_settings",
+            targetButtonLabel = "Budget-Warnungen öffnen",
+            keywords = listOf(
+                "budget-warnung", "budget warnung", "80%", "100%", "vorwarnung",
+                "rollover", "übertrag", "restbudget", "folgemonat", "benachrichtigung budget"
+            ),
+            demoType = HelpDemoType.BETA_BUDGET_ALERTS_ROLLOVER
         )
     )
 

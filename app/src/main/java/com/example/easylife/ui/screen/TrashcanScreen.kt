@@ -51,7 +51,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.easylife.data.entity.TransaktionWithZweck
+import com.example.easylife.data.util.CustomTransactionIconRule
+import com.example.easylife.data.util.TransactionIconRuleState
 import com.example.easylife.ui.components.EasyLifeTopBar
+import com.example.easylife.ui.components.TransactionIconBadge
 import com.example.easylife.ui.viewmodel.TrashcanViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,6 +63,7 @@ fun TrashcanScreen(
     viewModel: TrashcanViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val iconRules by TransactionIconRuleState.rules.collectAsState()
 
     var searchQuery by remember { mutableStateOf("") }
     var showEmptyTrashPrompt by remember { mutableStateOf(false) }
@@ -99,6 +103,7 @@ fun TrashcanScreen(
             EasyLifeTopBar(
                 title = "Papierkorb",
                 actions = {
+                    DiscreteModeTopBarAction()
                     if (uiState.singleItems.isNotEmpty() || uiState.seriesItems.isNotEmpty()) {
                         IconButton(onClick = { showEmptyTrashPrompt = true }) {
                             Icon(
@@ -165,7 +170,7 @@ fun TrashcanScreen(
                 ) {
                     // Group 1: Einzelne Transaktionen
                     if (filteredSingleItems.isNotEmpty()) {
-                        item {
+                        item(key = "header_single", contentType = "header") {
                             Text(
                                 text = "Einzelne Transaktionen",
                                 style = MaterialTheme.typography.titleMedium,
@@ -173,9 +178,14 @@ fun TrashcanScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
-                        items(filteredSingleItems, key = { "single_${it.transaktion.id}" }) { item ->
+                        items(
+                            items = filteredSingleItems,
+                            key = { "single_${it.transaktion.id}" },
+                            contentType = { "trashcan_item" }
+                        ) { item ->
                             TrashcanItemRow(
                                 item = item,
+                                iconRules = iconRules,
                                 onRevive = { itemToRevivePrompt = item },
                                 onDeletePermanent = { itemToDeletePrompt = item }
                             )
@@ -184,7 +194,7 @@ fun TrashcanScreen(
 
                     // Group 2: Transaktionen mit Auftrag (Bündel)
                     if (filteredSeriesItems.isNotEmpty()) {
-                        item {
+                        item(key = "header_series", contentType = "header") {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "Transaktionen mit Auftrag (Bündel)",
@@ -193,10 +203,15 @@ fun TrashcanScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
-                        items(filteredSeriesItems, key = { "series_${it.transaktion.id}" }) { item ->
+                        items(
+                            items = filteredSeriesItems,
+                            key = { "series_${it.transaktion.id}" },
+                            contentType = { "trashcan_item" }
+                        ) { item ->
                             TrashcanItemRow(
                                 item = item,
                                 isSeries = true,
+                                iconRules = iconRules,
                                 onRevive = { itemToRevivePrompt = item },
                                 onDeletePermanent = { itemToDeletePrompt = item }
                             )
@@ -300,6 +315,7 @@ fun TrashcanScreen(
 fun TrashcanItemRow(
     item: TransaktionWithZweck,
     isSeries: Boolean = false,
+    iconRules: List<CustomTransactionIconRule>? = null,
     onRevive: () -> Unit,
     onDeletePermanent: () -> Unit
 ) {
@@ -319,6 +335,15 @@ fun TrashcanItemRow(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            TransactionIconBadge(
+                zweck = transaktion.zweck,
+                notiz = transaktion.notiz,
+                isExpense = isAusgabe,
+                size = 36.dp,
+                customRules = iconRules
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -363,7 +388,7 @@ fun TrashcanItemRow(
             Spacer(modifier = Modifier.width(8.dp))
 
             Text(
-                text = "$betragStr €",
+                text = discreteEuroText("$betragStr €"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = amountColor

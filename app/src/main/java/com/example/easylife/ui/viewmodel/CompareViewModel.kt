@@ -70,19 +70,31 @@ class CompareViewModel(application: Application) : AndroidViewModel(application)
     private val _uiState = MutableStateFlow(CompareUiState())
     val uiState: StateFlow<CompareUiState> = _uiState.asStateFlow()
 
+    private var loadJob: kotlinx.coroutines.Job? = null
+    private var hasLoadedOnce = false
+    private var lastLoadTimestampMs = 0L
+
     init {
-        loadComparison()
+        loadComparison(force = true)
     }
 
-    fun loadComparison() {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            val state = _uiState.value
+    fun loadComparison(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && lastLoadTimestampMs > 0L && (now - lastLoadTimestampMs) < 350L) return
+        lastLoadTimestampMs = now
 
-            val years = withContext(Dispatchers.IO) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val state = _uiState.value
+            // Bei Tab-Wechsel alte Daten sofort anzeigen und lautlos im Hintergrund aktualisieren
+            if (!hasLoadedOnce && state.compareResult == null) {
+                _uiState.value = state.copy(isLoading = true)
+            }
+
+            val (years, changeCheck, allProfiles) = withContext(Dispatchers.IO) {
                 val range = transaktionDao.getBalanceDateRange()
                 val nowYear = Calendar.getInstance().get(Calendar.YEAR)
-                if (range.minTicks != null && range.maxTicks != null && range.minTicks > 0 && range.maxTicks >= range.minTicks) {
+                val computedYears = if (range.minTicks != null && range.maxTicks != null && range.minTicks > 0 && range.maxTicks >= range.minTicks) {
                     val minCal = Calendar.getInstance().apply { time = DateTimeUtils.ticksToDate(range.minTicks) }
                     val maxCal = Calendar.getInstance().apply { time = DateTimeUtils.ticksToDate(range.maxTicks) }
                     val minY = minOf(minCal.get(Calendar.YEAR), nowYear)
@@ -91,10 +103,8 @@ class CompareViewModel(application: Application) : AndroidViewModel(application)
                 } else {
                     listOf(nowYear)
                 }
+                Triple(computedYears, balanceProfileRepository.checkForChanges(), balanceProfileRepository.getAllProfiles())
             }
-
-            val changeCheck = balanceProfileRepository.checkForChanges()
-            val allProfiles = balanceProfileRepository.getAllProfiles()
             val activeProfile = changeCheck.activeProfile
 
             if (activeProfile == null) {
@@ -139,6 +149,7 @@ class CompareViewModel(application: Application) : AndroidViewModel(application)
                 Pair(compared, trend)
             }
 
+            hasLoadedOnce = true
             _uiState.value = state.copy(
                 availableYears = years,
                 profiles = allProfiles,
@@ -236,26 +247,26 @@ class CompareViewModel(application: Application) : AndroidViewModel(application)
 
     fun setPeriodA(period: ComparePeriod) {
         _uiState.value = _uiState.value.copy(periodA = period)
-        loadComparison()
+        loadComparison(force = true)
     }
 
     fun setPeriodB(period: ComparePeriod) {
         _uiState.value = _uiState.value.copy(periodB = period)
-        loadComparison()
+        loadComparison(force = true)
     }
 
     fun setTrendYear(year: Int) {
         _uiState.value = _uiState.value.copy(trendYear = year)
-        loadComparison()
+        loadComparison(force = true)
     }
 
     fun toggleSwitchDirection() {
         _uiState.value = _uiState.value.copy(isSwitched = !_uiState.value.isSwitched)
-        loadComparison()
+        loadComparison(force = true)
     }
 
     fun selectProfile(profileId: Int) {
         balanceProfileRepository.setSelectedProfileId(profileId)
-        loadComparison()
+        loadComparison(force = true)
     }
 }
