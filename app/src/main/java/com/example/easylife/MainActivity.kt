@@ -59,28 +59,23 @@ class MainActivity : ComponentActivity() {
         PrivacySettingsState.init(applicationContext)
         AutomationSettingsState.init(applicationContext)
 
+        // Schutzflag sofort beim Start vor dem ersten Frame setzen
+        applyScreenSecurityFlags(PrivacySettingsState.secureScreenEnabled.value)
+
         if (savedInstanceState == null) {
             handleIncomingReceiptIntent(intent)
         }
 
         setContent {
             val secureScreenEnabled by PrivacySettingsState.secureScreenEnabled.collectAsState()
-            val strictFlagSecureEnabled by PrivacySettingsState.strictFlagSecureEnabled.collectAsState()
             val discreteModeEnabled by PrivacySettingsState.discreteModeEnabled.collectAsState()
             val isAppLocked by PrivacySettingsState.isAppLocked.collectAsState()
             val showAppSwitcherShield by isAppSwitcherShieldVisible
             val showScreenshotWarning by isScreenshotWarningVisible
             var lockError by remember { mutableStateOf<String?>(null) }
 
-            LaunchedEffect(secureScreenEnabled, strictFlagSecureEnabled) {
-                if (secureScreenEnabled && strictFlagSecureEnabled) {
-                    window.setFlags(
-                        WindowManager.LayoutParams.FLAG_SECURE,
-                        WindowManager.LayoutParams.FLAG_SECURE
-                    )
-                } else {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                }
+            LaunchedEffect(secureScreenEnabled) {
+                applyScreenSecurityFlags(secureScreenEnabled)
                 if (!secureScreenEnabled) {
                     isAppSwitcherShieldVisible.value = false
                     isScreenshotWarningVisible.value = false
@@ -144,6 +139,20 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private fun applyScreenSecurityFlags(enabled: Boolean) {
+        if (enabled) {
+            window.setFlags(
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE
+            )
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching { setRecentsScreenshotEnabled(!enabled) }
         }
     }
 

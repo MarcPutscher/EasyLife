@@ -387,50 +387,13 @@ fun PrivacySecurityScreen(
                         }
 
                         if (config.secureScreenEnabled) {
-                            Text(
-                                text = "Schutz-Modus",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                FilterChip(
-                                    selected = !config.strictFlagSecure,
-                                    onClick = {
-                                        PrivacySettingsState.updateConfig(
-                                            context,
-                                            config.copy(strictFlagSecure = false)
-                                        )
-                                    },
-                                    label = { Text("EasyLife2-Schutzschild") }
-                                )
-                                FilterChip(
-                                    selected = config.strictFlagSecure,
-                                    onClick = {
-                                        PrivacySettingsState.updateConfig(
-                                            context,
-                                            config.copy(strictFlagSecure = true)
-                                        )
-                                    },
-                                    label = { Text("Strenge System-Sperre") }
-                                )
-                            }
-
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = if (!config.strictFlagSecure) {
-                                        "Im App-Switcher erscheint das EasyLife2-Display mit Schutzschild & Sicherheitshinweis statt einer leeren schwarzen/weißen Fläche. Bei Screenshot-Versuchen (Android 14+) erscheint direkt das Schutzschild mit Hinweis."
-                                    } else {
-                                        "Blockiert Screenshots & Bildschirmaufnahmen zusätzlich hart auf Android-Systemebene (FLAG_SECURE). Hinweis: Android zeigt dadurch im App-Switcher technisch bedingt eine leere Fläche."
-                                    },
+                                    text = "Aktiv: Screenshots und Bildschirmaufnahmen werden vor der Aufnahme von Android blockiert (FLAG_SECURE) und deine Finanzdaten bleiben im App-Switcher verdeckt. Je nach Gerät zeigt Android in der Übersicht das EasyLife2-Schutzschild oder eine geschützte System-Kachel.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.padding(10.dp)
@@ -443,7 +406,7 @@ fun PrivacySecurityScreen(
                             ) {
                                 Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Schutzschild-Display testen")
+                                Text("Schutzschild-Display ansehen")
                             }
                         }
                     }
