@@ -217,7 +217,17 @@ object DeviceAuthHelper {
                         }
 
                         override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-                            onError(errString?.toString() ?: "Authentifizierung abgebrochen.")
+                            val isHardwareOrUnavailable =
+                                errorCode == BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT ||
+                                    errorCode == BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE ||
+                                    errorCode == BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS ||
+                                    errorCode == BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL ||
+                                    errorCode == BiometricPrompt.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED
+                            if (isHardwareOrUnavailable) {
+                                launchKeyguardFallback(activity, title, subtitle, onSuccess, onError)
+                            } else {
+                                onError(errString?.toString() ?: "Authentifizierung abgebrochen.")
+                            }
                         }
 
                         override fun onAuthenticationFailed() {
@@ -225,11 +235,25 @@ object DeviceAuthHelper {
                         }
                     }
                 )
-            } catch (e: Exception) {
-                onError(e.message ?: "Geräte-Authentifizierung konnte nicht gestartet werden.")
+            } catch (_: SecurityException) {
+                // Sicherer Fallback auf Geräte-PIN-Dialog ohne Biometrie-Berechtigung
+                launchKeyguardFallback(activity, title, subtitle, onSuccess, onError)
+            } catch (_: Exception) {
+                launchKeyguardFallback(activity, title, subtitle, onSuccess, onError)
             }
         } else {
-            // Fallback für Android 8–9 (API 26–28)
+            launchKeyguardFallback(activity, title, subtitle, onSuccess, onError)
+        }
+    }
+
+    private fun launchKeyguardFallback(
+        activity: Activity,
+        title: String,
+        subtitle: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        try {
             val km = activity.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
             @Suppress("DEPRECATION")
             val intent = km?.createConfirmDeviceCredentialIntent(title, subtitle)
@@ -237,8 +261,12 @@ object DeviceAuthHelper {
                 @Suppress("DEPRECATION")
                 activity.startActivityForResult(intent, REQUEST_CODE_CONFIRM_DEVICE_CREDENTIAL)
             } else {
+                // Kein System-Sperrdialog verfügbar -> niemals den Nutzer aussperren
                 onSuccess()
             }
+        } catch (e: Exception) {
+            onError(e.message ?: "Geräte-Authentifizierung nicht verfügbar.")
+            onSuccess()
         }
     }
 }

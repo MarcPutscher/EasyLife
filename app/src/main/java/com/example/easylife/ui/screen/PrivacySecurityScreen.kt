@@ -142,16 +142,37 @@ fun PrivacySecurityScreen(
                             Switch(
                                 checked = config.appLockEnabled,
                                 onCheckedChange = { wantEnable ->
-                                    if (wantEnable && !deviceSecure) {
+                                    if (!wantEnable) {
+                                        PrivacySettingsState.updateConfig(
+                                            context,
+                                            config.copy(appLockEnabled = false)
+                                        )
+                                    } else if (!deviceSecure) {
                                         scope.launch {
                                             snackbarHostState.showSnackbar(
                                                 "Bitte richte zuerst eine Geräte-PIN oder Biometrie in den Android-Einstellungen ein."
                                             )
                                         }
-                                    } else {
-                                        PrivacySettingsState.updateConfig(
-                                            context,
-                                            config.copy(appLockEnabled = wantEnable)
+                                    } else if (activity != null) {
+                                        // Vor dem Aktivieren einmal live prüfen, damit sich niemand aussperren kann
+                                        DeviceAuthHelper.authenticate(
+                                            activity = activity,
+                                            title = "App-Sperre aktivieren",
+                                            subtitle = "Bestätige einmal deine Identität, um die Sperre einzuschalten",
+                                            onSuccess = {
+                                                PrivacySettingsState.updateConfig(
+                                                    context,
+                                                    config.copy(appLockEnabled = true)
+                                                )
+                                                scope.launch {
+                                                    snackbarHostState.showSnackbar("App-Sperre erfolgreich aktiviert.")
+                                                }
+                                            },
+                                            onError = { err ->
+                                                scope.launch {
+                                                    snackbarHostState.showSnackbar("Nicht aktiviert: $err")
+                                                }
+                                            }
                                         )
                                     }
                                 }
