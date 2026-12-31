@@ -75,11 +75,17 @@ class Phase4HelpGuideSearchUnitTest {
             "update" to "app_updates_one_click",
             "aktualisieren" to "app_updates_one_click",
             "vertragsübersicht" to "beta_fixed_costs_guide",
+            "kündigungsfrist" to "beta_fixed_costs_reminders_guide",
             "top-händler" to "beta_spending_insights_guide",
-            "garantie" to "beta_receipt_archive_guide",
+            "zukunfts-prognose" to "beta_insights_forecast_chart_guide",
+            "beleg-archiv" to "beta_receipt_archive_guide",
+            "garantie" to "beta_receipt_warranty_tracking_guide",
             "widget" to "beta_widget_quick_booking_guide",
-            "diskret-modus" to "beta_privacy_security_guide",
-            "budget-warnung" to "beta_auto_backup_alerts_guide"
+            "schnellbuchung" to "beta_quick_templates_guide",
+            "app-sperre" to "beta_privacy_security_guide",
+            "diskret-modus" to "beta_discrete_mode_guide",
+            "auto-backup" to "beta_auto_backup_alerts_guide",
+            "budget-warnung" to "beta_budget_alerts_rollover_guide"
         )
 
         for ((term, expectedId) in everydayTerms) {

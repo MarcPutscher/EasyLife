@@ -771,11 +771,17 @@ private fun InteractiveDemoContainer(demoType: HelpDemoType) {
                 HelpDemoType.ICONS_AUTO_OFFLINE -> DemoAutoTransactionIcons()
                 HelpDemoType.ICONS_CUSTOM_RULES_COLOR_WHEEL -> DemoCustomIconRuleEditor()
                 HelpDemoType.BETA_FIXED_COSTS -> DemoBetaFixedCosts()
+                HelpDemoType.BETA_FIXED_COSTS_REMINDERS -> DemoBetaFixedCostsReminders()
                 HelpDemoType.BETA_SPENDING_INSIGHTS -> DemoBetaSpendingInsights()
+                HelpDemoType.BETA_INSIGHTS_FORECAST_CHART -> DemoBetaInsightsForecastChart()
                 HelpDemoType.BETA_RECEIPT_ARCHIVE -> DemoBetaReceiptArchive()
+                HelpDemoType.BETA_RECEIPT_WARRANTY_TRACKING -> DemoBetaReceiptWarrantyTracking()
                 HelpDemoType.BETA_WIDGET_QUICK_BOOKING -> DemoBetaWidgetQuickBooking()
+                HelpDemoType.BETA_QUICK_TEMPLATES -> DemoBetaQuickTemplates()
                 HelpDemoType.BETA_PRIVACY_SECURITY -> DemoBetaPrivacySecurity()
+                HelpDemoType.BETA_DISCRETE_MODE -> DemoBetaDiscreteMode()
                 HelpDemoType.BETA_AUTO_BACKUP_ALERTS -> DemoBetaAutoBackupAlerts()
+                HelpDemoType.BETA_BUDGET_ALERTS_ROLLOVER -> DemoBetaBudgetAlertsRollover()
             }
         }
     }
@@ -3068,6 +3074,208 @@ private fun DemoBetaPrivacySecurity() {
 
 @Composable
 private fun DemoBetaAutoBackupAlerts() {
+    var keepCount by remember { mutableIntStateOf(5) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Ordner-Auto-Backup: aktiv (Wöchentlich)",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Rotation: Es bleiben automatisch die letzten $keepCount Sicherungen im Ordner.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(3, 5, 10).forEach { count ->
+                FilterChip(
+                    selected = keepCount == count,
+                    onClick = { keepCount = count },
+                    label = { Text("Letzte $count", style = MaterialTheme.typography.labelSmall) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoBetaFixedCostsReminders() {
+    var hasReminder by remember { mutableStateOf(true) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Frei verfügbar bis Monatsende: 420,00 €", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                Text("≈ 35,00 € pro Tag (noch 12 Tage)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (hasReminder) {
+                    Text("Notiz am Vertrag: Bis 30.09. kündbar", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        FilterChip(
+            selected = hasReminder,
+            onClick = { hasReminder = !hasReminder },
+            label = { Text(if (hasReminder) "Kündigungs-Notiz hinterlegt" else "Notiz hinzufügen", style = MaterialTheme.typography.labelSmall) }
+        )
+    }
+}
+
+@Composable
+private fun DemoBetaInsightsForecastChart() {
+    var risingMode by remember { mutableStateOf(true) }
+    val bars = if (risingMode) {
+        listOf("Mär" to 100, "Apr" to 120, "Mai" to 140, "Jun" to 160, "Jul*" to 180, "Aug*" to 200)
+    } else {
+        listOf("Mär" to 140, "Apr" to 120, "Mai" to 100, "Jun" to 85, "Jul*" to 70, "Aug*" to 55)
+    }
+    val maxVal = bars.maxOf { it.second }.toFloat()
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(78.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    bars.forEach { (label, value) ->
+                        val isForecast = label.endsWith("*")
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = Modifier
+                                    .width(18.dp)
+                                    .height((48f * (value / maxVal)).dp)
+                                    .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                                    .background(
+                                        if (isForecast) Color(0xFF9E9E9E).copy(alpha = 0.55f)
+                                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+                                    )
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(label, style = MaterialTheme.typography.labelSmall, color = if (isForecast) Color(0xFF757575) else MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+                Text(
+                    text = if (risingMode) "Grau (*) = Zukunfts-Prognose (steigender Trend)" else "Grau (*) = Zukunfts-Prognose (fallender Trend)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (risingMode) Color(0xFFD32F2F) else Color(0xFF2E7D32)
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = risingMode, onClick = { risingMode = true }, label = { Text("Einkauf (steigend)", style = MaterialTheme.typography.labelSmall) })
+            FilterChip(selected = !risingMode, onClick = { risingMode = false }, label = { Text("Tanken (fallend)", style = MaterialTheme.typography.labelSmall) })
+        }
+    }
+}
+
+@Composable
+private fun DemoBetaReceiptWarrantyTracking() {
+    var filterMode by remember { mutableIntStateOf(0) } // 0 = Aktiv, 1 = Bald ablaufend
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = if (filterMode == 0) "MediaMarkt Kopfhörer · Aktiv" else "IKEA Lampe · Läuft in 25 Tagen ab",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (filterMode == 0) Color(0xFF1B5E20) else Color(0xFFE65100)
+                )
+                Text("1 Tipp öffnet Vollbild-Zoom & Teilen für Reklamationen.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = filterMode == 0, onClick = { filterMode = 0 }, label = { Text("Mit Garantie", style = MaterialTheme.typography.labelSmall) })
+            FilterChip(selected = filterMode == 1, onClick = { filterMode = 1 }, label = { Text("Bald ablaufend", style = MaterialTheme.typography.labelSmall) })
+        }
+    }
+}
+
+@Composable
+private fun DemoBetaQuickTemplates() {
+    var activeChip by remember { mutableStateOf("Bäcker · 3,50 €") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("1-Tipp-Leiste & Widget-Schnellbuchungen:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("⚡ $activeChip → Formular sofort bereit", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Bäcker · 3,50 €", "Kantine · 6,50 €", "Tanken · 60 €").forEach { item ->
+                FilterChip(
+                    selected = activeChip == item,
+                    onClick = { activeChip = item },
+                    label = { Text(item.substringBefore(" ·"), style = MaterialTheme.typography.labelSmall) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoBetaDiscreteMode() {
+    var hidden by remember { mutableStateOf(true) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("Stand · Budget · Widget", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = if (hidden) "•••,•• €" else "1.245,80 €",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                FilterChip(
+                    selected = hidden,
+                    onClick = { hidden = !hidden },
+                    label = { Text(if (hidden) "Auge: Diskret" else "Auge: Sichtbar", style = MaterialTheme.typography.labelSmall) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoBetaBudgetAlertsRollover() {
     var rollover by remember { mutableStateOf(true) }
     val effectiveGoal = if (rollover) 445.0 else 400.0
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3084,7 +3292,7 @@ private fun DemoBetaAutoBackupAlerts() {
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = if (rollover) "400,00 € Basis + 45,00 € Restbudget aus Mai" else "400,00 € Basis-Budget (ohne Übertrag)",
+                    text = if (rollover) "400,00 € Basis + 45,00 € Restbudget aus Mai · Warnung bei 80 % & 100 %" else "400,00 € Basis-Budget · Warnung bei 80 % & 100 %",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
