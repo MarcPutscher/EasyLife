@@ -27,7 +27,8 @@ data class PrivacyConfig(
     val appLockEnabled: Boolean = false,
     val lockTimeout: AppLockTimeout = AppLockTimeout.IMMEDIATE,
     val discreteModeEnabled: Boolean = false,
-    val secureScreenEnabled: Boolean = false
+    val secureScreenEnabled: Boolean = false,
+    val strictFlagSecure: Boolean = false
 )
 
 /**
@@ -49,6 +50,9 @@ object PrivacySettingsState {
     private val _secureScreenEnabled = MutableStateFlow(false)
     val secureScreenEnabled: StateFlow<Boolean> = _secureScreenEnabled.asStateFlow()
 
+    private val _strictFlagSecureEnabled = MutableStateFlow(false)
+    val strictFlagSecureEnabled: StateFlow<Boolean> = _strictFlagSecureEnabled.asStateFlow()
+
     private val _isAppLocked = MutableStateFlow(false)
     val isAppLocked: StateFlow<Boolean> = _isAppLocked.asStateFlow()
 
@@ -67,6 +71,7 @@ object PrivacySettingsState {
         _config.value = loaded
         _discreteModeEnabled.value = loaded.discreteModeEnabled
         _secureScreenEnabled.value = loaded.secureScreenEnabled
+        _strictFlagSecureEnabled.value = loaded.strictFlagSecure
         if (!initialized && loaded.appLockEnabled) {
             _isAppLocked.value = true
         }
@@ -82,6 +87,7 @@ object PrivacySettingsState {
         _config.value = updated
         _discreteModeEnabled.value = updated.discreteModeEnabled
         _secureScreenEnabled.value = updated.secureScreenEnabled
+        _strictFlagSecureEnabled.value = updated.strictFlagSecure
         if (!updated.appLockEnabled) {
             _isAppLocked.value = false
         }
@@ -150,7 +156,8 @@ object PrivacySettingsState {
             if (config.appLockEnabled) "1" else "0",
             config.lockTimeout.seconds.toString(),
             if (config.discreteModeEnabled) "1" else "0",
-            if (config.secureScreenEnabled) "1" else "0"
+            if (config.secureScreenEnabled) "1" else "0",
+            if (config.strictFlagSecure) "1" else "0"
         ).joinToString("|")
     }
 
@@ -161,7 +168,8 @@ object PrivacySettingsState {
             appLockEnabled = parts.getOrNull(0) == "1",
             lockTimeout = AppLockTimeout.fromSeconds(parts.getOrNull(1)?.toIntOrNull() ?: 0),
             discreteModeEnabled = parts.getOrNull(2) == "1",
-            secureScreenEnabled = parts.getOrNull(3) == "1"
+            secureScreenEnabled = parts.getOrNull(3) == "1",
+            strictFlagSecure = parts.getOrNull(4) == "1"
         )
     }
 }

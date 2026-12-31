@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -38,9 +39,14 @@ import com.example.easylife.data.util.WidgetLaunchBridge
 import com.example.easylife.ui.screen.AppLockOverlay
 import com.example.easylife.ui.screen.LocalDiscreteMode
 import com.example.easylife.ui.screen.MasterFinancialBookScreen
+import com.example.easylife.ui.screen.PrivacyShieldOverlay
 import com.example.easylife.ui.theme.EasyLifeTheme
 
 class MainActivity : ComponentActivity() {
+    private val isAppSwitcherShieldVisible = mutableStateOf(false)
+    private val isScreenshotWarningVisible = mutableStateOf(false)
+    private var screenCaptureCallback: Any? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -59,18 +65,25 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val secureScreenEnabled by PrivacySettingsState.secureScreenEnabled.collectAsState()
+            val strictFlagSecureEnabled by PrivacySettingsState.strictFlagSecureEnabled.collectAsState()
             val discreteModeEnabled by PrivacySettingsState.discreteModeEnabled.collectAsState()
             val isAppLocked by PrivacySettingsState.isAppLocked.collectAsState()
+            val showAppSwitcherShield by isAppSwitcherShieldVisible
+            val showScreenshotWarning by isScreenshotWarningVisible
             var lockError by remember { mutableStateOf<String?>(null) }
 
-            LaunchedEffect(secureScreenEnabled) {
-                if (secureScreenEnabled) {
+            LaunchedEffect(secureScreenEnabled, strictFlagSecureEnabled) {
+                if (secureScreenEnabled && strictFlagSecureEnabled) {
                     window.setFlags(
                         WindowManager.LayoutParams.FLAG_SECURE,
                         WindowManager.LayoutParams.FLAG_SECURE
                     )
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+                if (!secureScreenEnabled) {
+                    isAppSwitcherShieldVisible.value = false
+                    isScreenshotWarningVisible.value = false
                 }
             }
 
@@ -100,6 +113,17 @@ class MainActivity : ComponentActivity() {
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             MasterFinancialBookScreen()
+                            if (showAppSwitcherShield && secureScreenEnabled && !isAppLocked) {
+                                PrivacyShieldOverlay()
+                            }
+                            if (showScreenshotWarning && secureScreenEnabled && !isAppLocked) {
+                                PrivacyShieldOverlay(
+                                    headline = "Screenshot geschützt",
+                                    message = "Aus Sicherheitsgründen können in EasyLife2 keine Screenshots deiner Finanzdaten erstellt werden.",
+                                    showDismissButton = true,
+                                    onDismiss = { isScreenshotWarningVisible.value = false }
+                                )
+                            }
                             if (isAppLocked) {
                                 AppLockOverlay(
                                     errorMessage = lockError,
@@ -126,9 +150,49 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         PrivacySettingsState.onAppForegrounded()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val callback = android.app.Activity.ScreenCaptureCallback {
+                if (PrivacySettingsState.secureScreenEnabled.value) {
+                    isScreenshotWarningVisible.value = true
+                    Toast.makeText(
+                        this,
+                        "Aus Sicherheitsgründen können keine Screenshots erstellt werden.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            screenCaptureCallback = callback
+            runCatching { registerScreenCaptureCallback(mainExecutor, callback) }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        isAppSwitcherShieldVisible.value = false
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (PrivacySettingsState.secureScreenEnabled.value) {
+            isAppSwitcherShieldVisible.value = true
+        }
+    }
+
+    override fun onPause() {
+        if (PrivacySettingsState.secureScreenEnabled.value) {
+            isAppSwitcherShieldVisible.value = true
+        }
+        super.onPause()
     }
 
     override fun onStop() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val callback = screenCaptureCallback as? android.app.Activity.ScreenCaptureCallback
+            if (callback != null) {
+                runCatching { unregisterScreenCaptureCallback(callback) }
+            }
+            screenCaptureCallback = null
+        }
         super.onStop()
         PrivacySettingsState.onAppBackgrounded()
     }

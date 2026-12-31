@@ -16,12 +16,18 @@ class PrivacySettingsUnitTest {
             appLockEnabled = true,
             lockTimeout = AppLockTimeout.FIVE_MINUTES,
             discreteModeEnabled = true,
-            secureScreenEnabled = true
+            secureScreenEnabled = true,
+            strictFlagSecure = true
         )
         val restored = PrivacySettingsState.deserializeConfig(
             PrivacySettingsState.serializeConfig(cfg)
         )
         assertEquals(cfg, restored)
+
+        // Abwärtskompatibilität für ältere 4-Felder-Strings (strictFlagSecure standardmäßig false)
+        val legacyRestored = PrivacySettingsState.deserializeConfig("1|60|0|1")
+        assertTrue(legacyRestored.secureScreenEnabled)
+        assertFalse(legacyRestored.strictFlagSecure)
 
         // Lock timeout rules
         val base = 1_000_000L
