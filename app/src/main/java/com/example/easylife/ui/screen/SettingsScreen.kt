@@ -102,6 +102,7 @@ fun SettingsScreen(
     onOpenStylingColor: () -> Unit,
     onOpenCategoriesAndProfiles: (Int) -> Unit = {},
     onOpenHelpGuide: () -> Unit = {},
+    onOpenBetaFeature: (String) -> Unit = {},
     viewModel: SettingsViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -580,7 +581,14 @@ fun SettingsScreen(
 
                         betaFeatureCatalog.forEach { feature ->
                             OutlinedButton(
-                                onClick = { selectedBetaFeature = feature },
+                                onClick = {
+                                    val route = feature.route
+                                    if (route != null) {
+                                        onOpenBetaFeature(route)
+                                    } else {
+                                        selectedBetaFeature = feature
+                                    }
+                                },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Icon(
@@ -593,6 +601,21 @@ fun SettingsScreen(
                                     text = feature.title,
                                     modifier = Modifier.weight(1f)
                                 )
+                                if (feature.route != null) {
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer
+                                    ) {
+                                        Text(
+                                            text = "NEU",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                }
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                     contentDescription = null,
@@ -974,7 +997,8 @@ private data class BetaFeatureSpec(
     val title: String,
     val summary: String,
     val icon: ImageVector,
-    val subFeatures: List<String>
+    val subFeatures: List<String>,
+    val route: String? = null
 )
 
 private val betaFeatureCatalog: List<BetaFeatureSpec> = listOf(
@@ -989,7 +1013,8 @@ private val betaFeatureCatalog: List<BetaFeatureSpec> = listOf(
             "Anzeige mit den 320+ Offline-Firmen- & Behördenlogos",
             "Nächster Fälligkeitstermin & Prognose „Frei verfügbar bis Monatsende“",
             "Optionale Kündigungs- & Verlängerungs-Erinnerung pro Vertrag"
-        )
+        ),
+        route = "beta_fixed_costs"
     ),
     BetaFeatureSpec(
         id = "top_merchants_insights",

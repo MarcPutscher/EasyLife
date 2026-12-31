@@ -155,7 +155,17 @@ fun MasterFinancialBookScreen() {
                     onOpenCategoriesAndProfiles = { tab ->
                         navController.navigate("manage_categories_profiles?tab=$tab")
                     },
-                    onOpenHelpGuide = { navController.navigate("help_guide") }
+                    onOpenHelpGuide = { navController.navigate("help_guide") },
+                    onOpenBetaFeature = { route -> navController.navigate(route) }
+                )
+            }
+
+            composable("beta_fixed_costs") {
+                FixedCostsScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onEditOrder = { txId, orderPrefix ->
+                        navController.navigate("add_order?transaktionId=$txId&orderId=$orderPrefix")
+                    }
                 )
             }
 

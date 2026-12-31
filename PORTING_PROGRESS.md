@@ -107,7 +107,7 @@
 Alle 6 folgenden Funktionen sind bereits als eigener Einstiegs-Bereich **„Beta-Features“** in den Optionen (`SettingsScreen.kt`) angelegt und werden schrittweise unter Erhalt voller 100-%-Offline-Fähigkeit und SQLite-Backup-Kompatibilität umgesetzt.
 
 ### 1. Fixkosten & Vertrags-Übersicht
-- **Status:** [ ] Geplant (Einstiegs-Button in Optionen vorhanden)
+- **Status:** [x] Fertiggestellt (`FixedCostsCalculator.kt`, `FixedCostsViewModel.kt`, `FixedCostsScreen.kt`, `FixedCostsCalculatorUnitTest.kt`, verdrahtet in `SettingsScreen.kt` & `MasterFinancialBookScreen.kt`)
 - **Unterfunktionen:**
   - Automatische Auswertung aller bestehenden Daueraufträge (`AuftragsID` / `OrderEntity`) gruppiert nach Rhythmus (monatlich, vierteljährlich, halbjährlich, jährlich)
   - Monatliche Gesamt-Fixkosten inkl. anteiliger Umrechnung von Quartals-/Jahresverträgen (z. B. Kfz-Versicherung ÷ 12) + Jahres-Gesamtbelastung

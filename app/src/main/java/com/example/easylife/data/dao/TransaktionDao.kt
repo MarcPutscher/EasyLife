@@ -189,6 +189,14 @@ interface TransaktionDao {
     suspend fun getTransaktionenWithAuftrag(): List<TransaktionWithAuftrag>
 
     @Query("""
+        SELECT * FROM Transaktion
+        WHERE (Content_Visibility = 1 OR Content_Visibility IS NULL)
+          AND Auftrags_id IS NOT NULL AND Auftrags_id != ''
+        ORDER BY Datum ASC
+    """)
+    suspend fun getActiveRecurringTransactions(): List<TransaktionEntity>
+
+    @Query("""
         SELECT 
             Zweck AS zweck,
             COUNT(*) AS count,
