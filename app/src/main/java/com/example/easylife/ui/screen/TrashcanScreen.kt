@@ -103,6 +103,7 @@ fun TrashcanScreen(
             EasyLifeTopBar(
                 title = "Papierkorb",
                 actions = {
+                    DiscreteModeTopBarAction()
                     if (uiState.singleItems.isNotEmpty() || uiState.seriesItems.isNotEmpty()) {
                         IconButton(onClick = { showEmptyTrashPrompt = true }) {
                             Icon(
@@ -387,7 +388,7 @@ fun TrashcanItemRow(
             Spacer(modifier = Modifier.width(8.dp))
 
             Text(
-                text = "$betragStr €",
+                text = discreteEuroText("$betragStr €"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = amountColor

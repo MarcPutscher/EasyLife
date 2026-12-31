@@ -309,13 +309,13 @@ fun SpendingInsightsScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "${merchant.visitCount}× · Ø ${FixedCostsCalculator.formatEuro(merchant.averageSpent)} · ${String.format(Locale.GERMAN, "%.1f", merchant.sharePercent)} %",
+                                            text = "${merchant.visitCount}× · Ø ${discreteEuroText(FixedCostsCalculator.formatEuro(merchant.averageSpent))} · ${String.format(Locale.GERMAN, "%.1f", merchant.sharePercent)} %",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     Text(
-                                        text = FixedCostsCalculator.formatEuro(merchant.totalSpent),
+                                        text = discreteEuroText(FixedCostsCalculator.formatEuro(merchant.totalSpent)),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFFD32F2F)
@@ -382,7 +382,7 @@ fun SpendingInsightsScreen(
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = "${FixedCostsCalculator.formatEuro(trend.currentAmount)}/Mon. vs. Ø ${FixedCostsCalculator.formatEuro(trend.baselineMonthlyAvg)}",
+                                            text = "${discreteEuroText(FixedCostsCalculator.formatEuro(trend.currentAmount))}/Mon. vs. Ø ${discreteEuroText(FixedCostsCalculator.formatEuro(trend.baselineMonthlyAvg))}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -450,7 +450,7 @@ fun SpendingInsightsScreen(
                                             modifier = Modifier.weight(1f)
                                         ) {
                                             Text(
-                                                text = if (bar.totalSpent >= 1.0) "${bar.totalSpent.toInt()}€" else "0€",
+                                                text = if (LocalDiscreteMode.current) "•••" else if (bar.totalSpent >= 1.0) "${bar.totalSpent.toInt()}€" else "0€",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1

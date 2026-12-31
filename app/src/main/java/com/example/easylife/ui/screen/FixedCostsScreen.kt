@@ -101,6 +101,9 @@ fun FixedCostsScreen(
                             contentDescription = "Zurück"
                         )
                     }
+                },
+                actions = {
+                    DiscreteModeTopBarAction()
                 }
             )
         }
@@ -188,7 +191,7 @@ fun FixedCostsScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = "${FixedCostsCalculator.formatEuro(groupMonthlySum)} / Monat",
+                                    text = "${discreteEuroText(FixedCostsCalculator.formatEuro(groupMonthlySum))} / Monat",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -255,13 +258,13 @@ private fun FixedCostsHeroCard(summary: FixedCostsSummary) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "-${FixedCostsCalculator.formatEuro(summary.monthlyFixedExpenses)}",
+                        text = discreteEuroText("-${FixedCostsCalculator.formatEuro(summary.monthlyFixedExpenses)}"),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFFD32F2F)
                     )
                     Text(
-                        text = "${FixedCostsCalculator.formatEuro(summary.yearlyFixedExpenses)} / Jahr",
+                        text = "${discreteEuroText(FixedCostsCalculator.formatEuro(summary.yearlyFixedExpenses))} / Jahr",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -274,13 +277,13 @@ private fun FixedCostsHeroCard(summary: FixedCostsSummary) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "+${FixedCostsCalculator.formatEuro(summary.monthlyFixedIncome)}",
+                            text = discreteEuroText("+${FixedCostsCalculator.formatEuro(summary.monthlyFixedIncome)}"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF2E7D32)
                         )
                         Text(
-                            text = "${FixedCostsCalculator.formatEuro(summary.yearlyFixedIncome)} / Jahr",
+                            text = "${discreteEuroText(FixedCostsCalculator.formatEuro(summary.yearlyFixedIncome))} / Jahr",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -312,15 +315,15 @@ private fun FixedCostsHeroCard(summary: FixedCostsSummary) {
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = FixedCostsCalculator.formatEuro(summary.freeUntilMonthEnd),
+                            text = discreteEuroText(FixedCostsCalculator.formatEuro(summary.freeUntilMonthEnd)),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (summary.freeUntilMonthEnd >= 0.0) Color(0xFF2E7D32) else Color(0xFFD32F2F)
                         )
                     }
                     Text(
-                        text = "≈ ${FixedCostsCalculator.formatEuro(summary.dailyFreeBudget)} pro Tag (noch ${summary.daysLeftInMonth} Tage) · Offen diesen Monat: -${FixedCostsCalculator.formatEuro(summary.remainingExpensesThisMonth)}" +
-                            if (summary.remainingIncomeThisMonth > 0.0) " / +${FixedCostsCalculator.formatEuro(summary.remainingIncomeThisMonth)}" else "",
+                        text = "≈ ${discreteEuroText(FixedCostsCalculator.formatEuro(summary.dailyFreeBudget))} pro Tag (noch ${summary.daysLeftInMonth} Tage) · Offen diesen Monat: ${discreteEuroText("-${FixedCostsCalculator.formatEuro(summary.remainingExpensesThisMonth)}")}" +
+                            if (summary.remainingIncomeThisMonth > 0.0) " / ${discreteEuroText("+${FixedCostsCalculator.formatEuro(summary.remainingIncomeThisMonth)}")}" else "",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -391,14 +394,14 @@ private fun FixedCostContractCard(
                 Spacer(modifier = Modifier.width(6.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "$sign${FixedCostsCalculator.formatEuro(contract.singleAmountAbs)}",
+                        text = discreteEuroText("$sign${FixedCostsCalculator.formatEuro(contract.singleAmountAbs)}"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = amountColor
                     )
                     if (contract.interval != com.example.easylife.data.util.ContractInterval.MONTHLY) {
                         Text(
-                            text = "≈ ${FixedCostsCalculator.formatEuro(contract.monthlyEquivalentAbs)}/Mon.",
+                            text = "≈ ${discreteEuroText(FixedCostsCalculator.formatEuro(contract.monthlyEquivalentAbs))}/Mon.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

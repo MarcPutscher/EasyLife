@@ -221,10 +221,11 @@ fun WidgetAndQuickBookingScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.SemiBold
                             )
+                            val effectiveWidgetDiscrete = widgetConfig.discreteMode || LocalDiscreteMode.current
                             Text(
                                 text = QuickBookingTemplateState.formatAmountForWidget(
                                     previewSaldo,
-                                    widgetConfig.discreteMode
+                                    effectiveWidgetDiscrete
                                 ),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.ExtraBold
@@ -241,7 +242,7 @@ fun WidgetAndQuickBookingScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        text = if (widgetConfig.discreteMode) "•••,•• €"
+                                        text = if (effectiveWidgetDiscrete) "•••,•• €"
                                         else "Noch ${QuickBookingTemplateState.formatAmountForWidget(previewBudget.remaining, false)}",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
@@ -607,11 +608,12 @@ private fun QuickTemplateCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                val maskedTemplateAmount = discreteEuroText("${template.amountText} €")
                 val subtitle = buildString {
                     if (template.zweck.isNotBlank()) append(template.zweck)
                     if (template.amountText.isNotBlank()) {
                         if (isNotEmpty()) append(" • ")
-                        append("${template.amountText} €")
+                        append(maskedTemplateAmount)
                     }
                     if (template.isBriefumschlag) {
                         if (isNotEmpty()) append(" • ")

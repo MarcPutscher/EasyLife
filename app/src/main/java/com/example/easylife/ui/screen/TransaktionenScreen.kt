@@ -731,7 +731,7 @@ fun TransaktionenScreen(
                                         size = 20.dp
                                     )
                                     Text(
-                                        text = if (tpl.amountText.isNotBlank()) "${tpl.label} · ${tpl.amountText} €" else tpl.label,
+                                        text = if (tpl.amountText.isNotBlank()) "${tpl.label} · ${discreteEuroText("${tpl.amountText} €")}" else tpl.label,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -771,7 +771,7 @@ fun TransaktionenScreen(
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                                 Text(
-                                    text = String.format(Locale.GERMANY, "%.2f €", calculatorState.totalSum),
+                                    text = discreteEuroText(String.format(Locale.GERMANY, "%.2f €", calculatorState.totalSum)),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = calcColor
@@ -935,7 +935,7 @@ fun TransaktionenScreen(
                                         Text(tx.zweck ?: "Ohne Zweck", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                         Text(tx.datumanzeige ?: "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                                     }
-                                    Text("${tx.betrag ?: "0,00"} €", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                    Text(discreteEuroText("${tx.betrag ?: "0,00"} €"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                                     IconButton(
                                         onClick = { viewModel.calculatorRemove(tx.id) },
                                         modifier = Modifier.size(32.dp)
@@ -951,7 +951,7 @@ fun TransaktionenScreen(
                             ) {
                                 Text("Summe:", fontWeight = FontWeight.Bold)
                                 Text(
-                                    text = String.format(Locale.GERMANY, "%.2f €", calculatorState.totalSum),
+                                    text = discreteEuroText(String.format(Locale.GERMANY, "%.2f €", calculatorState.totalSum)),
                                     fontWeight = FontWeight.Bold
                                 )
                             }

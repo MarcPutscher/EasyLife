@@ -603,7 +603,10 @@ fun DiscreteModeTopBarAction(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val isDiscrete = LocalDiscreteMode.current
     IconButton(
-        onClick = { PrivacySettingsState.toggleDiscreteMode(context) },
+        onClick = {
+            PrivacySettingsState.toggleDiscreteMode(context)
+            com.example.easylife.widget.EasyLifeAppWidgetProvider.requestRefresh(context)
+        },
         modifier = modifier
     ) {
         Icon(

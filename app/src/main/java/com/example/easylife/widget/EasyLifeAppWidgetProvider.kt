@@ -14,6 +14,7 @@ import com.example.easylife.data.dao.EasyLifeDatabase
 import com.example.easylife.data.repository.BudgetRepository
 import com.example.easylife.data.repository.TransaktionRepository
 import com.example.easylife.data.util.DateTimeUtils
+import com.example.easylife.data.util.PrivacySettingsState
 import com.example.easylife.data.util.QuickBookingTemplateState
 import com.example.easylife.data.util.WidgetLaunchBridge
 import com.example.easylife.data.util.WidgetSaldoMode
@@ -85,7 +86,9 @@ class EasyLifeAppWidgetProvider : AppWidgetProvider() {
             appWidgetIds: IntArray
         ) {
             QuickBookingTemplateState.ensureInitialized(context)
+            PrivacySettingsState.ensureInitialized(context)
             val config = QuickBookingTemplateState.widgetConfig.value
+            val isWidgetDiscrete = config.discreteMode || PrivacySettingsState.discreteModeEnabled.value
 
             val db = EasyLifeDatabase.getDatabase(context)
             val txRepo = TransaktionRepository(db)
@@ -115,7 +118,7 @@ class EasyLifeAppWidgetProvider : AppWidgetProvider() {
                     it.name.equals(config.preferredBudgetName, ignoreCase = true)
             } ?: budgets.firstOrNull { it.isMonthBudget } ?: budgets.firstOrNull()
 
-            val saldoText = QuickBookingTemplateState.formatAmountForWidget(displaySaldo, config.discreteMode)
+            val saldoText = QuickBookingTemplateState.formatAmountForWidget(displaySaldo, isWidgetDiscrete)
 
             for (widgetId in appWidgetIds) {
                 val views = RemoteViews(context.packageName, R.layout.widget_easylife)
@@ -128,7 +131,7 @@ class EasyLifeAppWidgetProvider : AppWidgetProvider() {
                         R.id.widget_budget_title,
                         "Budget: ${selectedBudget.name} (${selectedBudget.percentInt} %)"
                     )
-                    val remainingLabel = if (config.discreteMode) {
+                    val remainingLabel = if (isWidgetDiscrete) {
                         "•••,•• €"
                     } else if (selectedBudget.remaining >= 0.0) {
                         "Noch ${QuickBookingTemplateState.formatAmountForWidget(selectedBudget.remaining, false)}"

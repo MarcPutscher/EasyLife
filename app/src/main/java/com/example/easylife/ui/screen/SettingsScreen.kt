@@ -910,11 +910,11 @@ fun SettingsScreen(
                     )
                     MetadataRow(
                         "Saldo Konto & Bar",
-                        String.format(Locale.GERMANY, "%.2f €", preview.saldoKontoBar)
+                        discreteEuroText(String.format(Locale.GERMANY, "%.2f €", preview.saldoKontoBar))
                     )
                     MetadataRow(
                         "Stand Briefumschlag",
-                        String.format(Locale.GERMANY, "%.2f €", preview.saldoBriefumschlag)
+                        discreteEuroText(String.format(Locale.GERMANY, "%.2f €", preview.saldoBriefumschlag))
                     )
                     HorizontalDivider()
                     MetadataRow(

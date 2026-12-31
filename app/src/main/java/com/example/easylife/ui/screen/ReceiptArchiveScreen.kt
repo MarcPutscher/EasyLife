@@ -523,7 +523,7 @@ private fun ArchivedReceiptCard(
                     if (receipt.amountText.isNotBlank()) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = receipt.amountText,
+                            text = discreteEuroText(receipt.amountText),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -640,9 +640,10 @@ fun ReceiptFullscreenViewerDialog(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val maskedAmount = discreteEuroText(receipt.amountText)
                         val info = buildString {
                             append(dateFormatter.format(Date(receipt.purchaseDateMillis)))
-                            if (receipt.amountText.isNotBlank()) append(" • ${receipt.amountText}")
+                            if (receipt.amountText.isNotBlank()) append(" • $maskedAmount")
                             if (expiryMillis != null) {
                                 append(" • Garantie bis ${dateFormatter.format(Date(expiryMillis))}")
                             }
