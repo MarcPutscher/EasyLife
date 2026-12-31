@@ -770,6 +770,12 @@ private fun InteractiveDemoContainer(demoType: HelpDemoType) {
                 HelpDemoType.STYLING_COLOR_PICKER -> DemoStylingColorPicker()
                 HelpDemoType.ICONS_AUTO_OFFLINE -> DemoAutoTransactionIcons()
                 HelpDemoType.ICONS_CUSTOM_RULES_COLOR_WHEEL -> DemoCustomIconRuleEditor()
+                HelpDemoType.BETA_FIXED_COSTS -> DemoBetaFixedCosts()
+                HelpDemoType.BETA_SPENDING_INSIGHTS -> DemoBetaSpendingInsights()
+                HelpDemoType.BETA_RECEIPT_ARCHIVE -> DemoBetaReceiptArchive()
+                HelpDemoType.BETA_WIDGET_QUICK_BOOKING -> DemoBetaWidgetQuickBooking()
+                HelpDemoType.BETA_PRIVACY_SECURITY -> DemoBetaPrivacySecurity()
+                HelpDemoType.BETA_AUTO_BACKUP_ALERTS -> DemoBetaAutoBackupAlerts()
             }
         }
     }
@@ -2888,5 +2894,211 @@ private fun DemoCustomIconRuleEditor() {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun DemoBetaFixedCosts() {
+    var includeYearly by remember { mutableStateOf(true) }
+    val monthlyTotal = if (includeYearly) 745.0 else 695.0
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Monatliche Fixkosten: ${String.format(Locale.GERMAN, "%.2f €", monthlyTotal)}",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text("• Miete: 650,00 €/Monat", style = MaterialTheme.typography.labelSmall)
+                Text("• Mobilfunk: 45,00 €/Monat", style = MaterialTheme.typography.labelSmall)
+                if (includeYearly) {
+                    Text(
+                        "• Kfz-Versicherung (600 €/Jahr): +50,00 €/Monat",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF2E7D32)
+                    )
+                }
+            }
+        }
+        FilterChip(
+            selected = includeYearly,
+            onClick = { includeYearly = !includeYearly },
+            label = {
+                Text(
+                    if (includeYearly) "Jahresverträge anteilig eingerechnet" else "Jahresverträge einrechnen",
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        )
+    }
+}
+
+@Composable
+private fun DemoBetaSpendingInsights() {
+    var showDrilldown by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { showDrilldown = !showDrilldown }
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("#1 Kaufland · 5 Besuche", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Text("214,50 €", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                }
+                Text("Ø 42,90 € pro Einkauf · −11 % unter deinem 6-Monats-Schnitt", style = MaterialTheme.typography.labelSmall, color = Color(0xFF2E7D32))
+                AnimatedVisibility(visible = showDrilldown) {
+                    Text(
+                        "Einzelbuchungen: 02.06. (38,40 €), 09.06. (51,20 €), 16.06. (44,90 €)...",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        Text(
+            text = if (showDrilldown) "Tippen zum Einklappen" else "Auf den Händler tippen für Einzelbuchungen",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun DemoBetaReceiptArchive() {
+    var warrantyMonths by remember { mutableIntStateOf(24) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("MediaMarkt Kopfhörer · 149,99 €", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (warrantyMonths > 0) "Garantie aktiv: $warrantyMonths Monate (lokal gespeichert)" else "Ohne Garantie-Frist gespeichert",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (warrantyMonths > 0) Color(0xFF1B5E20) else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0 to "Keine", 12 to "12 Mon.", 24 to "24 Mon.").forEach { (m, label) ->
+                FilterChip(
+                    selected = warrantyMonths == m,
+                    onClick = { warrantyMonths = m },
+                    label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoBetaWidgetQuickBooking() {
+    var selectedTemplate by remember { mutableStateOf("Bäcker · 3,50 €") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Vorausgefülltes Formular bereit:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(selectedTemplate, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Bäcker · 3,50 €", "Kantine · 6,50 €", "Tanken · 60 €").forEach { item ->
+                FilterChip(
+                    selected = selectedTemplate == item,
+                    onClick = { selectedTemplate = item },
+                    label = { Text(item.substringBefore(" ·"), style = MaterialTheme.typography.labelSmall) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoBetaPrivacySecurity() {
+    var discrete by remember { mutableStateOf(true) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("Kontostand", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = if (discrete) "•••,•• €" else "1.245,80 €",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                FilterChip(
+                    selected = discrete,
+                    onClick = { discrete = !discrete },
+                    label = { Text(if (discrete) "Diskret aktiv" else "Sichtbar", style = MaterialTheme.typography.labelSmall) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoBetaAutoBackupAlerts() {
+    var rollover by remember { mutableStateOf(true) }
+    val effectiveGoal = if (rollover) 445.0 else 400.0
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Einkaufs-Budget Juni: ${String.format(Locale.GERMAN, "%.2f €", effectiveGoal)}",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = if (rollover) "400,00 € Basis + 45,00 € Restbudget aus Mai" else "400,00 € Basis-Budget (ohne Übertrag)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        FilterChip(
+            selected = rollover,
+            onClick = { rollover = !rollover },
+            label = {
+                Text(
+                    if (rollover) "Restbudget-Übertrag aktiv" else "Übertrag aktivieren",
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        )
     }
 }

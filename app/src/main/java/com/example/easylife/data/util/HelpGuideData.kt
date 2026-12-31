@@ -10,7 +10,8 @@ enum class HelpCategory(val title: String) {
     SEARCH_CALC("Suche & Summenrechner"),
     BALANCE_COMPARE("Bilanz & Vergleich"),
     TRASH_BACKUP("Papierkorb, Hinweise & Sicherung"),
-    STYLING("Farben & Aussehen")
+    STYLING("Farben & Aussehen"),
+    BETA_FEATURES("Beta-Features & Extras")
 }
 
 enum class HelpDemoType {
@@ -53,7 +54,13 @@ enum class HelpDemoType {
     STYLING_THEME_TEMPLATES,
     STYLING_COLOR_PICKER,
     ICONS_AUTO_OFFLINE,
-    ICONS_CUSTOM_RULES_COLOR_WHEEL
+    ICONS_CUSTOM_RULES_COLOR_WHEEL,
+    BETA_FIXED_COSTS,
+    BETA_SPENDING_INSIGHTS,
+    BETA_RECEIPT_ARCHIVE,
+    BETA_WIDGET_QUICK_BOOKING,
+    BETA_PRIVACY_SECURITY,
+    BETA_AUTO_BACKUP_ALERTS
 }
 
 data class QuickTip(
@@ -92,6 +99,9 @@ object HelpGuideRepository {
 
     val quickChips: List<String> = listOf(
         "Erste Schritte",
+        "Beta-Features",
+        "Diskret-Modus",
+        "Widget",
         "Aufklappen",
         "Versteckt",
         "Kassenzettel",
@@ -1138,6 +1148,138 @@ object HelpGuideRepository {
                 "200 icons", "400 icons", "500 icons", "zuordnung", "marken", "symbol ändern", "eigenes icon"
             ),
             demoType = HelpDemoType.ICONS_CUSTOM_RULES_COLOR_WHEEL
+        ),
+        HelpArticle(
+            id = "beta_fixed_costs_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Fixkosten & Vertrags-Übersicht",
+            summary = "Sieht alle laufenden Daueraufträge, Abos und Versicherungen automatisch gebündelt, rechnet Jahresverträge anteilig pro Monat um und zeigt, was bis Monatsende noch frei verfügbar ist.",
+            steps = listOf(
+                "Öffnen Sie unten rechts 'Optionen' → 'Beta-Features' und tippen Sie auf 'Fixkosten & Vertrags-Übersicht'.",
+                "Oben sehen Sie sofort Ihre monatlichen Gesamt-Fixkosten (inkl. anteiliger Quartals- und Jahresverträge), die Jahresbelastung sowie den Restbetrag nach offenen Terminen dieses Monats.",
+                "Filtern Sie über die Chips nach 'Alle', 'Ausgaben', 'Einnahmen' oder 'Noch offen' und tippen Sie auf das Glocken-Symbol an einem Vertrag, um eine Kündigungs-Notiz oder Erinnerung zu hinterlegen.",
+                "Über das Stift-Symbol springen Sie direkt in die Bearbeitung des jeweiligen Dauerauftrags."
+            ),
+            gestureTip = "Tipp zur Bedienung: Alle Daten stammen direkt aus Ihren bestehenden Daueraufträgen – Sie müssen nichts doppelt pflegen.",
+            example = "Eine Kfz-Versicherung über 600 € jährlich wird automatisch mit 50,00 €/Monat in Ihre monatlichen Fixkosten eingerechnet.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Fixkosten & Vertrags-Übersicht'",
+            targetRoute = "beta_fixed_costs",
+            targetButtonLabel = "Fixkosten öffnen",
+            keywords = listOf(
+                "fixkosten", "verträge", "vertragsübersicht", "abo", "abos", "kündigung",
+                "monatsprognose", "frei verfügbar", "beta", "beta-features", "jahresvertrag"
+            ),
+            demoType = HelpDemoType.BETA_FIXED_COSTS
+        ),
+        HelpArticle(
+            id = "beta_spending_insights_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Top-Händler & Ausgaben-Insights",
+            summary = "Zeigt Ihre häufigsten Geschäfte mit echten Markenlogos, erkennt Ausgaben-Trends gegenüber Ihrem 6-Monats-Schnitt und wertet Ihre Ausgaben nach Wochentag aus.",
+            steps = listOf(
+                "Öffnen Sie 'Optionen' → 'Beta-Features' → 'Top-Händler & Ausgaben-Insights'.",
+                "Wählen Sie oben den gewünschten Zeitraum (z. B. aktueller Monat, letzter Monat oder gesamtes Jahr).",
+                "Prüfen Sie in der Top-10-Liste Gesamtsumme, Besuchsanzahl und Durchschnittsbon pro Händler sowie die automatischen Trend-Hinweise im Vergleich zu Ihrem 6-Monats-Durchschnitt.",
+                "Tippen Sie auf einen Händler, um alle zugehörigen Einzelbuchungen sofort im Detail anzuzeigen."
+            ),
+            gestureTip = "Tipp zur Bedienung: Je besser Ihre Zwecke und Notizen benannt sind (z. B. per Kassenbon-Scanner), desto genauer ordnet EasyLife2 die echten Firmenlogos zu.",
+            example = "Sie sehen auf einen Blick: 'Kaufland – 6 Besuche – Ø 41,20 €' und 'Tanken liegt diesen Monat 14 % unter deinem Schnitt'.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Top-Händler & Ausgaben-Insights'",
+            targetRoute = "beta_spending_insights",
+            targetButtonLabel = "Insights öffnen",
+            keywords = listOf(
+                "top-händler", "händler", "ausgaben-insights", "insights", "trends",
+                "durchschnitt", "wochentag", "statistik", "auswertung", "beta-features"
+            ),
+            demoType = HelpDemoType.BETA_SPENDING_INSIGHTS
+        ),
+        HelpArticle(
+            id = "beta_receipt_archive_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Beleg- & Garantie-Archiv",
+            summary = "Speichert Kassenbons und Rechnungen platzsparend und 100 % offline auf Ihrem Gerät, überwacht Garantielaufzeiten und erlaubt Vollbild-Zoom sowie Teilen für Reklamationen.",
+            steps = listOf(
+                "Öffnen Sie 'Optionen' → 'Beta-Features' → 'Beleg- & Garantie-Archiv' und tippen Sie unten rechts auf das Kamera-Symbol, um einen Beleg aus Kamera, Galerie oder PDF zu sichern.",
+                "Legen Sie Händler, Betrag und Garantie-Laufzeit (z. B. 24 Monate) fest – oder aktivieren Sie bereits beim Kassenbon-Scannen das Häkchen 'Foto im Beleg-Archiv speichern'.",
+                "Auch direkt beim Bearbeiten einer bestehenden Buchung können Sie im Bereich 'Beleg & Garantie' Fotos anhängen oder ansehen.",
+                "Tippen Sie auf einen gespeicherten Beleg für Vollbild mit Finger-Zoom, zum Bearbeiten oder zum Teilen."
+            ),
+            gestureTip = "Tipp zur Bedienung: Über die Filter-Chips ('Mit Garantie', 'Bald ablaufend') sehen Sie sofort, welche Garantien in den nächsten 60 Tagen enden. Verwaiste Fotos werden beim endgültigen Löschen im Papierkorb automatisch bereinigt.",
+            example = "Für neue Kopfhörer bei MediaMarkt legen Sie den Kassenbon mit '24 Mon.' Garantie ab – bei einer Reklamation teilen Sie das scharfe Belegfoto in Sekunden.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Beleg- & Garantie-Archiv'",
+            targetRoute = "beta_receipt_archive",
+            targetButtonLabel = "Beleg-Archiv öffnen",
+            keywords = listOf(
+                "beleg", "beleg-archiv", "garantie", "garantie-archiv", "rechnung", "foto anhängen",
+                "quittung speichern", "reklamation", "zoom", "teilen", "beta-features"
+            ),
+            demoType = HelpDemoType.BETA_RECEIPT_ARCHIVE
+        ),
+        HelpArticle(
+            id = "beta_widget_quick_booking_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Startbildschirm-Widget & 1-Tipp-Vorlagen",
+            summary = "Zeigt Kontostand und Budget-Balken direkt auf dem Android-Startbildschirm und legt häufige Alltags-Ausgaben als 1-Tipp-Schnellbuchungen an.",
+            steps = listOf(
+                "Öffnen Sie 'Optionen' → 'Beta-Features' → 'Startbildschirm-Widget & 1-Tipp'.",
+                "Stellen Sie ein, welcher Kontostand (Konto & Bar, Briefumschlag oder Gesamt) und welches Budget im Widget erscheinen sollen, und tippen Sie auf 'Auf Startbildschirm'.",
+                "Legen Sie über das '+' eigene 1-Tipp-Vorlagen an (z. B. 'Bäcker – 3,50 €', 'Kantine – 6,50 €') oder laden Sie die 3 Beispiel-Vorlagen.",
+                "Aktivieren Sie optional '1-Tipp-Leiste auf der Startseite': Ein einziger Tipp auf eine Vorlage öffnet das fertig vorausgefüllte Buchungsformular."
+            ),
+            gestureTip = "Tipp zur Bedienung: Im Widget können Sie den separaten Diskret-Modus einschalten, damit auf dem Startbildschirm nur '•••,•• €' statt echter Summen steht.",
+            example = "Morgens beim Bäcker tippen Sie auf den Schnell-Chip 'Bäcker · 3,50 €' auf der Startseite, kontrollieren kurz und speichern sofort.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Startbildschirm-Widget & 1-Tipp'",
+            targetRoute = "beta_widget_quick_actions",
+            targetButtonLabel = "Widget & 1-Tipp öffnen",
+            keywords = listOf(
+                "widget", "startbildschirm", "homescreen", "1-tipp", "schnellbuchung", "vorlagen",
+                "favoriten", "bäcker", "kantine", "beta-features"
+            ),
+            demoType = HelpDemoType.BETA_WIDGET_QUICK_BOOKING
+        ),
+        HelpArticle(
+            id = "beta_privacy_security_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Privatsphäre, App-Sperre & Diskret-Modus",
+            summary = "Schützt EasyLife2 beim Öffnen per Fingerabdruck, Gesicht oder Geräte-PIN, verhindert Einblicke in der App-Übersicht und blendet Beträge mit einem Tipp aus.",
+            steps = listOf(
+                "Öffnen Sie 'Optionen' → 'Beta-Features' → 'Privatsphäre & Sicherheit'.",
+                "Aktivieren Sie 'Biometrie- & PIN-App-Sperre' und wählen Sie die Sperr-Verzögerung beim App-Wechsel (Sofort, Nach 1 Min. oder Nach 5 Min.).",
+                "Schalten Sie bei Bedarf 'Screenshot- & App-Switcher-Schutz' ein, damit Ihre Zahlen in der Android-App-Übersicht verdeckt bleiben.",
+                "Für den schnellen Blickschutz unterwegs tippen Sie einfach oben rechts auf Startseite, Bilanz oder Vergleich auf das Auge-Symbol: Alle Beträge werden sofort zu '•••,•• €'."
+            ),
+            gestureTip = "Tipp zur Bedienung: Das Auge-Symbol oben in der Leiste schaltet den Diskret-Modus sofort für die gesamte App ein und wieder aus.",
+            example = "Wenn jemand kurz mit auf Ihr Handy schaut, tippen Sie auf das Auge-Symbol – Kontostand, Buchungsbeträge und Bilanzsummen sind sofort diskret maskiert.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Privatsphäre & Sicherheit'",
+            targetRoute = "beta_privacy_security",
+            targetButtonLabel = "Privatsphäre öffnen",
+            keywords = listOf(
+                "privatsphäre", "sicherheit", "app-sperre", "fingerabdruck", "biometrie", "pin",
+                "diskret", "diskret-modus", "beträge ausblenden", "auge", "screenshot", "beta-features"
+            ),
+            demoType = HelpDemoType.BETA_PRIVACY_SECURITY
+        ),
+        HelpArticle(
+            id = "beta_auto_backup_alerts_guide",
+            category = HelpCategory.BETA_FEATURES,
+            title = "Auto-Backup, Budget-Warnungen & Übertrag",
+            summary = "Erinnert regelmäßig an Datensicherungen, sichert auf Wunsch automatisch in einen gewählten Ordner, warnt bei 80 % und 100 % Budget-Auslastung und überträgt optional unverbrauchtes Restbudget.",
+            steps = listOf(
+                "Öffnen Sie 'Optionen' → 'Beta-Features' → 'Automatische Backup-Erinnerung & Budget-Warnung'.",
+                "Wählen Sie Ihr Erinnerungs-Intervall (Wöchentlich, Alle 14 Tage oder Monatlich) und optional über 'Ordner wählen' einen Zielordner für automatische Datenbanksicherungen samt Rotation (letzte 3, 5 oder 10 Backups).",
+                "Aktivieren Sie 'Intelligente Budget-Warnungen' für 80 % (Vorwarnung) und 100 % (überschritten) – jede Schwelle meldet sich pro Budget und Monat maximal einmal.",
+                "Schalten Sie bei Wunsch 'Restbudget-Übertrag (Rollover)' ein, damit unverbrauchtes positives Vormonats-Budget automatisch zum aktuellen Monatsbudget addiert wird."
+            ),
+            gestureTip = "Tipp zur Bedienung: Über 'Jetzt ins Auto-Backup sichern' testen Sie Ihren gewählten Backup-Ordner sofort mit einem Tipp.",
+            example = "Bleiben im Mai 45 € vom Einkaufs-Budget übrig, stehen Ihnen im Juni mit aktiviertem Übertrag automatisch 45 € zusätzlich zur Verfügung.",
+            navigationPath = "Unten 'Optionen' → 'Beta-Features' → 'Automatische Backup-Erinnerung & Budget-Warnung'",
+            targetRoute = "beta_automation_settings",
+            targetButtonLabel = "Backup & Warnungen öffnen",
+            keywords = listOf(
+                "auto-backup", "backup-erinnerung", "ordner-backup", "budget-warnung", "80%", "100%",
+                "rollover", "übertrag", "restbudget", "automatisch sichern", "beta-features"
+            ),
+            demoType = HelpDemoType.BETA_AUTO_BACKUP_ALERTS
         )
     )
 

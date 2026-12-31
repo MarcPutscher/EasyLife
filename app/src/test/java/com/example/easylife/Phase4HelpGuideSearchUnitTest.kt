@@ -73,7 +73,13 @@ class Phase4HelpGuideSearchUnitTest {
             "mehrere stichwörter" to "icons_custom_rules_colors",
             "nur auffällige" to "booking_receipt_scanner",
             "update" to "app_updates_one_click",
-            "aktualisieren" to "app_updates_one_click"
+            "aktualisieren" to "app_updates_one_click",
+            "vertragsübersicht" to "beta_fixed_costs_guide",
+            "top-händler" to "beta_spending_insights_guide",
+            "garantie" to "beta_receipt_archive_guide",
+            "widget" to "beta_widget_quick_booking_guide",
+            "diskret-modus" to "beta_privacy_security_guide",
+            "budget-warnung" to "beta_auto_backup_alerts_guide"
         )
 
         for ((term, expectedId) in everydayTerms) {
@@ -126,7 +132,13 @@ class Phase4HelpGuideSearchUnitTest {
             "styling_color",
             "add_order",
             "manage_categories_profiles?tab=0",
-            "manage_categories_profiles?tab=1"
+            "manage_categories_profiles?tab=1",
+            "beta_fixed_costs",
+            "beta_spending_insights",
+            "beta_receipt_archive",
+            "beta_widget_quick_actions",
+            "beta_privacy_security",
+            "beta_automation_settings"
         )
 
         val forbiddenJargonRegex = Regex("\\b(swipe|toggle|long-press|drag|sheet|wal)\\b", RegexOption.IGNORE_CASE)

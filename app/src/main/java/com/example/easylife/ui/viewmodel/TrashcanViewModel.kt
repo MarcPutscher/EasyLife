@@ -7,11 +7,14 @@ import android.database.SQLException
 import com.example.easylife.data.dao.EasyLifeDatabase
 import com.example.easylife.data.entity.TransaktionWithZweck
 import com.example.easylife.data.repository.TransaktionRepository
+import com.example.easylife.data.util.ReceiptArchiveStorage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class TrashcanUiState(
     val singleItems: List<TransaktionWithZweck> = emptyList(),
@@ -74,6 +77,7 @@ class TrashcanViewModel(application: Application) : AndroidViewModel(application
     fun permanentDeleteItem(item: TransaktionWithZweck) {
         viewModelScope.launch {
             repository.permanentDeleteTransaction(item.transaktion.id, item.transaktion.auftragsId)
+            cleanupOrphanedReceiptAttachments()
             loadTrashcanItems(force = true)
         }
     }
@@ -81,7 +85,21 @@ class TrashcanViewModel(application: Application) : AndroidViewModel(application
     fun emptyTrashcan() {
         viewModelScope.launch {
             repository.emptyTrashcan()
+            cleanupOrphanedReceiptAttachments()
             loadTrashcanItems(force = true)
+        }
+    }
+
+    private suspend fun cleanupOrphanedReceiptAttachments() = withContext(Dispatchers.IO) {
+        try {
+            val remainingIds = EasyLifeDatabase.getDatabase(getApplication())
+                .transaktionDao()
+                .getAllTransaktionen()
+                .map { it.id }
+                .toSet()
+            ReceiptArchiveStorage.cleanupOrphanedFiles(getApplication(), remainingIds)
+        } catch (_: Exception) {
+            // Optionales Aufräumen darf den Löschvorgang niemals abbrechen
         }
     }
 }

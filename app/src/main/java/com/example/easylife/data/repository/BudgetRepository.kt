@@ -2,12 +2,15 @@ package com.example.easylife.data.repository
 
 import com.example.easylife.data.dao.EasyLifeDatabase
 import com.example.easylife.data.entity.BudgetEntity
+import com.example.easylife.data.util.AutomationSettingsState
+import com.example.easylife.data.util.BudgetAlertEvaluator
 import com.example.easylife.data.util.BudgetConverter
 import com.example.easylife.data.util.BudgetEvaluator
 import com.example.easylife.data.util.DateTimeUtils
 import com.example.easylife.data.util.EvaluatedBudget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 
 sealed class BudgetSaveResult {
     data class Success(val id: Long) : BudgetSaveResult()
@@ -25,12 +28,48 @@ class BudgetRepository(private val database: EasyLifeDatabase) {
             val budgets = budgetDao.getAll()
             val (startTicks, endTicks) = DateTimeUtils.periodBoundsTicks(year, monthZeroBased)
             val expenses = transaktionDao.getMonthlyBudgetExpensesInRange(startTicks, endTicks)
-            val evaluated = BudgetEvaluator.evaluateAll(budgets, expenses)
 
-            // Aktualisiere Current-Spalte in DB wie in Home_PageModel.Budget_Methode
+            // Optionaler Restbudget-Übertrag (Rollover) aus dem Vormonat, ohne das Basis-Ziel in der DB zu verändern
+            val rolloverEnabled = AutomationSettingsState.config.value.budgetRolloverEnabled
+            val effectiveBudgets = if (rolloverEnabled && budgets.isNotEmpty()) {
+                val prevCal = Calendar.getInstance().apply {
+                    set(year, monthZeroBased, 1, 0, 0, 0)
+                    add(Calendar.MONTH, -1)
+                }
+                val (prevStart, prevEnd) = DateTimeUtils.periodBoundsTicks(
+                    prevCal.get(Calendar.YEAR),
+                    prevCal.get(Calendar.MONTH)
+                )
+                val prevExpenses = transaktionDao.getMonthlyBudgetExpensesInRange(prevStart, prevEnd)
+                val prevEvaluated = BudgetEvaluator.evaluateAll(budgets, prevExpenses)
+                    .associateBy { it.entity.id }
+                budgets.map { b ->
+                    val prev = prevEvaluated[b.id]
+                    val baseGoal = b.goal ?: 0.0
+                    if (prev != null && baseGoal > 0.0) {
+                        val roll = BudgetAlertEvaluator.calculateRollover(
+                            budgetName = prev.name,
+                            baseGoal = baseGoal,
+                            previousMonthGoal = prev.goal,
+                            previousMonthSpent = prev.spent,
+                            rolloverEnabled = true
+                        )
+                        b.copy(goal = roll.effectiveGoal)
+                    } else {
+                        b
+                    }
+                }
+            } else {
+                budgets
+            }
+
+            val evaluated = BudgetEvaluator.evaluateAll(effectiveBudgets, expenses)
+
+            // Aktualisiere nur die Current-Spalte in der DB (Basis-Ziel bleibt unverändert!)
             for (item in evaluated) {
-                if (item.entity.current != budgets.find { it.id == item.entity.id }?.current) {
-                    budgetDao.update(item.entity)
+                val original = budgets.find { it.id == item.entity.id }
+                if (original != null && item.entity.current != original.current) {
+                    budgetDao.update(original.copy(current = item.entity.current))
                 }
             }
             evaluated
