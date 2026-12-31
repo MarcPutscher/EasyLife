@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
 import com.example.easylife.MainActivity
@@ -198,6 +199,48 @@ class EasyLifeAppWidgetProvider : AppWidgetProvider() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPending)
+
+                // 1-Tipp-Schnellbuchungen (bis zu 3 Vorlagen direkt im Widget)
+                val quickTemplates = QuickBookingTemplateState.templates.value.take(3)
+                val slotIds = intArrayOf(
+                    R.id.widget_quick_tpl_1,
+                    R.id.widget_quick_tpl_2,
+                    R.id.widget_quick_tpl_3
+                )
+                if (quickTemplates.isNotEmpty()) {
+                    views.setViewVisibility(R.id.widget_quick_templates_container, View.VISIBLE)
+                    for (idx in slotIds.indices) {
+                        val slotId = slotIds[idx]
+                        val tpl = quickTemplates.getOrNull(idx)
+                        if (tpl != null) {
+                            views.setViewVisibility(slotId, View.VISIBLE)
+                            val chipLabel = if (!isWidgetDiscrete && tpl.amountText.isNotBlank()) {
+                                "⚡ ${tpl.label} · ${tpl.amountText}€"
+                            } else {
+                                "⚡ ${tpl.label}"
+                            }
+                            views.setTextViewText(slotId, chipLabel)
+                            val tplIntent = Intent(context, MainActivity::class.java).apply {
+                                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                data = Uri.parse("easylife://quick_template/${tpl.id}")
+                                putExtra(WidgetLaunchBridge.EXTRA_WIDGET_ACTION, WidgetLaunchBridge.ACTION_APPLY_TEMPLATE)
+                                putExtra(WidgetLaunchBridge.EXTRA_QUICK_TEMPLATE_ID, tpl.id)
+                            }
+                            val tplPending = PendingIntent.getActivity(
+                                context,
+                                500 + widgetId * 10 + idx,
+                                tplIntent,
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                            )
+                            views.setOnClickPendingIntent(slotId, tplPending)
+                        } else {
+                            views.setViewVisibility(slotId, View.GONE)
+                        }
+                    }
+                } else {
+                    views.setViewVisibility(R.id.widget_quick_templates_container, View.GONE)
+                    slotIds.forEach { views.setViewVisibility(it, View.GONE) }
+                }
 
                 appWidgetManager.updateAppWidget(widgetId, views)
             }

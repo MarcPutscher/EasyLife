@@ -278,6 +278,36 @@ fun WidgetAndQuickBookingScreen(
                                     Text("Bon scannen", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
+
+                            if (templates.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    templates.take(3).forEach { tpl ->
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            val labelText = if (!effectiveWidgetDiscrete && tpl.amountText.isNotBlank()) {
+                                                "⚡ ${tpl.label} · ${tpl.amountText}€"
+                                            } else {
+                                                "⚡ ${tpl.label}"
+                                            }
+                                            Text(
+                                                text = labelText,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -489,8 +519,9 @@ fun WidgetAndQuickBookingScreen(
                                 QuickBookingTemplateState.starterPresets().forEach { preset ->
                                     QuickBookingTemplateState.upsertTemplate(context, preset)
                                 }
+                                EasyLifeAppWidgetProvider.requestRefresh(context)
                                 scope.launch {
-                                    snackbarHostState.showSnackbar("3 Beispiel-Vorlagen hinzugefügt.")
+                                    snackbarHostState.showSnackbar("3 Beispiel-Vorlagen hinzugefügt & Widget aktualisiert.")
                                 }
                             }
                         ) {
@@ -545,6 +576,7 @@ fun WidgetAndQuickBookingScreen(
                         },
                         onDelete = {
                             QuickBookingTemplateState.deleteTemplate(context, template.id)
+                            EasyLifeAppWidgetProvider.requestRefresh(context)
                             scope.launch {
                                 snackbarHostState.showSnackbar("Vorlage „${template.label}“ entfernt.")
                             }
@@ -563,9 +595,10 @@ fun WidgetAndQuickBookingScreen(
             onDismiss = { editingTemplate = null },
             onSave = { saved ->
                 QuickBookingTemplateState.upsertTemplate(context, saved)
+                EasyLifeAppWidgetProvider.requestRefresh(context)
                 editingTemplate = null
                 scope.launch {
-                    snackbarHostState.showSnackbar("Vorlage „${saved.label}“ gespeichert.")
+                    snackbarHostState.showSnackbar("Vorlage „${saved.label}“ gespeichert & Widget aktualisiert.")
                 }
             }
         )
