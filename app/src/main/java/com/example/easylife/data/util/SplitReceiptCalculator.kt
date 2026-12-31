@@ -21,8 +21,13 @@ data class SplitReceiptItemSelection(
     val isCustomZweck: Boolean = false,
     val rememberRule: Boolean = false,
     val matchedRuleKeyword: String? = null,
-    val isDiscountOrDeposit: Boolean = false
-)
+    val isDiscountOrDeposit: Boolean = false,
+    val confidence: ReceiptItemConfidence = ReceiptItemConfidence.HIGH,
+    val warningReason: String? = null
+) {
+    val hasRecognitionWarning: Boolean
+        get() = confidence != ReceiptItemConfidence.HIGH
+}
 
 /**
  * Eine nach Zweck gruppierte Transaktion, die aus dem Split-Kassenzettel erzeugt wird.
@@ -291,7 +296,9 @@ object SplitReceiptCalculator {
                     isCustomZweck = differsFromDefault,
                     rememberRule = false,
                     matchedRuleKeyword = if (resolvedRuleZweck != null) matchedRule?.keyword else null,
-                    isDiscountOrDeposit = item.isDiscountOrDeposit
+                    isDiscountOrDeposit = item.isDiscountOrDeposit,
+                    confidence = item.confidence,
+                    warningReason = item.warningReason
                 )
             )
         }

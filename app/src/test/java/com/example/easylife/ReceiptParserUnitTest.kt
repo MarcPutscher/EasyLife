@@ -691,4 +691,78 @@ class ReceiptParserUnitTest {
         )
         assertEquals("Bäckerei", localMatch?.zweckName)
     }
+
+    @Test
+    fun itemConfidence_flagsOcrRepairsAmbiguousDigitsQtyMismatchAndExceedingTotal() {
+        // 1. Sauberer Bon -> alle Artikel HIGH (keine Fehlalarme)
+        val cleanBon = """
+            REWE Markt GmbH
+            Vollmilch                    1,49 A
+            Bauernbrot                   2,99 A
+            SUMME EUR                    4,48
+        """.trimIndent()
+        val cleanParsed = ReceiptParser.parse(cleanBon)
+        assertEquals(2, cleanParsed.lineItems.size)
+        assertTrue(cleanParsed.lineItems.all { it.confidence == com.example.easylife.data.util.ReceiptItemConfidence.HIGH })
+
+        // 2. OCR-Ziffernreparatur (l,49 -> 1,49) & verklebter Preis -> UNSURE
+        val unsureBon = """
+            EDEKA
+            Vollmilch                    l,49 A
+            ButterBio2,39 EUR
+            SUMME EUR                    3,88
+        """.trimIndent()
+        val unsureParsed = ReceiptParser.parse(unsureBon)
+        assertEquals(2, unsureParsed.lineItems.size)
+        assertEquals(com.example.easylife.data.util.ReceiptItemConfidence.UNSURE, unsureParsed.lineItems[0].confidence)
+        assertNotNull(unsureParsed.lineItems[0].warningReason)
+        assertEquals(com.example.easylife.data.util.ReceiptItemConfidence.UNSURE, unsureParsed.lineItems[1].confidence)
+        assertNotNull(unsureParsed.lineItems[1].warningReason)
+
+        // 3. Eindeutig selbstgeheilter 1-Ziffer-OCR-Fehler -> UNSURE mit Korrektur-Hinweis
+        val reconciledBon = """
+            REWE
+            Bio Joghurt                  1,59 A
+            Rabatt                      -9,32 A
+            Brot                         2,49 A
+            SUMME EUR                    3,76
+        """.trimIndent()
+        val reconciledParsed = ReceiptParser.parse(reconciledBon)
+        val discountItem = reconciledParsed.lineItems.first { it.isDiscount }
+        assertEquals(-0.32, discountItem.totalPrice, 0.001)
+        assertEquals(com.example.easylife.data.util.ReceiptItemConfidence.UNSURE, discountItem.confidence)
+        assertTrue(discountItem.warningReason?.contains("korrigiert") == true)
+
+        // 4. Mehrdeutiger 1-Ziffer-OCR-Fehler (2 Artikel können +3,00 € Abweichung erklären) -> beide ERROR (rot)
+        val ambiguousBon = """
+            REWE
+            Kaffee                       5,99 A
+            Schokolade                   5,49 A
+            SUMME EUR                   14,48
+        """.trimIndent()
+        val ambiguousParsed = ReceiptParser.parse(ambiguousBon)
+        assertEquals(2, ambiguousParsed.lineItems.size)
+        assertEquals(com.example.easylife.data.util.ReceiptItemConfidence.ERROR, ambiguousParsed.lineItems[0].confidence)
+        assertEquals(com.example.easylife.data.util.ReceiptItemConfidence.ERROR, ambiguousParsed.lineItems[1].confidence)
+
+        // 5. Menge x Einzelpreis weicht vom Zeilenpreis ab -> ERROR (rot)
+        val mismatchBon = """
+            REWE
+            Avocado Hass
+            3 x 1,49                     9,99 A
+            SUMME EUR                    9,99
+        """.trimIndent()
+        val mismatchParsed = ReceiptParser.parse(mismatchBon)
+        assertEquals(1, mismatchParsed.lineItems.size)
+        assertEquals(com.example.easylife.data.util.ReceiptItemConfidence.ERROR, mismatchParsed.lineItems[0].confidence)
+
+        // 6. Konfidenz wird sauber in SplitReceiptItemSelection durchgereicht
+        val selections = SplitReceiptCalculator.buildInitialSelections(
+            lineItems = ambiguousParsed.lineItems,
+            defaultZweck = "Einkauf",
+            rules = emptyList()
+        )
+        assertTrue(selections.all { it.hasRecognitionWarning })
+        assertTrue(selections.all { it.confidence == com.example.easylife.data.util.ReceiptItemConfidence.ERROR })
+    }
 }

@@ -77,6 +77,7 @@ import com.example.easylife.data.util.CompareZweckDiffItem
 import com.example.easylife.data.util.DateTimeUtils
 import com.example.easylife.data.util.MonthlyTrendPoint
 import com.example.easylife.ui.components.EasyLifeTopBar
+import com.example.easylife.ui.components.TransactionIconBadge
 import com.example.easylife.ui.viewmodel.CompareInlineDrilldownState
 import com.example.easylife.ui.viewmodel.CompareViewModel
 import java.util.Locale
@@ -976,6 +977,13 @@ private fun CompareDrilldownTxRow(tx: TransaktionEntity) {
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            TransactionIconBadge(
+                zweck = tx.zweck,
+                notiz = tx.notiz,
+                isExpense = isAusgabe,
+                size = 30.dp
+            )
+            Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(

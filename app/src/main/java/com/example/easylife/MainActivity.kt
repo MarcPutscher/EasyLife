@@ -12,10 +12,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.example.easylife.data.repository.StylingThemeState
+import com.example.easylife.data.util.CustomIconStorage
 import com.example.easylife.data.util.ExtraInfoState
 import com.example.easylife.data.util.IncomingReceiptPayload
 import com.example.easylife.data.util.ReceiptScannerHelper
 import com.example.easylife.data.util.SharedReceiptBridge
+import com.example.easylife.data.util.TransactionIconRuleState
 import com.example.easylife.ui.screen.MasterFinancialBookScreen
 import com.example.easylife.ui.theme.EasyLifeTheme
 
@@ -25,6 +27,8 @@ class MainActivity : ComponentActivity() {
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         StylingThemeState.init(applicationContext)
         ExtraInfoState.init(applicationContext)
+        TransactionIconRuleState.init(applicationContext)
+        CustomIconStorage.init(applicationContext)
 
         if (savedInstanceState == null) {
             handleIncomingReceiptIntent(intent)

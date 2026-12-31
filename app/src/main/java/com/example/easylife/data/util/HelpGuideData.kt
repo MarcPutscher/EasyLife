@@ -51,7 +51,9 @@ enum class HelpDemoType {
     BACKUP_EXPORT_INSPECT_SHARE,
     APP_UPDATES_ONE_CLICK,
     STYLING_THEME_TEMPLATES,
-    STYLING_COLOR_PICKER
+    STYLING_COLOR_PICKER,
+    ICONS_AUTO_OFFLINE,
+    ICONS_CUSTOM_RULES_COLOR_WHEEL
 }
 
 data class QuickTip(
@@ -104,6 +106,7 @@ object HelpGuideRepository {
         "PDF",
         "Papierkorb",
         "Backup",
+        "Icons",
         "Farben"
     )
 
@@ -185,6 +188,24 @@ object HelpGuideRepository {
             title = "Zusätzliche Infos ein- oder ausblenden",
             text = "Eintrags- & Themenzähler, Datenbank-Metadaten und erkannter Bon-Rohtext sind für eine ruhige Oberfläche standardmäßig ausgeblendet – in den erweiterten Einstellungen schalten Sie sie bei Bedarf ein.",
             linkedArticleId = "settings_extra_info"
+        ),
+        QuickTip(
+            id = "tip_14",
+            title = "320+ Original-Logos & Ämter-Icons (offline)",
+            text = "Jede Buchung bekommt automatisch das passende Original-Firmen- oder Behördenlogo (z. B. Kaufland, REWE, Netflix, Telekom, Allianz, Vonovia, GEZ oder Katze bei 'Tiere') – komplett offline.",
+            linkedArticleId = "icons_auto_offline"
+        ),
+        QuickTip(
+            id = "tip_15",
+            title = "Eigene Icons, Bilder, Web-Suche & Farbkreis",
+            text = "Unter Optionen → 'Transaktions-Icons & Regeln verwalten' ordnen Sie gleich mehrere Zwecke & Stichwörter einem Icon zu, färben per Farbkreis oder laden eigene Bilder aus Galerie & Web-Suche inklusive Zuschnitt-Editor.",
+            linkedArticleId = "icons_custom_rules_colors"
+        ),
+        QuickTip(
+            id = "tip_16",
+            title = "Unsichere Artikel beim Bon-Scan sofort finden",
+            text = "Erkennt der Kassenbon-Scanner bei einem Artikel ein Problem (rot) oder eine unsichere Stelle (gelb), zeigt er einen Zähler am Artikellisten-Kopf und den Schnellfilter 'Nur auffällige' zum direkten Korrigieren.",
+            linkedArticleId = "booking_receipt_scanner"
         )
     )
 
@@ -555,16 +576,16 @@ object HelpGuideRepository {
         HelpArticle(
             id = "booking_receipt_scanner",
             category = HelpCategory.BOOKINGS_REASONS,
-            title = "Split-Kassenzettel-Scanner: Bons aufteilen, Artikel ergänzen & Regeln pflegen",
-            summary = "Scannen Sie Papierbons per Kamera, laden Sie Bilder oder PDF-Kassenbons aus Ihrer Galerie bzw. Ihren Dateien – oder senden Sie digitale Bons (z. B. aus der Kaufland-App) über 'Teilen → EasyLife2'. Die Artikelliste ist übersichtlich eingeklappt und Artikel werden standardmäßig nicht in die Notiz geschrieben – beides können Sie bei Bedarf mit einem Tipp zuschalten oder fehlende Artikel nachträglich ergänzen.",
+            title = "Split-Kassenzettel-Scanner: Bons aufteilen, Fehler finden & Regeln pflegen",
+            summary = "Scannen Sie Papierbons per Kamera, laden Sie Bilder oder PDF-Kassenbons aus Ihrer Galerie bzw. Ihren Dateien – oder senden Sie digitale Bons (z. B. aus der Kaufland-App) über 'Teilen → EasyLife2'. Der echte Bon-Endbetrag steht direkt bearbeitbar oben; unsichere (gelb) oder problematische (rot) Artikel werden in der Liste farbig hervorgehoben, damit Sie Erkennungsfehler sofort finden.",
             steps = listOf(
                 "Weg 1 (in EasyLife2): Tippen Sie auf der Startseite auf '+' → oben auf 'Kassenzettel scannen' und wählen Sie 'Foto aufnehmen', 'Aus Galerie wählen' oder 'PDF oder Datei wählen'. Weg 2 (andere App, z. B. Kaufland): Tippen Sie dort auf 'Teilen' → 'EasyLife2'.",
-                "Im Split-Bon-Fenster wählen Sie oben den Haupt-Zweck. 'Alle Artikel in Notizen übernehmen' ist standardmäßig aus (bei Bedarf einschalten). Die Artikelliste ist platzsparend eingeklappt – tippen Sie auf 'Artikel anzeigen & anpassen', wenn Sie einzelne Artikel bearbeiten, aufteilen oder für die Notiz auswählen möchten.",
-                "Fehlt ein Artikel auf dem gescannten Bon? Tippen Sie in der ausgeklappten Liste auf '+ Artikel' bzw. 'Fehlenden Artikel hinzufügen': Geben Sie Name, Menge, Preis (auch negativ für Pfand/Rabatt) und Zweck ein – bei einer Abweichung zur Bon-Summe können Sie den fehlenden Betrag mit einem Tipp übernehmen, und die Gesamtsumme aktualisiert sich sofort.",
-                "Tippen Sie auf 'Im Formular prüfen' (oder '2 Buchungen prüfen'): EasyLife2 öffnet das normale Buchungsformular vorausgefüllt Schritt für Schritt. Über das Zahnrad-Symbol (oder Optionen → 'Gelernte Kassenzettel-Regeln verwalten') pflegen Sie Ihre Artikel-Regeln."
+                "Im Split-Bon-Fenster steht oben der Haupt-Zweck (inkl. automatischer Händler-Regeln z. B. Deutsche Post → Sonstiges) sowie der echte, direkt bearbeitbare Endbetrag. 'Alle Artikel in Notizen übernehmen' ist standardmäßig aus und die Artikelliste übersichtlich eingeklappt.",
+                "Farbige Fehler- & Unsicherheits-Markierung: Gibt es bei der Erkennung Auffälligkeiten, erscheinen bereits am eingeklappten Listen-Kopf rote/gelbe Zähler (z. B. '1 Problem' oder '2 unsicher'). In der geöffneten Liste sind problematische Artikel rot (z. B. Ziffern-Lesefehler, Menge × Einzelpreis ≠ Zeilenpreis, Rabatt zu hoch) und unsichere bzw. automatisch bereinigte Artikel gelb hinterlegt – mit konkretem Hinweisgrund. Über den Filter 'Nur auffällige' springen Sie direkt zu diesen Zeilen; nach dem Antippen und Speichern verschwindet die Markierung automatisch.",
+                "Fehlt ein Artikel? Tippen Sie in der Liste auf '+ Artikel' bzw. 'Fehlenden Artikel hinzufügen' und übernehmen Sie bei Bedarf den fehlenden Differenzbetrag mit einem Tipp. Über 'Im Formular prüfen' gehen Sie die Buchungen Schritt für Schritt durch."
             ),
-            gestureTip = "Tipp zur Bedienung: Lange Kassenzettel können Sie in 2–3 Abschnitten abfotografieren ('Weiteres Foto aufnehmen') oder mehrere Bilder aus der Galerie wählen. In der ausgeklappten Artikelliste öffnet ein Tipp auf den Artikelnamen den Schnell-Editor; ganz unten klappt 'Erkannten Text anzeigen' den rohen Bon-Text auf.",
-            example = "Auf Ihrem REWE-Bon wurde 1 Artikel für 2,49 € abgeschnitten: Sie klappen 'Artikel anzeigen & anpassen' auf, tippen auf 'Fehlenden Artikel hinzufügen', übernehmen den fehlenden Betrag 2,49 € mit einem Tipp – die Summe stimmt sofort wieder und Sie übernehmen die Buchung ins Formular.",
+            gestureTip = "Tipp zur Bedienung: Lange Kassenzettel können Sie in 2–3 Abschnitten abfotografieren ('Weiteres Foto aufnehmen') oder mehrere Bilder aus der Galerie wählen. Ein Tipp auf einen markierten Artikel öffnet sofort den Korrektur-Dialog.",
+            example = "Auf einem langen Supermarkt-Bon weicht die Artikelsumme um 3,00 € ab: Am Listen-Kopf steht sofort '2 Probleme'. Sie klappen die Liste auf, tippen auf 'Nur auffällige', sehen die 2 rot markierten Kandidaten mit dem Hinweis auf einen möglichen Ziffern-Lesefehler, korrigieren den Preis mit einem Tipp – fertig.",
             navigationPath = "Startseite → '+' → 'Kassenzettel scannen' ODER aus anderer App → 'Teilen' → 'EasyLife2'",
             targetRoute = "home",
             targetButtonLabel = "Zur Startseite",
@@ -572,7 +593,9 @@ object HelpGuideRepository {
                 "kassenzettel", "split-bon", "bon aufteilen", "mehrere fotos", "langer bon",
                 "halbieren", "abschnitte", "artikel", "fehlender artikel", "artikel hinzufügen",
                 "artikel ergänzen", "artikelliste", "aufklappen", "ausklappbar", "einklappen",
-                "katzenstreu", "merken", "lernregel", "regel bearbeiten", "neue regel",
+                "farbig", "markiert", "unsicher", "problem", "fehler finden", "auffällige",
+                "nur auffällige", "rot", "gelb", "erkennungsfehler", "korrigieren",
+                "katzenstreu", "merken", "lernregel", "händler-regel", "regel bearbeiten", "neue regel",
                 "in notiz", "notiz auswählen", "notizen aus", "standard",
                 "warteschlange", "schrittweise prüfen", "überspringen", "zuordnung merken",
                 "bon", "kassenbon", "digitaler kassenbon", "quittung", "scannen", "scanner",
@@ -1065,6 +1088,56 @@ object HelpGuideRepository {
                 "farbcode", "hex", "regenbogen", "gedrückt halten", "ziehen", "anpassen", "stylingprofil"
             ),
             demoType = HelpDemoType.STYLING_COLOR_PICKER
+        ),
+        HelpArticle(
+            id = "icons_auto_offline",
+            category = HelpCategory.STYLING,
+            title = "Automatische Buchungs-Icons (320+ Original-Logos & Ämter, offline)",
+            summary = "Jede Buchung auf der Startseite, im Papierkorb und im Vergleich erhält automatisch ein detailgetreues Original-Firmenlogo oder Themen-Symbol – ganz ohne Internetverbindung. EasyLife erkennt 320 bekannte Marken, Firmen, Energieversorger, Wohnungsunternehmen, Banken, Versicherungen, Streaming-Dienste & Behörden (z. B. Kaufland, REWE, Netflix, Telekom, Allianz, Vonovia, E.ON, ELSTER, GEZ) sowie 13 kommunale Ämter und 25 Alltagsthemen.",
+            steps = listOf(
+                "Tragen Sie wie gewohnt eine Buchung ein oder scannen Sie einen Kassenbon – die App prüft blitzschnell Zweck und Notiz.",
+                "Bei einem allgemeinen Zweck wie 'Einkauf' oder 'Sonstiges' und einem bekannten Geschäft in der Notiz (z. B. 'Kaufland') erscheint automatisch das originale Firmenlogo auf weißer Kachel.",
+                "Bei einem klaren Spezial-Zweck wie 'Tiere' bleibt das passende Themen-Icon (Katze) erhalten – selbst wenn Sie das Katzenstreu bei Kaufland gekauft haben. Passende Fachanbieter (z. B. Fressnapf, Futterhaus, Aral beim Tanken, Allianz bei Versicherungen oder Vonovia bei Miete) zeigen dort ihr eigenes Original-Logo."
+            ),
+            gestureTip = "Tipp zur Bedienung: Alle über 515 Icons (320 Original-Logos, 13 kommunale Ämter & über 180 Themen-Symbole) sind direkt in der App verpackt und funktionieren jederzeit komplett offline.",
+            example = "Ihr gescannter Kaufland-Bon wird in 'Einkauf' (Notiz: 'Kaufland: Milch, Brot') und 'Tiere' (Notiz: 'Kaufland: Katzenstreu') aufgeteilt: Die erste Buchung zeigt automatisch das originale rote Kaufland-Logo auf weißem Grund, die zweite Buchung die niedliche Katze.",
+            navigationPath = "Automatisch sichtbar in jeder Buchungszeile auf Startseite, Papierkorb & Vergleich",
+            targetRoute = "home",
+            targetButtonLabel = "Zur Startseite",
+            keywords = listOf(
+                "icons", "icon", "symbole", "logo", "logos", "marken", "geschäfte", "firmen",
+                "behörden", "ämter", "finanzamt", "elster", "gez", "vonovia", "sachsenenergie",
+                "kaufland", "rewe", "lidl", "aldi", "edeka", "dm", "rossmann", "zalando", "hm",
+                "ikea", "obi", "amazon", "otto", "netflix", "spotify", "telekom", "allianz",
+                "katze", "tiere", "offline", "automatisch"
+            ),
+            demoType = HelpDemoType.ICONS_AUTO_OFFLINE
+        ),
+        HelpArticle(
+            id = "icons_custom_rules_colors",
+            category = HelpCategory.STYLING,
+            title = "Eigene Icons, Mehrfach-Stichwörter, eigene Bilder, Web-Suche & Farbkreis",
+            summary = "Ordnen Sie einem Icon beliebig viele Zwecke und Stichwörter gleichzeitig zu, wählen Sie aus über 515 Offline-Icons, laden Sie eigene Bilder aus Ihrer Galerie oder suchen Sie fehlende Logos direkt im Web – inklusive interaktivem Format- & Zuschnitt-Editor sowie freiem Farbkreis.",
+            steps = listOf(
+                "Öffnen Sie unten rechts 'Optionen' → 'Verwaltung & Module' → 'Transaktions-Icons & Regeln verwalten' und tippen Sie auf 'Neue Icon-Regel hinzufügen' (oder 'Standard-Icons anpassen').",
+                "Mehrere Zwecke & Stichwörter zuordnen: Tippen Sie mehrere Ihrer vorhandenen Zwecke an (mit Häkchen) und fügen Sie zusätzliche Stichwörter im Eingabefeld per '+', Enter oder Komma hinzu (z. B. 'Bäcker, Kamps, BackWerk'). Einzelne Begriffe entfernen Sie jederzeit über das '×'.",
+                "Icon wählen, eigenes Bild laden oder im Web suchen: Tippen Sie oben auf die große Icon-Vorschau. Neben den über 515 Offline-Icons finden Sie oben 'Aus Galerie' (eigenes Foto/Logo) und 'Im Web suchen' (sucht direkt nach Firmenlogos bei Wikipedia, im App Store und über Websites wie dvb.de).",
+                "Format zuschneiden & dauerhaft speichern: Im Bild-Editor verschieben und zoomen Sie das Bild direkt im Quadrat-Rahmen, passen Innenabstand, Drehung (90°) und Hintergrund (Weiß/Transparent) an und speichern es mit Namen – es steht ab sofort 100 % offline unter 'Eigene' bereit und kann dort jederzeit nachbearbeitet oder gelöscht werden.",
+                "Farbe bestimmen: Wählen Sie im runden Farbkreis (samt Helligkeits-Regler), aus 24 Farbvorlagen, per Hex-Code oder 'Standardfarbe' die gewünschte Farbe bzw. den farbigen Akzentrahmen und tippen Sie auf 'Speichern'."
+            ),
+            gestureTip = "Tipp zur Bedienung: Wenn Sie zuerst ein Stichwort (z. B. 'DVB') eintragen und dann im Icon-Wähler auf 'Im Web suchen' tippen, sucht die App automatisch direkt nach diesem Begriff. Im Bild-Editor sehen Sie neben dem großen Zuschnitt-Quadrat sofort die echte Listengröße.",
+            example = "Für Ihren regionalen Verkehrsbetrieb fehlt noch ein Logo: Tippen Sie im Regel-Editor auf das Icon → 'Im Web suchen' → 'DVB' → passendes Logo antippen → im Format-Editor zentrieren und speichern → Stichwörter 'DVB, Straßenbahn, Ticket' zuordnen – sofort tragen alle passenden Buchungen das echte Logo.",
+            navigationPath = "Unten 'Optionen' → 'Transaktions-Icons & Regeln verwalten'",
+            targetRoute = "settings",
+            targetButtonLabel = "Zu den Icon-Regeln",
+            keywords = listOf(
+                "icon ändern", "icon bearbeiten", "icon erstellen", "icon löschen", "icon-regel",
+                "icon regeln", "icons verwalten", "farbkreis", "icon farbe", "farbe ändern",
+                "mehrere stichwörter", "mehrere zwecke", "eigenes bild", "galerie", "bild zuschneiden",
+                "zuschnitt", "format bearbeiten", "web-suche", "im web suchen", "logo suchen",
+                "200 icons", "400 icons", "500 icons", "zuordnung", "marken", "symbol ändern", "eigenes icon"
+            ),
+            demoType = HelpDemoType.ICONS_CUSTOM_RULES_COLOR_WHEEL
         )
     )
 

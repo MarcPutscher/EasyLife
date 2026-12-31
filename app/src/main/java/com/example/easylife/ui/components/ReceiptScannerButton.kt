@@ -38,12 +38,14 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -84,6 +86,7 @@ import com.example.easylife.data.dao.EasyLifeDatabase
 import com.example.easylife.data.entity.ReceiptItemRuleEntity
 import com.example.easylife.data.util.ExtraInfoState
 import com.example.easylife.data.util.IncomingReceiptPayload
+import com.example.easylife.data.util.ReceiptItemConfidence
 import com.example.easylife.data.util.ReceiptParseResult
 import com.example.easylife.data.util.ReceiptParser
 import com.example.easylife.data.util.ReceiptQueueEntry
@@ -716,6 +719,7 @@ fun ReceiptPreviewConfirmDialog(
     var itemBeingEdited by remember { mutableStateOf<SplitReceiptItemSelection?>(null) }
     var showAddItemDialog by remember { mutableStateOf(false) }
     var showItemList by remember(result) { mutableStateOf(false) }
+    var showOnlyWarningItems by remember(result) { mutableStateOf(false) }
 
     // Direkt bearbeitbarer Endbetrag (startet immer mit dem echten Bon-Endbetrag, falls erkannt)
     var editedAmount by remember(result) { mutableStateOf(result.formattedAmount ?: "") }
@@ -1202,10 +1206,23 @@ fun ReceiptPreviewConfirmDialog(
                     }
 
                     // Ausklappbare interaktive Artikel-Liste (standardmäßig eingeklappt)
+                    val errorItemCount = remember(itemSelections) {
+                        itemSelections.count { it.confidence == ReceiptItemConfidence.ERROR }
+                    }
+                    val unsureItemCount = remember(itemSelections) {
+                        itemSelections.count { it.confidence == ReceiptItemConfidence.UNSURE }
+                    }
+                    val warningItemCount = errorItemCount + unsureItemCount
+                    val headerBorderColor = when {
+                        errorItemCount > 0 -> MaterialTheme.colorScheme.error.copy(alpha = 0.65f)
+                        unsureItemCount > 0 -> Color(0xFFF57C00).copy(alpha = 0.65f)
+                        else -> MaterialTheme.colorScheme.outlineVariant
+                    }
+
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        border = BorderStroke(if (warningItemCount > 0) 1.5.dp else 1.dp, headerBorderColor),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
@@ -1228,10 +1245,72 @@ fun ReceiptPreviewConfirmDialog(
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     Text(
-                                        text = "Auswahl, Preise, Notiz, Zweck & fehlende Artikel",
+                                        text = if (warningItemCount > 0) {
+                                            "Farbig markierte Artikel kurz prüfen & antippen zum Korrigieren"
+                                        } else {
+                                            "Auswahl, Preise, Notiz, Zweck & fehlende Artikel"
+                                        },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    if (warningItemCount > 0) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (errorItemCount > 0) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = MaterialTheme.colorScheme.errorContainer
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.ErrorOutline,
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.error,
+                                                            modifier = Modifier.size(12.dp)
+                                                        )
+                                                        Text(
+                                                            text = if (errorItemCount == 1) "1 Problem" else "$errorItemCount Probleme",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.onErrorContainer
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            if (unsureItemCount > 0) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = Color(0xFFFFB300).copy(alpha = 0.24f)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.WarningAmber,
+                                                            contentDescription = null,
+                                                            tint = Color(0xFFE65100),
+                                                            modifier = Modifier.size(12.dp)
+                                                        )
+                                                        Text(
+                                                            text = "$unsureItemCount unsicher",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = Color(0xFFE65100)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                                 Icon(
                                     imageVector = if (showItemList) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -1248,8 +1327,36 @@ fun ReceiptPreviewConfirmDialog(
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.End
+                                        horizontalArrangement = if (warningItemCount > 0) {
+                                            Arrangement.SpaceBetween
+                                        } else {
+                                            Arrangement.End
+                                        },
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        if (warningItemCount > 0) {
+                                            FilterChip(
+                                                selected = showOnlyWarningItems,
+                                                onClick = { showOnlyWarningItems = !showOnlyWarningItems },
+                                                label = {
+                                                    Text(
+                                                        text = "Nur auffällige ($warningItemCount)",
+                                                        style = MaterialTheme.typography.labelSmall
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = if (errorItemCount > 0) {
+                                                            Icons.Default.ErrorOutline
+                                                        } else {
+                                                            Icons.Default.WarningAmber
+                                                        },
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
+                                            )
+                                        }
                                         TextButton(
                                             onClick = { showAddItemDialog = true },
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
@@ -1268,7 +1375,11 @@ fun ReceiptPreviewConfirmDialog(
                                         }
                                     }
 
+                                    val filterWarningsActive = showOnlyWarningItems && warningItemCount > 0
                                     itemSelections.forEachIndexed { idx, item ->
+                                        if (filterWarningsActive && !item.hasRecognitionWarning) {
+                                            return@forEachIndexed
+                                        }
                                         SplitReceiptItemRow(
                                             item = item,
                                             availableZwecke = availableZwecke,
@@ -1484,7 +1595,9 @@ fun ReceiptPreviewConfirmDialog(
                         this[idx] = editingItem.copy(
                             name = updatedName,
                             quantity = updatedQty,
-                            totalPrice = updatedPrice
+                            totalPrice = updatedPrice,
+                            confidence = ReceiptItemConfidence.HIGH,
+                            warningReason = null
                         )
                     }
                     itemSelections = updatedList
@@ -1557,21 +1670,25 @@ private fun SplitReceiptItemRow(
 ) {
     var zweckMenuExpanded by remember { mutableStateOf(false) }
 
+    val rowBackgroundColor = when {
+        !item.isSelected -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        item.confidence == ReceiptItemConfidence.ERROR -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.42f)
+        item.confidence == ReceiptItemConfidence.UNSURE -> Color(0xFFFFB300).copy(alpha = 0.16f)
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val rowBorderColor = when {
+        !item.isSelected -> MaterialTheme.colorScheme.outlineVariant
+        item.confidence == ReceiptItemConfidence.ERROR -> MaterialTheme.colorScheme.error.copy(alpha = 0.80f)
+        item.confidence == ReceiptItemConfidence.UNSURE -> Color(0xFFF57C00).copy(alpha = 0.78f)
+        item.isCustomZweck -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+        else -> MaterialTheme.colorScheme.outlineVariant
+    }
+    val rowBorderWidth = if (item.isSelected && item.hasRecognitionWarning) 1.5.dp else 1.dp
+
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = if (item.isSelected) {
-            MaterialTheme.colorScheme.surface
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-        },
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (item.isSelected && item.isCustomZweck) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            }
-        ),
+        color = rowBackgroundColor,
+        border = BorderStroke(width = rowBorderWidth, color = rowBorderColor),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -1598,6 +1715,26 @@ private fun SplitReceiptItemRow(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        if (item.hasRecognitionWarning) {
+                            Icon(
+                                imageVector = if (item.confidence == ReceiptItemConfidence.ERROR) {
+                                    Icons.Default.ErrorOutline
+                                } else {
+                                    Icons.Default.WarningAmber
+                                },
+                                contentDescription = if (item.confidence == ReceiptItemConfidence.ERROR) {
+                                    "Erkennungsproblem"
+                                } else {
+                                    "Unsichere Erkennung"
+                                },
+                                tint = if (item.confidence == ReceiptItemConfidence.ERROR) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    Color(0xFFE65100)
+                                },
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                         Text(
                             text = "${item.quantity}x ${item.name}",
                             style = MaterialTheme.typography.bodySmall,
@@ -1645,6 +1782,21 @@ private fun SplitReceiptItemRow(
                                 )
                             }
                         }
+                    }
+                    if (item.hasRecognitionWarning) {
+                        val isError = item.confidence == ReceiptItemConfidence.ERROR
+                        Text(
+                            text = item.warningReason ?: if (isError) {
+                                "Erkennungsproblem – zum Korrigieren antippen"
+                            } else {
+                                "Erkennung unsicher – kurz gegenprüfen"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isError) MaterialTheme.colorScheme.error else Color(0xFFE65100),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 

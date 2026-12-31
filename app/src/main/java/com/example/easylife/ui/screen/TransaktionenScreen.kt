@@ -100,13 +100,16 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.example.easylife.data.entity.TransaktionWithZweck
 import com.example.easylife.data.util.BudgetHealth
+import com.example.easylife.data.util.CustomTransactionIconRule
 import com.example.easylife.data.util.DateTimeUtils
 import com.example.easylife.data.util.ExtraInfoState
 import com.example.easylife.data.util.GroupingMode
 import com.example.easylife.data.util.HomeViewPeriod
 import com.example.easylife.data.util.SearchFilterConfig
 import com.example.easylife.data.util.SharedReceiptBridge
+import com.example.easylife.data.util.TransactionIconRuleState
 import com.example.easylife.ui.components.EasyLifeTopBar
+import com.example.easylife.ui.components.TransactionIconBadge
 import com.example.easylife.ui.viewmodel.AccountFilter
 import com.example.easylife.ui.viewmodel.SaldoUiState
 import com.example.easylife.ui.viewmodel.TransaktionViewModel
@@ -131,6 +134,7 @@ fun TransaktionenScreen(
     val budgets by viewModel.budgets.collectAsState()
     val showMoreDetails by viewModel.showMoreDetails.collectAsState()
     val showExtraInfo by ExtraInfoState.showExtraInfo.collectAsState()
+    val iconRules by TransactionIconRuleState.rules.collectAsState()
     val availableYears by viewModel.availableYears.collectAsState()
     val saldoUiState by viewModel.saldoUiState.collectAsState()
     val zweckeList by viewModel.zweckeList.collectAsState()
@@ -731,7 +735,8 @@ fun TransaktionenScreen(
             ) {
                 items(
                     count = lazyPagingItems.itemCount,
-                    key = lazyPagingItems.itemKey { it.transaktion.id }
+                    key = lazyPagingItems.itemKey { it.transaktion.id },
+                    contentType = { "transaktion_row" }
                 ) { index ->
                     val item = lazyPagingItems[index]
                     if (item != null) {
@@ -764,6 +769,7 @@ fun TransaktionenScreen(
                                 showMoreDetails = showMoreDetails,
                                 calculatorModeEnabled = calculatorState.isEnabled,
                                 isInCalculator = calculatorState.contains(item.transaktion.id),
+                                iconRules = iconRules,
                                 onCalculatorAdd = { viewModel.calculatorAdd(item.transaktion) },
                                 onCalculatorRemove = { viewModel.calculatorRemove(item.transaktion.id) },
                                 onClick = { viewModel.onTransactionClicked(item) }
@@ -1331,6 +1337,7 @@ fun TransaktionRow(
     showMoreDetails: Boolean = false,
     calculatorModeEnabled: Boolean = false,
     isInCalculator: Boolean = false,
+    iconRules: List<CustomTransactionIconRule>? = null,
     onCalculatorAdd: () -> Unit = {},
     onCalculatorRemove: () -> Unit = {},
     onClick: () -> Unit
@@ -1379,8 +1386,17 @@ fun TransaktionRow(
                             tint = if (isInCalculator) MaterialTheme.colorScheme.error else Color(0xFF2E7D32)
                         )
                     }
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                 }
+
+                TransactionIconBadge(
+                    zweck = transaktion.zweck,
+                    notiz = transaktion.notiz,
+                    isExpense = isAusgabe,
+                    size = 40.dp,
+                    customRules = iconRules
+                )
+                Spacer(modifier = Modifier.width(12.dp))
 
                 Column(
                     modifier = Modifier.weight(1f)

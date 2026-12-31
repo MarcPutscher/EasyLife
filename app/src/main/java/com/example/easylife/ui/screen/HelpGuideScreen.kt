@@ -114,6 +114,8 @@ import com.example.easylife.data.util.HelpGuideRepository
 import com.example.easylife.data.util.QuickTip
 import com.example.easylife.data.util.StylingProfileConverter
 import com.example.easylife.ui.components.EasyLifeTopBar
+import com.example.easylife.ui.components.TransactionIconBadge
+import com.example.easylife.ui.components.TransactionIconBadgeByKey
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -766,6 +768,8 @@ private fun InteractiveDemoContainer(demoType: HelpDemoType) {
                 HelpDemoType.APP_UPDATES_ONE_CLICK -> DemoAppUpdatesOneClick()
                 HelpDemoType.STYLING_THEME_TEMPLATES -> DemoStylingThemeTemplates()
                 HelpDemoType.STYLING_COLOR_PICKER -> DemoStylingColorPicker()
+                HelpDemoType.ICONS_AUTO_OFFLINE -> DemoAutoTransactionIcons()
+                HelpDemoType.ICONS_CUSTOM_RULES_COLOR_WHEEL -> DemoCustomIconRuleEditor()
             }
         }
     }
@@ -2764,6 +2768,123 @@ private fun DemoSettingsExtraInfo() {
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = if (showExtra) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoAutoTransactionIcons() {
+    val examples = listOf(
+        Triple("Einkauf", "Kaufland: Milch, Brot", "−14,80 €"),
+        Triple("Tiere", "Kaufland: 1x Katzenstreu", "−6,99 €"),
+        Triple("Kleidung", "Zalando Winterjacke", "−59,90 €"),
+        Triple("Sonstiges", "Deutsche Post Einschreiben", "−3,60 €")
+    )
+    var selectedIdx by remember { mutableIntStateOf(0) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        examples.forEachIndexed { idx, (zweck, notiz, betrag) ->
+            val isSelected = idx == selectedIdx
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = if (isSelected) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                } else {
+                    MaterialTheme.colorScheme.surface
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { selectedIdx = idx }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TransactionIconBadge(
+                        zweck = zweck,
+                        notiz = notiz,
+                        isExpense = true,
+                        size = 32.dp
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(zweck, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(notiz, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(betrag, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoCustomIconRuleEditor() {
+    val demoIcons = listOf(
+        "topic_cat" to "Katze",
+        "brand_kaufland" to "Kaufland",
+        "mat_bakery_dining" to "Bäckerei",
+        "mat_favorite" to "Herz"
+    )
+    val demoColors = listOf(
+        null to "Standard",
+        "#8E24AA" to "Violett",
+        "#2E7D32" to "Grün",
+        "#1565C0" to "Blau"
+    )
+    var iconIdx by remember { mutableIntStateOf(0) }
+    var colorIdx by remember { mutableIntStateOf(0) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                TransactionIconBadgeByKey(
+                    iconKey = demoIcons[iconIdx].first,
+                    customColorHex = demoColors[colorIdx].first,
+                    size = 42.dp
+                )
+                Column {
+                    Text(
+                        text = "Vorschau: ${demoIcons[iconIdx].second}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Farbe: ${demoColors[colorIdx].second} (im Farbkreis frei wählbar)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(demoIcons.indices.toList()) { idx ->
+                FilterChip(
+                    selected = iconIdx == idx,
+                    onClick = { iconIdx = idx },
+                    label = { Text(demoIcons[idx].second, style = MaterialTheme.typography.labelSmall) }
+                )
+            }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(demoColors.indices.toList()) { idx ->
+                FilterChip(
+                    selected = colorIdx == idx,
+                    onClick = { colorIdx = idx },
+                    label = { Text(demoColors[idx].second, style = MaterialTheme.typography.labelSmall) }
                 )
             }
         }

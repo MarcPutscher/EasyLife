@@ -6,6 +6,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -96,9 +97,14 @@ fun MasterFinancialBookScreen() {
             .statusBarsPadding()
     ) {
         // Volle Bildschirmhöhe bis ganz nach unten – Listen laufen nahtlos hinter der schwebenden Pill-Bar durch
+        // Kurze Übergangszeiten (110 ms / 80 ms statt 700 ms Standard-Crossfade) für sofortigen Seitenwechsel
         NavHost(
             navController = navController,
             startDestination = BottomNavItem.Home.route,
+            enterTransition = { fadeIn(animationSpec = tween(durationMillis = 110)) },
+            exitTransition = { fadeOut(animationSpec = tween(durationMillis = 80)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 110)) },
+            popExitTransition = { fadeOut(animationSpec = tween(durationMillis = 80)) },
             modifier = Modifier.fillMaxSize()
         ) {
             composable("home") {

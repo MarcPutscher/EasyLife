@@ -65,6 +65,13 @@ class Phase4HelpGuideSearchUnitTest {
             "zusätzliche infos" to "settings_extra_info",
             "eintragsanzahl" to "settings_extra_info",
             "entwickler" to "settings_extra_info",
+            "icons" to "icons_auto_offline",
+            "farbkreis" to "icons_custom_rules_colors",
+            "icon ändern" to "icons_custom_rules_colors",
+            "eigenes bild" to "icons_custom_rules_colors",
+            "web-suche" to "icons_custom_rules_colors",
+            "mehrere stichwörter" to "icons_custom_rules_colors",
+            "nur auffällige" to "booking_receipt_scanner",
             "update" to "app_updates_one_click",
             "aktualisieren" to "app_updates_one_click"
         )

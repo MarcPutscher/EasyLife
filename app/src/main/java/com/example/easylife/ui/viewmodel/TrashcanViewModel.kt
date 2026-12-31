@@ -28,15 +28,25 @@ class TrashcanViewModel(application: Application) : AndroidViewModel(application
     val uiState: StateFlow<TrashcanUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+    private var hasLoadedOnce = false
+    private var lastLoadTimestampMs = 0L
 
     init {
         loadTrashcanItems()
     }
 
-    fun loadTrashcanItems() {
+    fun loadTrashcanItems(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && hasLoadedOnce && loadJob?.isActive == true) return
+        if (!force && lastLoadTimestampMs > 0L && (now - lastLoadTimestampMs) < 350L) return
+        lastLoadTimestampMs = now
+
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
+            // Nur beim allerersten Laden einen Ladezustand zeigen – bei Tab-Wechsel sofort alte Daten anzeigen
+            if (!hasLoadedOnce) {
+                _uiState.value = _uiState.value.copy(isLoading = true)
+            }
             val bundled = try {
                 repository.getTrashcanBundledItems()
             } catch (_: IllegalStateException) {
@@ -45,6 +55,7 @@ class TrashcanViewModel(application: Application) : AndroidViewModel(application
             } catch (_: SQLException) {
                 repository.getTrashcanBundledItems()
             }
+            hasLoadedOnce = true
             _uiState.value = TrashcanUiState(
                 singleItems = bundled.singleItems,
                 seriesItems = bundled.seriesItems,
@@ -56,21 +67,21 @@ class TrashcanViewModel(application: Application) : AndroidViewModel(application
     fun reviveItem(item: TransaktionWithZweck) {
         viewModelScope.launch {
             repository.reviveTransaction(item.transaktion.id, item.transaktion.auftragsId)
-            loadTrashcanItems()
+            loadTrashcanItems(force = true)
         }
     }
 
     fun permanentDeleteItem(item: TransaktionWithZweck) {
         viewModelScope.launch {
             repository.permanentDeleteTransaction(item.transaktion.id, item.transaktion.auftragsId)
-            loadTrashcanItems()
+            loadTrashcanItems(force = true)
         }
     }
 
     fun emptyTrashcan() {
         viewModelScope.launch {
             repository.emptyTrashcan()
-            loadTrashcanItems()
+            loadTrashcanItems(force = true)
         }
     }
 }

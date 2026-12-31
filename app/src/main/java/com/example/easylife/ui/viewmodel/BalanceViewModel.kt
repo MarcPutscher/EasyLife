@@ -71,23 +71,35 @@ class BalanceViewModel(application: Application) : AndroidViewModel(application)
     )
     val uiState: StateFlow<BalanceUiState> = _uiState.asStateFlow()
 
+    private var loadJob: kotlinx.coroutines.Job? = null
+    private var hasLoadedOnce = false
+    private var lastLoadTimestampMs = 0L
+
     init {
-        loadBalance()
+        loadBalance(force = true)
     }
 
     fun clearStatusMessage() {
         _uiState.value = _uiState.value.copy(statusMessage = null)
     }
 
-    fun loadBalance() {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            val current = _uiState.value
+    fun loadBalance(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && lastLoadTimestampMs > 0L && (now - lastLoadTimestampMs) < 350L) return
+        lastLoadTimestampMs = now
 
-            val years = withContext(Dispatchers.IO) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val current = _uiState.value
+            // Bei Tab-Wechsel alte Daten sofort anzeigen und lautlos im Hintergrund aktualisieren
+            if (!hasLoadedOnce && current.result == null) {
+                _uiState.value = current.copy(isLoading = true)
+            }
+
+            val (years, changeCheck, allProfiles) = withContext(Dispatchers.IO) {
                 val range = transaktionDao.getBalanceDateRange()
                 val nowYear = Calendar.getInstance().get(Calendar.YEAR)
-                if (range.minTicks != null && range.maxTicks != null && range.minTicks > 0 && range.maxTicks >= range.minTicks) {
+                val computedYears = if (range.minTicks != null && range.maxTicks != null && range.minTicks > 0 && range.maxTicks >= range.minTicks) {
                     val minCal = Calendar.getInstance().apply { time = DateTimeUtils.ticksToDate(range.minTicks) }
                     val maxCal = Calendar.getInstance().apply { time = DateTimeUtils.ticksToDate(range.maxTicks) }
                     val minY = minOf(minCal.get(Calendar.YEAR), nowYear)
@@ -96,10 +108,8 @@ class BalanceViewModel(application: Application) : AndroidViewModel(application)
                 } else {
                     listOf(nowYear)
                 }
+                Triple(computedYears, balanceProfileRepository.checkForChanges(), balanceProfileRepository.getAllProfiles())
             }
-
-            val changeCheck = balanceProfileRepository.checkForChanges()
-            val allProfiles = balanceProfileRepository.getAllProfiles()
             val activeProfile = changeCheck.activeProfile
 
             val (startTicks, endTicks) = DateTimeUtils.periodBoundsTicks(
@@ -144,6 +154,7 @@ class BalanceViewModel(application: Application) : AndroidViewModel(application)
             }
             val chart2Sum = chart2Tx.sumOf { SeriesDirtyFieldUpdater.parseGermanAmount(it.betrag) ?: 0.0 }
 
+            hasLoadedOnce = true
             _uiState.value = _uiState.value.copy(
                 availableYears = years,
                 profiles = allProfiles,
@@ -218,12 +229,12 @@ class BalanceViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectYear(year: Int) {
         _uiState.value = _uiState.value.copy(selectedYear = year)
-        loadBalance()
+        loadBalance(force = true)
     }
 
     fun selectMonth(monthZeroBased: Int?) {
         _uiState.value = _uiState.value.copy(selectedMonthZeroBased = monthZeroBased)
-        loadBalance()
+        loadBalance(force = true)
     }
 
     fun shiftPeriod(delta: Int) {
@@ -242,13 +253,13 @@ class BalanceViewModel(application: Application) : AndroidViewModel(application)
                 selectedYear = cal.get(Calendar.YEAR),
                 selectedMonthZeroBased = cal.get(Calendar.MONTH)
             )
-            loadBalance()
+            loadBalance(force = true)
         }
     }
 
     fun selectProfile(profileId: Int) {
         balanceProfileRepository.setSelectedProfileId(profileId)
-        loadBalance()
+        loadBalance(force = true)
     }
 
     fun toggleZweckDetails(zweckName: String) {

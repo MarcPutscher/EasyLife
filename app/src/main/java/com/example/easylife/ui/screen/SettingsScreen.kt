@@ -23,21 +23,29 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,6 +62,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -81,6 +91,7 @@ import com.example.easylife.data.util.UpdateCheckResult
 import com.example.easylife.ui.components.AppUpdateAvailableDialog
 import com.example.easylife.ui.components.EasyLifeTopBar
 import com.example.easylife.ui.components.ReceiptRulesManagerDialog
+import com.example.easylife.ui.components.TransactionIconRulesManagerDialog
 import com.example.easylife.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -107,6 +118,8 @@ fun SettingsScreen(
     }
 
     var showReceiptRulesDialog by remember { mutableStateOf(false) }
+    var showIconRulesDialog by remember { mutableStateOf(false) }
+    var selectedBetaFeature by remember { mutableStateOf<BetaFeatureSpec?>(null) }
     val coroutineScope = rememberCoroutineScope()
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var updateStatusText by remember { mutableStateOf<String?>(null) }
@@ -449,6 +462,15 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Gelernte Kassenzettel-Regeln verwalten")
                         }
+
+                        OutlinedButton(
+                            onClick = { showIconRulesDialog = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Category, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Transaktions-Icons & Regeln verwalten")
+                        }
                     }
                 }
             }
@@ -505,7 +527,84 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. App-Updates (1-Klick-Updater gegen GitHub Releases)
+            // 5. Beta-Features (geplante & experimentelle Erweiterungen)
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Science,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Beta-Features",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.tertiaryContainer
+                            ) {
+                                Text(
+                                    text = "BETA",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Geplante neue Funktionen – antippen für Vorschau und geplante Unterfunktionen.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        betaFeatureCatalog.forEach { feature ->
+                            OutlinedButton(
+                                onClick = { selectedBetaFeature = feature },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = feature.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = feature.title,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 6. App-Updates (1-Klick-Updater gegen GitHub Releases)
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -580,6 +679,64 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    val activeBetaFeature = selectedBetaFeature
+    if (activeBetaFeature != null) {
+        AlertDialog(
+            onDismissRequest = { selectedBetaFeature = null },
+            icon = {
+                Icon(
+                    imageVector = activeBetaFeature.icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = activeBetaFeature.title,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer
+                    ) {
+                        Text(
+                            text = "Beta-Feature · In Vorbereitung",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    Text(
+                        text = activeBetaFeature.summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    HorizontalDivider()
+                    Text(
+                        text = "Geplante Unterfunktionen:",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    activeBetaFeature.subFeatures.forEach { bullet ->
+                        Text(
+                            text = "• $bullet",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { selectedBetaFeature = null }) {
+                    Text("Verstanden")
+                }
+            }
+        )
     }
 
     if (showImportConfirmDialog) {
@@ -777,6 +934,12 @@ fun SettingsScreen(
         )
     }
 
+    if (showIconRulesDialog) {
+        TransactionIconRulesManagerDialog(
+            onDismiss = { showIconRulesDialog = false }
+        )
+    }
+
     val releaseToInstall = foundRelease
     if (releaseToInstall != null) {
         AppUpdateAvailableDialog(
@@ -805,3 +968,88 @@ private fun MetadataRow(label: String, value: String) {
         )
     }
 }
+
+private data class BetaFeatureSpec(
+    val id: String,
+    val title: String,
+    val summary: String,
+    val icon: ImageVector,
+    val subFeatures: List<String>
+)
+
+private val betaFeatureCatalog: List<BetaFeatureSpec> = listOf(
+    BetaFeatureSpec(
+        id = "fixed_costs",
+        title = "Fixkosten & Vertrags-Übersicht",
+        summary = "Alle laufenden Verträge, Abos & Daueraufträge mit monatlicher und jährlicher Gesamtbelastung im Blick.",
+        icon = Icons.Default.Repeat,
+        subFeatures = listOf(
+            "Automatische Gruppierung aller Daueraufträge nach Rhythmus (monatlich, vierteljährlich, jährlich)",
+            "Monatliche Fixkosten inkl. anteiliger Umrechnung von Jahresverträgen",
+            "Anzeige mit den 320+ Offline-Firmen- & Behördenlogos",
+            "Nächster Fälligkeitstermin & Prognose „Frei verfügbar bis Monatsende“",
+            "Optionale Kündigungs- & Verlängerungs-Erinnerung pro Vertrag"
+        )
+    ),
+    BetaFeatureSpec(
+        id = "top_merchants_insights",
+        title = "Top-Händler & Ausgaben-Insights",
+        summary = "Auswertung deiner häufigsten Geschäfte und automatische Preis- & Ausgaben-Trends gegenüber deinem Durchschnitt.",
+        icon = Icons.Default.BarChart,
+        subFeatures = listOf(
+            "Top-5 / Top-10 Händler des Monats oder Jahres mit echten Firmenlogos",
+            "Besuchsanzahl, Gesamtsumme & Durchschnittsbon pro Händler",
+            "Automatische Trend-Hinweise im Vergleich zum 3-/6-Monats-Schnitt",
+            "Wochentags-Auswertung & Direkt-Drilldown zu allen Einzelbuchungen"
+        )
+    ),
+    BetaFeatureSpec(
+        id = "receipt_warranty_archive",
+        title = "Beleg- & Garantie-Archiv",
+        summary = "Kassenbons & Rechnungen lokal als komprimiertes Foto an Buchungen anhängen und Garantien im Blick behalten.",
+        icon = Icons.Default.PhotoLibrary,
+        subFeatures = listOf(
+            "Optionales Anhängen des gescannten Kassenbon-Fotos (platzsparendes WebP, 100 % offline)",
+            "Vollbild-Vorschau mit Zoom & Teilen-Funktion für Reklamation oder Steuer",
+            "Garantie-Markierung mit Ablaufdatum & eigener Garantie-Übersicht",
+            "Suche nach Händler, Zweck oder Datum inkl. automatischer Aufräum-Logik"
+        )
+    ),
+    BetaFeatureSpec(
+        id = "widget_quick_actions",
+        title = "Startbildschirm-Widget & 1-Tipp",
+        summary = "Restgeld, wichtigstes Budget und häufige Buchungen direkt vom Android-Startbildschirm aus bedienen.",
+        icon = Icons.Default.Widgets,
+        subFeatures = listOf(
+            "Android-Startbildschirm-Widget (Jetpack Glance) mit Restgeld & Budget-Balken",
+            "Direkt-Buttons für „+ Buchung“ und „Bon scannen“ vom Startbildschirm",
+            "1-Tipp-Schnellbuchungen / Favoriten-Vorlagen (z. B. Bäcker, Kantine, Tanken)",
+            "Konfigurierbare Widget-Ansicht inkl. optionalem Diskret-Modus"
+        )
+    ),
+    BetaFeatureSpec(
+        id = "privacy_security",
+        title = "Privatsphäre & Sicherheit",
+        summary = "Schützt deine Finanzdaten per Biometrie/PIN und blendet sensible Euro-Beträge mit einem Tipp aus.",
+        icon = Icons.Default.Lock,
+        subFeatures = listOf(
+            "Fingerabdruck-, Gesichtserkennungs- oder Geräte-PIN-Sperre beim App-Start",
+            "Einstellbare Sperr-Verzögerung beim App-Wechsel (sofort / 1 Min / 5 Min)",
+            "Diskret-Modus (Auge-Icon in der TopBar) zum Ausblenden aller Beträge (•••,•• €)",
+            "Optionaler App-Switcher- & Screenshot-Schutz (FLAG_SECURE)"
+        )
+    ),
+    BetaFeatureSpec(
+        id = "auto_backup_budget_alerts",
+        title = "Automatische Backup-Erinnerung & Budget-Warnung",
+        summary = "Vergiss keine Datensicherung mehr und lass dich rechtzeitig warnen, bevor ein Budget ausgeschöpft ist.",
+        icon = Icons.Default.NotificationsActive,
+        subFeatures = listOf(
+            "Regelmäßige lokale Backup-Erinnerung (wöchentlich / 14-tägig / monatlich)",
+            "Optionales automatisches Ordner-Backup (SAF) inkl. Backup-Rotation",
+            "Budget-Warnungen per Benachrichtigung bei 80 % (Vorwarnung) und 100 %",
+            "Optionaler Restbudget-Übertrag (Rollover) in den Folgemonat"
+        )
+    )
+)
+
